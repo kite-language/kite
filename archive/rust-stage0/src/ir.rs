@@ -638,7 +638,16 @@ pub fn lower_program(program: &ast::Program) -> IrProgram {
         .functions
         .iter()
         .filter(|f| !f.is_extern)
-        .map(|f| lower_function(f, &sigs, &struct_table, &enum_table, &ret_layouts, &param_tys))
+        .map(|f| {
+            lower_function(
+                f,
+                &sigs,
+                &struct_table,
+                &enum_table,
+                &ret_layouts,
+                &param_tys,
+            )
+        })
         .collect();
 
     let externs = program
@@ -760,7 +769,11 @@ fn quick_expr_type(expr: &ast::Expr, sigs: &HashMap<String, IrType>) -> Option<I
         ast::Expr::Unary { expr, .. } => quick_expr_type(expr, sigs),
         ast::Expr::Call { name, .. } if name == "len" || name == "char_at" => Some(IrType::I64),
         ast::Expr::Call { name, .. } if name == "substr" || name == "str" => Some(IrType::Str),
-        ast::Expr::Call { name, .. } if matches!(name.as_str(), "pop" | "remove" | "insert" | "clear") => None,
+        ast::Expr::Call { name, .. }
+            if matches!(name.as_str(), "pop" | "remove" | "insert" | "clear") =>
+        {
+            None
+        }
         ast::Expr::Call { name, .. } if name == "read_file" || name == "arg" => Some(IrType::Str),
         ast::Expr::Call { name, .. } if name == "write_file" => Some(IrType::Bool),
         ast::Expr::Call { name, .. } if name == "arg_count" => Some(IrType::I64),
@@ -885,7 +898,10 @@ fn lower_function(
 }
 
 fn is_agg_ty(ty: &IrType) -> bool {
-    matches!(ty, IrType::List(_) | IrType::Tuple(_) | IrType::StructRef(_))
+    matches!(
+        ty,
+        IrType::List(_) | IrType::Tuple(_) | IrType::StructRef(_)
+    )
 }
 
 /// The aggregate layout implied by a source-level type.
@@ -1085,9 +1101,7 @@ impl FunctionLowerer {
             ast::Stmt::Expr(expr) => {
                 self.lower_expr(expr);
             }
-            ast::Stmt::Return {
-                value: Some(e), ..
-            } if self.sret.is_some() => {
+            ast::Stmt::Return { value: Some(e), .. } if self.sret.is_some() => {
                 let ty = self.sret.clone().unwrap();
                 let name = self.require_named_base(e);
                 self.replay_finally_from(0);
@@ -1290,7 +1304,9 @@ impl FunctionLowerer {
             ast::Expr::Field { .. } => self
                 .static_ir_type(expr)
                 .is_some_and(|t| Self::layout_of_ir_type(&t).is_some()),
-            ast::Expr::Index { .. } => matches!(self.static_ir_type(expr), Some(IrType::StructRef(_))),
+            ast::Expr::Index { .. } => {
+                matches!(self.static_ir_type(expr), Some(IrType::StructRef(_)))
+            }
             ast::Expr::Identifier(name, _) => {
                 self.local_declared(name)
                     && matches!(
@@ -1759,16 +1775,14 @@ impl FunctionLowerer {
     }
 
     fn local_declared(&self, name: &str) -> bool {
-        self.body
-            .iter()
-            .any(|i| {
-                matches!(i,
+        self.body.iter().any(|i| {
+            matches!(i,
                     IrInstr::Alloca { name: n, .. }
                     | IrInstr::BindParam { name: n, .. }
                     | IrInstr::FieldAlias { name: n, .. }
                     | IrInstr::ListElemAlias { name: n, .. }
                     | IrInstr::PtrAlias { name: n, .. } if n == name)
-            })
+        })
     }
 
     /// Recovers the aggregate layout most recently established for
@@ -1824,15 +1838,15 @@ impl FunctionLowerer {
                 {
                     Some(ty.clone())
                 }
-                IrInstr::FieldAlias { name: n, field_ty, .. } if n == name => {
-                    Some(field_ty.clone())
-                }
-                IrInstr::ListElemAlias { name: n, elem_ty, .. } if n == name => {
-                    Some(elem_ty.clone())
-                }
-                IrInstr::PtrAlias { name: n, struct_ty, .. } if n == name => {
-                    Some(struct_ty.clone())
-                }
+                IrInstr::FieldAlias {
+                    name: n, field_ty, ..
+                } if n == name => Some(field_ty.clone()),
+                IrInstr::ListElemAlias {
+                    name: n, elem_ty, ..
+                } if n == name => Some(elem_ty.clone()),
+                IrInstr::PtrAlias {
+                    name: n, struct_ty, ..
+                } if n == name => Some(struct_ty.clone()),
                 _ => None,
             })
             .unwrap_or(IrType::I64)

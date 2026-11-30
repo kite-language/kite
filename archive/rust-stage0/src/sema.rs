@@ -1173,7 +1173,10 @@ impl<'a> Analyzer<'a> {
             if args.len() != want {
                 self.error(
                     "E0110",
-                    format!("`{name}` takes exactly {want} argument(s), found {}", args.len()),
+                    format!(
+                        "`{name}` takes exactly {want} argument(s), found {}",
+                        args.len()
+                    ),
                     span,
                 );
                 for a in args {
@@ -1194,7 +1197,11 @@ impl<'a> Analyzer<'a> {
             if want >= 2 {
                 let it = self.check_expr(&args[1]);
                 if it != TypeName::Int {
-                    self.error("E0111", format!("list index must be `int`, found `{it}`"), args[1].span());
+                    self.error(
+                        "E0111",
+                        format!("list index must be `int`, found `{it}`"),
+                        args[1].span(),
+                    );
                 }
             }
             if name == "insert" {
@@ -1215,12 +1222,20 @@ impl<'a> Analyzer<'a> {
 
         if name == "exit" {
             if args.len() != 1 {
-                self.error("E0112", "`exit` takes exactly 1 argument (the exit code)", span);
+                self.error(
+                    "E0112",
+                    "`exit` takes exactly 1 argument (the exit code)",
+                    span,
+                );
             }
             for a in args {
                 let t = self.check_expr(a);
                 if t != TypeName::Int {
-                    self.error("E0113", format!("`exit` expects an `int`, found `{t}`"), a.span());
+                    self.error(
+                        "E0113",
+                        format!("`exit` expects an `int`, found `{t}`"),
+                        a.span(),
+                    );
                 }
             }
             return TypeName::Void;
@@ -1301,7 +1316,9 @@ impl<'a> Analyzer<'a> {
                 ) {
                     self.error(
                         "E0091",
-                        format!("`str` expects an `int`, `float`, `bool` or `string`, found `{ty}`"),
+                        format!(
+                            "`str` expects an `int`, `float`, `bool` or `string`, found `{ty}`"
+                        ),
                         a.span(),
                     );
                 }

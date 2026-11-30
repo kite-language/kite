@@ -1,0 +1,14 @@
+[package]
+name = "channel"
+version = "0.8.0"
+edition = "2026"
+description = "channels: send values from one thread to another"
+authors = ["The Kite developers"]
+license = "MIT"
+repository = "https://github.com/kite-language/kite"
+keywords = ["std", "generic", "threads"]
+
+[build]
+opt_level = 0
+
+[dependencies]

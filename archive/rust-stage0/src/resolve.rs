@@ -254,6 +254,12 @@ fn display_path(path: &Path, src_root: &Path) -> String {
         .unwrap_or_else(|_| path.display().to_string())
 }
 
+thread_local! {
+    /// Names of the default pieces imported so far (`use std.<piece>`): `piece.function(...)` calls are
+    /// resolved against them by the desugarer.
+    pub static PIECE_NAMES: std::cell::RefCell<HashSet<String>> = std::cell::RefCell::new(HashSet::new());
+}
+
 /// The registry directory (a `pieces/` folder holding a `REGISTRY` file): `$KITE_PIECES`, or the nearest one above
 /// the project's `src/`.
 fn find_registry(src_root: &Path) -> Option<PathBuf> {
@@ -275,7 +281,9 @@ fn find_registry(src_root: &Path) -> Option<PathBuf> {
 }
 
 fn version_key(v: &str) -> Vec<u64> {
-    v.split(|c| c == '.' || c == '-').map(|p| p.parse().unwrap_or(0)).collect()
+    v.split(['.', '-'])
+        .map(|p| p.parse().unwrap_or(0))
+        .collect()
 }
 
 /// `std.<piece>[.<module>]` -> the file of the highest installed version of that default piece.
@@ -287,19 +295,32 @@ fn std_piece_file(src_root: &Path, module: &str) -> Option<PathBuf> {
     let reg = find_registry(src_root)?;
     let dir = reg.join("std").join(segs[1]);
     let mut best: Option<(Vec<u64>, PathBuf)> = None;
-    for e in std::fs::read_dir(&dir).ok()? {
+    for e in std::fs::read_dir(dir).ok()? {
         let e = e.ok()?;
         if !e.path().join("kite.toml").is_file() {
             continue;
         }
         let key = version_key(&e.file_name().to_string_lossy());
-        if best.as_ref().map_or(true, |(b, _)| key > *b) {
+        let better = match &best {
+            None => true,
+            Some((b, _)) => key > *b,
+        };
+        if better {
             best = Some((key, e.path()));
         }
     }
     let root = best?.1;
     let rest = &segs[2..];
-    let file = if rest.is_empty() { "lib".to_string() } else { rest.join("/") };
+    let file = if rest.is_empty() {
+        "lib".to_string()
+    } else {
+        rest.join("/")
+    };
     let p = root.join("src").join(format!("{file}.ki"));
-    if p.is_file() { Some(p) } else { None }
+    if p.is_file() {
+        PIECE_NAMES.with(|n| n.borrow_mut().insert(segs[1].to_string()));
+        Some(p)
+    } else {
+        None
+    }
 }

@@ -77,9 +77,18 @@ pub fn emit_module(program: &IrProgram, options: &CodegenOptions) -> String {
     out.push_str("@.kite.argc = global i32 0\n");
     out.push_str("@.kite.argv = global i8** null\n\n");
 
+    // On Windows `timespec_get` is an inline function of the UCRT headers, not a library symbol: it is defined
+    // below by `WINDOWS_TIMESPEC_SHIM`, so its extern declaration must not be emitted (a function cannot be both).
+    let windows = options
+        .target_triple
+        .as_deref()
+        .map_or(cfg!(windows), |t| t.contains("windows"));
     if !program.externs.is_empty() {
         out.push_str("; extern declarations (implemented outside Kite, e.g. in C)\n");
         for e in &program.externs {
+            if windows && e.name == "timespec_get" {
+                continue;
+            }
             let ret = llvm_type(&e.return_type);
             let params: Vec<String> = e.params.iter().map(llvm_type).collect();
             let _ = writeln!(out, "declare {ret} @{}({})", e.name, params.join(", "));
@@ -122,8 +131,32 @@ pub fn emit_module(program: &IrProgram, options: &CodegenOptions) -> String {
         out.push('\n');
     }
 
+    // Provide the shim (through kernel32) for programs that declare it, e.g. through `std.time`.
+    if windows && program.externs.iter().any(|e| e.name == "timespec_get") {
+        out.push_str(WINDOWS_TIMESPEC_SHIM);
+    }
+
     out
 }
+
+/// LLVM IR for `int timespec_get(struct timespec *ts, int base)` on Windows (UTC wall clock, nanoseconds).
+const WINDOWS_TIMESPEC_SHIM: &str = "declare void @GetSystemTimePreciseAsFileTime(i64*)
+
+define i64 @timespec_get(i64* %ts, i64 %base) {
+entry:
+  %ft = alloca i64
+  call void @GetSystemTimePreciseAsFileTime(i64* %ft)
+  %t = load i64, i64* %ft
+  %unix100 = sub i64 %t, 116444736000000000
+  %sec = sdiv i64 %unix100, 10000000
+  %rem = srem i64 %unix100, 10000000
+  %nsec = mul i64 %rem, 100
+  store i64 %sec, i64* %ts
+  %p = getelementptr i64, i64* %ts, i64 1
+  store i64 %nsec, i64* %p
+  ret i64 1
+}
+";
 
 #[derive(Default)]
 struct ModuleCtx {
@@ -444,7 +477,10 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let ety = llvm_type(elem_ty);
             let header_ty = format!("{{ i64, i64, {ety}* }}");
             let lp = fresh_ptr_name();
-            let _ = writeln!(out, "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0");
+            let _ = writeln!(
+                out,
+                "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0"
+            );
             let _ = writeln!(out, "  store i64 0, i64* {lp}");
         }
         IrInstr::ListRemove {
@@ -457,7 +493,10 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let header_ty = format!("{{ i64, i64, {ety}* }}");
             let lp = fresh_ptr_name();
             let len = fresh_reg_name();
-            let _ = writeln!(out, "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0");
+            let _ = writeln!(
+                out,
+                "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0"
+            );
             let _ = writeln!(out, "  {len} = load i64, i64* {lp}");
             // Index (default: last element), bounds-checked via the
             // shared element-pointer helper.
@@ -482,13 +521,19 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let bytes = fresh_reg_name();
             let dst8 = fresh_ptr_name();
             let src8 = fresh_ptr_name();
-            let _ = writeln!(out, "  {next} = getelementptr inbounds {ety}, {ety}* {ep}, i64 1");
+            let _ = writeln!(
+                out,
+                "  {next} = getelementptr inbounds {ety}, {ety}* {ep}, i64 1"
+            );
             let _ = writeln!(out, "  {rest} = sub i64 {len}, {idx_str}");
             let _ = writeln!(out, "  {rest_n} = sub i64 {rest}, 1");
             let _ = writeln!(out, "  {bytes} = mul i64 {rest_n}, {one}");
             let _ = writeln!(out, "  {dst8} = bitcast {ety}* {ep} to i8*");
             let _ = writeln!(out, "  {src8} = bitcast {ety}* {next} to i8*");
-            let _ = writeln!(out, "  call i8* @memmove(i8* {dst8}, i8* {src8}, i64 {bytes})");
+            let _ = writeln!(
+                out,
+                "  call i8* @memmove(i8* {dst8}, i8* {src8}, i64 {bytes})"
+            );
             let nl = fresh_reg_name();
             let _ = writeln!(out, "  {nl} = sub i64 {len}, 1");
             let _ = writeln!(out, "  store i64 {nl}, i64* {lp}");
@@ -506,18 +551,27 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let header_ty = format!("{{ i64, i64, {ety}* }}");
             let lp = fresh_ptr_name();
             let len = fresh_reg_name();
-            let _ = writeln!(out, "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0");
+            let _ = writeln!(
+                out,
+                "  {lp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 0"
+            );
             let _ = writeln!(out, "  {len} = load i64, i64* {lp}");
             let dp = fresh_ptr_name();
             let data = fresh_reg_name();
-            let _ = writeln!(out, "  {dp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 2");
+            let _ = writeln!(
+                out,
+                "  {dp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 2"
+            );
             let _ = writeln!(out, "  {data} = load {ety}*, {ety}** {dp}");
             let (idx, _) = emit_value(index, fctx, &IrType::I64, out);
             let last_i = fresh_reg_name();
             let lastp = fresh_ptr_name();
             let tmp = fresh_reg_name();
             let _ = writeln!(out, "  {last_i} = sub i64 {len}, 1");
-            let _ = writeln!(out, "  {lastp} = getelementptr inbounds {ety}, {ety}* {data}, i64 {last_i}");
+            let _ = writeln!(
+                out,
+                "  {lastp} = getelementptr inbounds {ety}, {ety}* {data}, i64 {last_i}"
+            );
             let _ = writeln!(out, "  {tmp} = load {ety}, {ety}* {lastp}");
             let at = fresh_ptr_name();
             let at8 = fresh_ptr_name();
@@ -526,13 +580,22 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let n = fresh_reg_name();
             let one = emit_sizeof(&ety, out);
             let bytes = fresh_reg_name();
-            let _ = writeln!(out, "  {at} = getelementptr inbounds {ety}, {ety}* {data}, i64 {idx}");
-            let _ = writeln!(out, "  {nx} = getelementptr inbounds {ety}, {ety}* {at}, i64 1");
+            let _ = writeln!(
+                out,
+                "  {at} = getelementptr inbounds {ety}, {ety}* {data}, i64 {idx}"
+            );
+            let _ = writeln!(
+                out,
+                "  {nx} = getelementptr inbounds {ety}, {ety}* {at}, i64 1"
+            );
             let _ = writeln!(out, "  {n} = sub i64 {last_i}, {idx}");
             let _ = writeln!(out, "  {bytes} = mul i64 {n}, {one}");
             let _ = writeln!(out, "  {at8} = bitcast {ety}* {at} to i8*");
             let _ = writeln!(out, "  {nx8} = bitcast {ety}* {nx} to i8*");
-            let _ = writeln!(out, "  call i8* @memmove(i8* {nx8}, i8* {at8}, i64 {bytes})");
+            let _ = writeln!(
+                out,
+                "  call i8* @memmove(i8* {nx8}, i8* {at8}, i64 {bytes})"
+            );
             let _ = writeln!(out, "  store {ety} {tmp}, {ety}* {at}");
         }
         IrInstr::ListLen { dest, base } => {
@@ -550,7 +613,11 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let (v, _) = emit_value(value, fctx, &IrType::Str, out);
             let _ = writeln!(out, "  %.t{dest} = call i64 @strlen(i8* {v})");
         }
-        IrInstr::ToStr { dest, value, src_ty } => {
+        IrInstr::ToStr {
+            dest,
+            value,
+            src_ty,
+        } => {
             let buf = fresh_ptr_name();
             match src_ty {
                 IrType::Bool => {
@@ -924,7 +991,11 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let rty = llvm_type(ret_ty);
             match dest {
                 Some(d) => {
-                    let _ = writeln!(out, "  %.t{d} = call {rty} @{name}({})", arg_strs.join(", "));
+                    let _ = writeln!(
+                        out,
+                        "  %.t{d} = call {rty} @{name}({})",
+                        arg_strs.join(", ")
+                    );
                 }
                 None => {
                     let _ = writeln!(out, "  call {rty} @{name}({})", arg_strs.join(", "));
@@ -1487,14 +1558,6 @@ fn binop_mnemonic(op: IrBinOp) -> &'static str {
         XorI => "xor",
         ShlI => "shl",
         ShrI => "ashr",
-    }
-}
-
-fn elem_byte_size(ty: &IrType) -> usize {
-    match ty {
-        IrType::I64 | IrType::F64 | IrType::Str => 8,
-        IrType::Bool => 1,
-        _ => 8,
     }
 }
 

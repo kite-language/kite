@@ -7,6 +7,7 @@ use ast
 use lexer
 use parser
 use prelude
+use cfgwhen
 use sysx
 
 make retag_diags(d: Diags, file: string, source: string):
@@ -65,6 +66,13 @@ make rewrite_consts(ast: Ast, root: int) -> int:
             cwalk(ast, f2, active)
     return 0
 
+// Help texts of the import diagnostics.
+make help_piece_calls() -> string:
+    return "call a function of a piece as `piece.function(...)`; pieces name their functions `<piece>_<function>`"
+
+make help_module_paths() -> string:
+    return "module paths are resolved from `src/` with `.` as a directory separator (`use shapes.circle` -> `src/shapes/circle.ki`); pieces are imported by name (`use mypiece`) once listed in [dependencies], the default pieces as `use std.<piece>`"
+
 class Loader:
     ast: Ast
     src_root: string
@@ -72,7 +80,10 @@ class Loader:
     org_idx: StrMap_int
     org_names: [string]
     org_files: [string]
+    triple: string
     org_srcs: [string]
+    org_roots: [string]
+    org_priv: [bool]
     imports: [int]
     structs: [int]
     enums: [int]
@@ -85,10 +96,12 @@ class Loader:
     std_cache: StrMap_string
     found_root: string
 
-    make add_origin(self, name: string, file: string, src: string):
+    make add_origin(self, name: string, file: string, src: string, root: string, private: bool):
         append(self.org_names, name)
         append(self.org_files, file)
         append(self.org_srcs, src)
+        append(self.org_roots, root)
+        append(self.org_priv, private)
         self.org_idx.set(name, len(self.org_names))
 
     make error(self, code: string, msg: string, span: Span, file: string, src: string, help: string):
@@ -103,8 +116,8 @@ class Loader:
     // Sets `found_root` to the `src/` directory the file belongs to. "" when not found.
     make find_module(self, mod_path: string, cur_root: string) -> string:
         rel = replace_all(mod_path, ".", "/")
-        local = path_join(cur_root, rel + ".ki")
-        if fs_is_file(local):
+        local = path.join(cur_root, rel + ".ki")
+        if fs.is_file(local):
             self.found_root = cur_root
             return local
         segs = split(mod_path, ".")
@@ -117,10 +130,15 @@ class Loader:
             if self.std_cache.has(head):
                 proot = self.std_cache.get(head)
             else:
-                vers = std_versions(self.registry, head)
-                best = semver_best(vers, "*")
-                if len(best) > 0:
-                    proot = std_piece_root(self.registry, head, best)
+                // default pieces are versioned with the language: look the directory up directly (no listing)
+                exact = std_piece_root(self.registry, head, version_text())
+                if fs.is_file(path.join(exact, "kite.toml")):
+                    proot = exact
+                else:
+                    vers = std_versions(self.registry, head)
+                    best = semver.best(vers, "*")
+                    if len(best) > 0:
+                        proot = std_piece_root(self.registry, head, best)
                 self.std_cache.set(head, proot)
         else:
             k = index_of_name(self.piece_names, head)
@@ -136,9 +154,9 @@ class Loader:
         file = "lib"
         if len(parts) > 0:
             file = join(parts, "/")
-        src = path_join(proot, "src")
-        cand = path_join(src, file + ".ki")
-        if fs_is_file(cand):
+        src = path.join(proot, "src")
+        cand = path.join(src, file + ".ki")
+        if fs.is_file(cand):
             self.found_root = src
             return cand
         return ""
@@ -166,9 +184,18 @@ class Loader:
                 recv = fa.nodes[mk[0]].text
                 pi = index_of_name(names, recv)
                 if pi >= 0:
-                    target = self.pick_piece_fn(recv, fa.nodes[id].text, roots[pi])
+                    // `piece.function<int>(...)`: the explicit type arguments stay on the resolved name
+                    mtext = fa.nodes[id].text
+                    msuffix = ""
+                    mbase = mtext
+                    if contains_str(mtext, "<"):
+                        mbase = substr(mtext, 0, find(mtext, "<"))
+                        msuffix = substr(mtext, find(mtext, "<"), len(mtext))
+                    target = self.pick_piece_fn(recv, mbase, roots[pi])
                     if len(target) == 0:
-                        self.error("E0072", "piece `" + recv + "` has no function `" + fa.nodes[id].text + "` (looked for `" + replace_all(recv, "-", "_") + "_" + fa.nodes[id].text + "` and `" + fa.nodes[id].text + "`)", fa.nodes[id].span, display, source, "call a function of a piece as `piece.function(...)`; pieces name their functions `<piece>_<function>`")
+                        method = mbase
+                        prefixed = replace_all(recv, "-", "_") + "_" + method
+                        self.error("E0072", f"piece `{recv}` has no function `{method}` (looked for `{prefixed}` and `{method}`)", fa.nodes[id].span, display, source, help_piece_calls())
                         ok = false
                     else:
                         args: [int] = []
@@ -177,7 +204,7 @@ class Loader:
                             append(args, mk[j])
                             j += 1
                         fa.nodes[id].kind = "Call"
-                        fa.nodes[id].text = target
+                        fa.nodes[id].text = target + msuffix
                         fa.nodes[id].kids = args
         kl = fa.nodes[id].kids
         for c in kl:
@@ -203,14 +230,90 @@ class Loader:
                 ok = false
         return ok
 
+    // Visibility. A file that marks at least one top-level item `pub` is in explicit mode: its other items are
+    // private to their piece (the `src/` tree they live in). A file without `pub` stays open (everything public).
+    // Methods (`Class__method`) follow their class.
+    make is_private(self, fa: Ast, name: string) -> bool:
+        if len(fa.pubs) == 0:
+            return false
+        if contains_str(name, "__"):
+            return false
+        return index_of_name(fa.pubs, name) < 0
+
+    make check_name(self, name: string, span: Span, cur_root: string, display: string, source: string) -> bool:
+        if not self.org_idx.has(name):
+            return true
+        i = self.org_idx.get(name) - 1
+        if not self.org_priv[i]:
+            return true
+        if self.org_roots[i] == cur_root:
+            return true
+        self.error("E0080", f"`{name}` is private to the piece that defines it (in `{self.org_files[i]}`)", span, display, source, "mark it `pub` in that piece to use it from other pieces: `pub make ...`, `pub type ...`, `pub class ...`, `pub enum ...`, `pub const ...`")
+        return false
+
+    // Words of a type text such as `[Point]` or `ptr<Expr>`.
+    make type_words(self, text: string) -> [string]:
+        s = text
+        for ch in ["[", "]", "<", ">", "(", ")", ","]:
+            s = replace_all(s, ch, " ")
+        out: [string] = []
+        for w in split(s, " "):
+            if len(w) > 0:
+                append(out, w)
+        return out
+
+    make private_walk(self, fa: Ast, id: int, fid: int, cur_root: string, display: string, source: string) -> bool:
+        if id < 0:
+            return true
+        ok = true
+        kind = fa.nodes[id].kind
+        text = fa.nodes[id].text
+        if kind == "Call":
+            if not self.check_name(text, fa.nodes[id].span, cur_root, display, source):
+                ok = false
+        orif kind == "Ident":
+            if fid < 0 or not fn_binds(fa, fid, text):
+                if not self.check_name(text, fa.nodes[id].span, cur_root, display, source):
+                    ok = false
+        orif kind == "Type":
+            for w in self.type_words(text):
+                if not self.check_name(w, fa.nodes[id].span, cur_root, display, source):
+                    ok = false
+        kl = fa.nodes[id].kids
+        for c in kl:
+            if not self.private_walk(fa, c, fid, cur_root, display, source):
+                ok = false
+        return ok
+
+    // Private items of other pieces used by this file (checked after its imports are loaded).
+    make check_private(self, fa: Ast, root: int, cur_root: string, display: string, source: string) -> bool:
+        ok = true
+        fl = fa.nodes[fa.nodes[root].kids[3]].kids
+        for f in fl:
+            if not self.private_walk(fa, f, f, cur_root, display, source):
+                ok = false
+        sl = fa.nodes[fa.nodes[root].kids[1]].kids
+        for s in sl:
+            sk = fa.nodes[s].kids
+            if len(sk) > 0 and sk[0] >= 0:
+                if not self.check_name(fa.nodes[sk[0]].text, fa.nodes[sk[0]].span, cur_root, display, source):
+                    ok = false
+            if not self.private_walk(fa, s, -1, cur_root, display, source):
+                ok = false
+        el = fa.nodes[fa.nodes[root].kids[2]].kids
+        for e in el:
+            if not self.private_walk(fa, e, -1, cur_root, display, source):
+                ok = false
+        return ok
+
     make load_file(self, path: string, cur_root: string) -> bool:
         canonical = path_norm(path)
         if self.visited.has(canonical):
             return true
         self.visited.set(canonical, 1)
         display = path_display(path, self.src_root)
-        if not sys_path_exists(path):
-            self.error("E0070", "could not read `" + display + "`: No such file or directory (os error 2)", span_dummy(), display, "", "")
+        if not sys.path_exists(path):
+            self.error("E0070", f"could not read `{display}`: No such file or directory (os error 2)", span_dummy(), display, "", "")
             return false
         source = read_file(path)
         ld = Diags()
@@ -223,6 +326,7 @@ class Loader:
             return false
         pd = Diags()
         fa = Ast()
+        toks = strip_when(toks, self.triple)
         root = parse_tokens(toks, fa, pd)
         retag_diags(pd, display, source)
         had_parse = pd.had_errors()
@@ -235,6 +339,10 @@ class Loader:
         all_ok = true
         scope_names: [string] = []
         scope_roots: [string] = []
+        alias_pieces: [string] = []
+        alias_names: [string] = []
+        alias_spans: [Span] = []
+        alias_mods: [string] = []
         imp_list = fa.nodes[fa.nodes[root].kids[0]].kids
         for imp in imp_list:
             mod_path = fa.nodes[imp].text
@@ -242,7 +350,8 @@ class Loader:
             resolved = self.find_module(mod_path, cur_root)
             if len(resolved) == 0:
                 looked = path_join(cur_root, replace_all(mod_path, ".", "/") + ".ki")
-                self.error("E0071", "cannot find module `" + mod_path + "` (looked for `" + path_display(looked, self.src_root) + "`)", ispan, display, source, "module paths are resolved from `src/`, with `.` as a directory separator (e.g. `use shapes.circle` -> `src/shapes/circle.ki`); pieces are imported by name (`use mypiece`, `use mypiece.sub`) once listed in [dependencies], and the default pieces as `use std.<piece>`")
+                looked_for = path_display(looked, self.src_root)
+                self.error("E0071", f"cannot find module `{mod_path}` (looked for `{looked_for}`)", ispan, display, source, help_module_paths())
                 all_ok = false
                 continue
             module_root = self.found_root
@@ -263,36 +372,66 @@ class Loader:
             if len(scope_root) > 0 and index_of_name(scope_names, scope_name) < 0:
                 append(scope_names, scope_name)
                 append(scope_roots, scope_root)
+            if fa.nodes[imp].kind == "ImportItems":
+                // `from piece import a, b` / `use piece.{a, b}`: `a` stands for `piece_a`
+                for nm in fa.nodes[imp].kids:
+                    append(alias_pieces, scope_name)
+                    append(alias_names, fa.nodes[nm].text)
+                    append(alias_spans, fa.nodes[nm].span)
+                    append(alias_mods, mod_path)
+
+        // imported names: rewrite the calls of `a` into calls of `piece_a` (unless this file defines its own `a`)
+        if len(alias_names) > 0:
+            own: [string] = []
+            for of in fa.nodes[fa.nodes[root].kids[3]].kids:
+                append(own, fa.nodes[of].text)
+            ai = 0
+            while ai < len(alias_names):
+                an = alias_names[ai]
+                aq = alias_pieces[ai] + "_" + an
+                if self.org_idx.has(aq) and index_of_name(own, an) < 0:
+                    ni = 0
+                    while ni < len(fa.nodes):
+                        if fa.nodes[ni].kind == "Call" and fa.nodes[ni].text == an:
+                            fa.nodes[ni].text = aq
+                        ni += 1
+                orif not self.org_idx.has(an) and not self.org_idx.has(aq):
+                    self.error("E0128", f"`{alias_mods[ai]}` has no function `{an}`", alias_spans[ai], display, source, "list the functions of a piece with `kite doc` or in the reference")
+                    all_ok = false
+                ai += 1
 
         if not self.qualify_calls(fa, root, scope_names, scope_roots, display, source):
+            all_ok = false
+
+        if not self.check_private(fa, root, cur_root, display, source):
             all_ok = false
 
         fl = fa.nodes[fa.nodes[root].kids[3]].kids
         for f in fl:
             name = fa.nodes[f].text
             if self.org_idx.has(name):
-                self.error("E0036", "function `" + name + "` is defined multiple times across the project", fa.nodes[f].span, display, source, "")
+                self.error("E0036", f"function `{name}` is defined multiple times across the project", fa.nodes[f].span, display, source, "")
                 all_ok = false
                 continue
-            self.add_origin(name, display, source)
+            self.add_origin(name, display, source, cur_root, self.is_private(fa, name))
             append(self.fns, import_tree(self.ast, fa, f))
         sl = fa.nodes[fa.nodes[root].kids[1]].kids
         for s in sl:
             sname = fa.nodes[s].text
             if self.org_idx.has(sname):
-                self.error("E0061", "struct `" + sname + "` is defined multiple times across the project", fa.nodes[s].span, display, source, "")
+                self.error("E0061", f"struct `{sname}` is defined multiple times across the project", fa.nodes[s].span, display, source, "")
                 all_ok = false
                 continue
-            self.add_origin(sname, display, source)
+            self.add_origin(sname, display, source, cur_root, self.is_private(fa, sname))
             append(self.structs, import_tree(self.ast, fa, s))
         el = fa.nodes[fa.nodes[root].kids[2]].kids
         for e in el:
             ename = fa.nodes[e].text
             if self.org_idx.has(ename):
-                self.error("E0069", "enum `" + ename + "` is defined multiple times across the project", fa.nodes[e].span, display, source, "")
+                self.error("E0069", f"enum `{ename}` is defined multiple times across the project", fa.nodes[e].span, display, source, "")
                 all_ok = false
                 continue
-            self.add_origin(ename, display, source)
+            self.add_origin(ename, display, source, cur_root, self.is_private(fa, ename))
             append(self.enums, import_tree(self.ast, fa, e))
         return all_ok
 
@@ -306,8 +445,9 @@ class Merged:
     org_srcs: [string]
     files_loaded: [string]
 
-make load_and_merge(entry_path: string, src_root: string, registry: string, piece_names: [string], piece_roots: [string]) -> Merged:
+make load_and_merge(entry_path: string, src_root: string, registry: string, piece_names: [string], piece_roots: [string], triple: string) -> Merged:
     lo = Loader()
+    lo.triple = triple
     lo.ast = Ast()
     lo.src_root = src_root
     lo.visited = StrMap_int()

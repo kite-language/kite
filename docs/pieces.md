@@ -12,7 +12,7 @@ The registry is the `pieces/` directory of the Kite repository, in two clearly s
   `[dependencies]` and imported by name. A community piece cannot take the name of a default piece.
 
 Published **community** versions are **immutable**. The default pieces are versioned with the language (each release
-replaces the directory of the previous one: `pieces/std/<name>/0.4.2/`), so they are exempt from the immutability
+replaces the directory of the previous one: `pieces/std/<name>/0.8.0/`), so they are exempt from the immutability
 check. kite finds it through `$KITE_PIECES`, a `pieces/` folder (with a `REGISTRY`
 file) above the project, `~/.kite/pieces`, or `/usr/share/kite/pieces` (installed with the `.deb`/`.rpm`/archive).
 
@@ -20,7 +20,7 @@ file) above the project, `~/.kite/pieces`, or `/usr/share/kite/pieces` (installe
 ```
 kite search json          # search names, descriptions, keywords
 kite info semver          # metadata and versions
-kite add sha256           # writes `sha256 = "0.4.2"` to [dependencies] and updates kite.lock
+kite add sha256           # writes `sha256 = "0.8.0"` to [dependencies] and updates kite.lock
 kite add semver@^0.4      # a requirement: "1.2" / "^1.2" / "~1.2.3" / ">=1.0" / "=1.2.3" / "*"
 kite tree                 # dependency tree (transitive dependencies are detected and resolved)
 kite update               # re-resolve and rewrite kite.lock
@@ -47,11 +47,27 @@ Functions still share one global namespace under the hood, so name your piece's 
 | `sys` | libc hooks (`system`, `access`, `isatty`, `getpid`), `sys_sh`, `sys_capture`, `sys_quote` |
 | `types` | `types_min max abs clamp sign gcd pow`, `types_is_int`, `types_parse_int/bool`, case helpers |
 | `error` | `Error` (code, message, context chain), `error_wrap`, `error_describe`, `ResultInt/Str/Bool` |
+| `channel` | generic channels between threads: `new<T>`, `send`, `recv`, `close`, `len` (0.8.0) |
+| `iter` | `map`, `filter`, `reduce`, `each`, `any`, `all`, `count`, `range` over lists with function values (0.8.0) |
+| `option`, `result` | generic `Option<T>` and `Result<T, E>` records with `some`, `unwrap`, `unwrap_or`, `ok`, `err` (0.8.0) |
 | `mem` | `mem_new get set grow copy zero fill equal free`, growable `IntVec` (`intvec_*`) |
 | `threads` | mutexes (`mutex_*`), atomic ints (`atomic_*`), `thread_sleep_ms`; threads themselves are the builtins `spawn`/`thread_join` |
 | `time` | `time_now_ns/ms/secs`, `time_sleep_ms`, `time_format`, `time_elapsed_ms` |
 | `fs`, `path`, `process`, `term`, `args`, `fmt` | files, paths, programs/env, colours, CLI parsing, formatting |
 | `toml`, `json`, `semver`, `sha256`, `git`, `test` | flat TOML, JSON reader, versions, hashing, git wrapper, assertions |
+| `math`, `stats` | libm functions and conversions; mean / median / variance / standard deviation |
+| `random`, `uuid` | xorshift64 generator (ranges, shuffles, strings); version 4 UUIDs |
+| `strings`, `utf8`, `glob`, `csv`, `url` | text helpers (lines, wrap, count, case, truncate); UTF-8 code points; `*`/`?` matching; CSV lines; URL parts and percent-encoding |
+| `collections`, `bits` | stacks, queues, sets, sorting and list helpers for ints and strings; bit tricks |
+| `hex`, `base64`, `crc32` | byte string codecs and the CRC-32 checksum |
+| `datetime`, `log`, `io`, `http` | UTC calendar arithmetic and ISO timestamps; leveled log lines; standard input; HTTP through `curl` |
+
+Community pieces shipped in the repository (declare them in `[dependencies]`): `table` (aligned text tables),
+`ini` (INI reader), `progress` (progress bars), `diff` (line diff).
+
+## Reserved words as member names (0.4.3)
+`piece.string(...)`, `glob.match(...)`, `job.thread` are valid: after a `.` (and as record field names) any reserved word is
+accepted. Variable and function names still avoid the reserved words.
 
 ## Language support added in 0.4.1
 Memory: `alloc(T)`, `alloc_n(T, n)`, `free(p)` (existing) plus `realloc_n(p, n)`, `copy_n(dst, src, n)`,

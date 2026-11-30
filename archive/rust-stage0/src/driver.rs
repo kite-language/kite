@@ -405,8 +405,13 @@ fn compile_llvm_ir_to_executable(
     if static_link {
         cmd.arg("-static");
     }
+    // `printf` and friends are inline in the UCRT headers: the MSVC linker needs the legacy stub library.
+    let windows_target = target_triple.map_or(cfg!(windows), |t| t.contains("windows"));
+    if windows_target {
+        cmd.arg("-llegacy_stdio_definitions");
+    }
     if let Some(triple) = target_triple {
-        cmd.arg("--target").arg(triple);
+        cmd.arg(format!("--target={triple}"));
     }
 
     let status = cmd.status().with_context(|| {
@@ -460,7 +465,7 @@ fn compile_llvm_ir_to_object(
         cmd.arg("-ffreestanding").arg("-fno-builtin");
     }
     if let Some(triple) = target_triple {
-        cmd.arg("--target").arg(triple);
+        cmd.arg(format!("--target={triple}"));
     }
 
     let status = cmd.status().with_context(|| {

@@ -2,6 +2,161 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 0.8.0 -- threads with closures, channels, overflow checks
+- **`spawn(f)`** runs a function value (a lambda that captures variables, for instance) on a new thread: `spawn(|| atomic_add(counter, base))`; the closure's address travels through the
+  existing `spawn(name, int)` machinery (`__spawn_run` turns it back into a function value). E0145 when `f` is not a `fn()`. A function type that returns nothing now drops the value of a lambda body.
+- **`std.channel`** (42 default pieces): generic channels between threads, `channel.new<int>()`, `send`, `recv` (an `Option<T>`; empty once closed and drained), `close`, `len`; mutex-protected queue, `recv` polls every millisecond.
+  Piece calls accept explicit type arguments (`piece.function<int>()`).
+- **Integer overflow checks in debug builds**: `+ - * / %` on `int` call `kchk__add/sub/mul/div/mod` (prelude functions pulled in only for debug builds, marker `kite-checks`) and stop with
+  `panic: integer overflow in ...` / `panic: division by zero`; release builds wrap as before; `wrapping_add/sub/mul` wrap in both. Not used by `--backend native`.
+- Fixed: a stale arena header in the sema check loop (crash when a generic function was instantiated late).
+- Tests `lang_test/tests/concurrency.ki`; guide chapter "Threads and channels" (EN/FR/ES); `build.sh` checks the overflow behaviour.
+
+## 0.7.0 -- closures that capture, and the `?` operator
+- **Closures**: a lambda keeps a copy of the variables of the enclosing function that it uses (`add_base = |x: int| x + base`), including strings, floats, bools, pointers, enums
+  and other functions; works through `std.iter` too. Representation: a function value points to a block `[code pointer, captured values...]` (`FnAddr` gives the static block
+  of a plain function or capture-less lambda, `MkClosure` allocates the block of a capturing lambda, `CallInd` loads the code pointer and passes the block first); every
+  function used as a value is reached through a wrapper `name__fv` or a lifted `lambda__N` that takes that block. Lists, records and `num` cannot be captured yet (E0139);
+  closure blocks are not freed.
+- **`?` operator**: `x = f()?`, `return g()? + h()?`, `if f()?.ok ...` hoist the call into a temporary and return the error / empty value of the function's own `Result<T, E>` or `Option<T>`
+  (E0144 when the function returns neither, E0141 / E0142 / E0143 for unsupported positions). Lexer token `Question`, AST node `Propagate`, expanded by the desugar pass.
+- Tests `lang_test/tests/propagate.ki` and the closure cases of `functions.ki`; guide chapter "Errors: Result, Option and ?" (EN/FR/ES).
+
+## 0.6.0 -- function values, lambdas and `std.iter`
+The interim builds 0.5.1 to 0.5.3 are folded into this entry: from now on only `0.x.0` releases are made. Fixed here: the escape byte of coloured errors was written as `?` (`chr(27)`), now `chr_byte(27)`.
+
+### Function values and lambdas
+- **Function types** `fn(int, string) -> bool` (`fn(string)` when nothing is returned); a function name is a value (`f = double`), a variable of function type can be called (`f(21)`),
+  and functions can be passed, stored and returned. **Lambdas** `|x, y| x + y`, `|x: float| x / 2.0`, `|| 42`: parameter types come from the expected function type or from annotations;
+  the compiler lifts each lambda to a function of its own (no run-time cost). Lambdas do not capture variables yet (planned for 0.7.0). Values take and return `int`, `float`, `bool`,
+  `string`, pointers and enums (E0131); other errors E0133 to E0138. Generic functions accept function parameters (`make map<T, U>(xs: [T], f: fn(T) -> U) -> [U]`).
+- New default piece **`std.iter`**: `map`, `filter`, `reduce`, `each`, `any`, `all`, `count`, `range` (41 default pieces).
+- IR: `FnAddr` and `CallInd` instructions; function values are `i64*` pointers. Test `lang_test/tests/functions.ki`; guide chapter "Function values and lambdas" (EN/FR/ES).
+
+### imported names, `StrMap.remove`, coloured errors
+- **Imports by name**: `use std.strings.{upper, lower}` (same as `from std.strings import upper, lower`): `upper(...)` stands for `strings.upper(...)` in that file; a
+  function of your own with the same name wins; an unknown name is error `E0128`. Works for generic functions too (`use std.option.{some}`).
+- **`StrMap_*.remove(key)`** (true when the key was there; insertion order of the others is kept).
+- **Coloured diagnostics** on a terminal (bold red error, blue arrow, red carets, cyan help); `NO_COLOR` turns them off, `KITE_COLOR=always|never` forces them.
+- Tests: `lang_test/tests/imports.ki`; `build.sh` checks the colour switches.
+
+### Windows and macOS CI fixes
+- **Windows stage 2**: `fs.is_dir` used `path + "/."`, which Windows folds into `path`, so every file looked like a directory and `kite build` said
+  ``stage2/src/main.ki not found``. A directory is now `exists(path + "/")` (a trailing slash only names a directory on every OS).
+- **Windows tests**: the Rust end-to-end tests compared output with `\n` while Windows programs print `\r\n`: the output is normalised.
+- **Line endings**: `.gitattributes` forces LF checkouts (`* text=auto eol=lf`) and `archive/rust-stage0/rustfmt.toml` sets `newline_style = "Unix"`, so `cargo fmt --check`
+  and the shell scripts behave the same on Windows.
+- **macOS x86-64**: CI and the release workflow now also run on `macos-15-intel` (GitHub's last native Intel image, available until August 2027), next to the
+  Apple-silicon `macos-latest`; each architecture is built natively (`release-macos-arm64`, `release-macos-x64`).
+
+### `--storage`: the smallest executable
+- `kite build --storage` / `[build] storage = true`: removes every function the program can never reach from `main` / `_start` (including the unused functions
+  of the pieces it imports and of the prelude), compiles with `-Os -ffunction-sections -fdata-sections` and links with garbage collection and stripped
+  symbols (`--gc-sections -s` on Linux, `-dead_strip -x` on macOS, `/OPT:REF,ICF` on Windows). `Shrunk removed N of M functions` is printed. A small program
+  went from 50 912 to 14 480 bytes. `compiler/src/shake.ki`; libraries and objects without an entry point are left whole; the native back end gets the same pruned program.
+- `KITE_STORAGE=1` turns the removal on for any command (used by `build.sh test` to run the language and piece tests on a pruned program).
+
+## 0.5.0 -- the 0.5 line: generics, `num`, conditional compilation
+Everything below is new compared with 0.4.4 (the 0.4.5 to 0.4.9 steps are folded into this release).
+- **`num`**: a number that is an `int` or a `float`. `x: num = 3`, `x: num = 2.5`; an `int`/`float` converts to `num` where a `num` is expected (assignment,
+  arguments, returns, `append`); `+ - * / %`, comparisons and unary `-` accept `num` (int with int stays int, anything with a float is a float);
+  `x.as_int()`, `x.as_float()`, `x.is_float()`; `print`, `str`, f-strings. Implemented as a prelude record `num` plus `num__*` functions
+  (`stdlib/prelude/num.ki`) injected only into programs that mention the type; sema rewrites the operators into calls (E0126 for an unsupported operand).
+  The uniform call syntax now also applies to values of record types when no method of that name exists (`value.f()` is `f(value)`).
+- **Templates**: generic functions `make first<T>(xs: [T]) -> T` (inferred, specialised per type), generic records `type Box<T>:` with `Box<int>` in any
+  type position and as constructor `Box<int>()`, and **explicit type arguments** `first<int>(xs)`, `zero<int>()`, `convert<int, string>(a, b)` (E0127 for too many).
+  `std.option` (`Option<T>`) and `std.result` (`Result<T, E>`): 40 default pieces.
+- **Conditional compilation**: `when windows:` / `else:` blocks (items and statements; `windows linux macos unix bare x86_64 aarch64 riscv64`,
+  `os == "..."`, `arch == "..."`, `not and or`). The code for other targets is removed before parsing (not compiled, not type-checked, not in the binary).
+  The target is `--target` / `[build] target`, the host otherwise.
+- **Pieces**: `pub` before make/type/class/enum/const exports an item; a file with any `pub` makes its other items private to the piece (E0080).
+- **Language**: nested collections (`[[int]]`, struct fields of lists of lists, `len(g[0])` fixed); local and read-only `const` (E0124); `from use type class match case enum thread try
+  failed finally` usable as names (`to`, `in`, type names and `null` stay reserved); fields and parameters of those names work too.
+- **Windows CI fixes**: `timespec_get` declared and defined twice (declaration skipped, `i64` shim), CLI test checks `hello.exe`; a regression check compiles the Windows IR.
+- **Site**: English, French (`/fr/`) and Spanish (`/es/`); grouped menu, page outline, copy buttons, callouts; guide chapters Generics, Conditional compilation, cheat sheet, troubleshooting.
+- Fixed while testing: a stale arena header after generic instantiation could crash the compiler.
+
+## 0.4.9 -- generic records, `Option<T>` and `Result<T, E>`
+- **Generic records**: `type Box<T>:` / `type Pair<A, B>:`; applied as `Box<int>` in any type position (`[Box<int>]`, `ptr<Box<int>>`, `Box<Box<int>>`)
+  and as a constructor `Box<int>()`. The compiler makes one instance per type arguments (`Box__int`), also from inside generic functions
+  (`make wrap<T>(x: T) -> Box<T>`, inferred through `Box<T>` parameters). Errors `E0125` (wrong number of type arguments), `E0067` for an unsupported field type.
+  Lexer note: `Box<int>(` is merged into one identifier token before parsing (uppercase name + `<...>` + `(`), `>>` closes two levels.
+- **New default pieces** `std.option` (`Option<T>`: `some`, `is_some`, `is_none`, `unwrap`, `unwrap_or`) and `std.result`
+  (`Result<T, E>`: `ok`, `err`, `is_ok`, `is_err`, `unwrap`, `unwrap_or`, `error`): 40 default pieces.
+- Docs: new guide chapter "Generics" (EN/FR/ES); test `lang_test/tests/generic_types.ki`. Kite compiler only (the seed cannot parse `<T>`).
+
+## 0.4.8 -- general constants, words usable as names
+- **Constants**: `const NAME = expr` also inside functions (`const STEP = LIMIT / 4`), with an optional type; any constant is read-only:
+  assigning to it, `+=`, `.incr()`, or changing a field of a constant record is error `E0124`. Global constants already accepted any type and other constants.
+- **Words usable as names**: `from use type class match case enum thread try failed finally` are keywords only where their meaning applies
+  (a token pass turns them into names after `=`, `(`, `,`, operators, `return`, `if`..., or at the start of an assignment), so
+  `from = 3`, `print(type)`, `make span(from: int, case: int)`, `for finally in xs`, `f"{try}"` work. Still reserved: `to`, `in`, type names, `null`.
+- Tests: `lang_test/tests/consts.ki`, `names.ki`; `build.sh test` checks `E0124`. Kite compiler only (the seed keeps the old rules).
+
+## 0.4.7 -- nested collections
+- Lists of lists to any depth (`[[int]]`, `[[string]]`, `[[Cell]]`), nested list literals (`[[1, 2], [3]]`), struct fields of nested
+  list types (`cells: [[int]]`), `len(grid[0])` on an element that is a list (it was lowered as a string length), lists of maps (`[StrMap_int]`).
+  Checked with AddressSanitizer. Kite compiler only. Tuples still hold scalars only.
+- Test: `stdlib/tests/lang_test/tests/nested.ki`. Docs: guide chapter 5 (EN/FR/ES).
+
+## 0.4.6 -- generic functions
+- **Generic functions**: `make first<T>(xs: [T]) -> T:`. Type parameters are inferred from the argument types (`T`, `[T]`, `ptr<T>`);
+  the compiler instantiates one specialised function per combination (`first__int`, `first__Lstring`) while checking calls, so there is
+  no run-time cost. Errors `E0120` (generic methods), `E0121` (argument count), `E0122` (type mismatch), `E0123` (cannot infer).
+  Kite compiler only (the Rust seed cannot parse type parameters, so the compiler sources do not use them).
+- Tests: `stdlib/tests/lang_test/tests/generics.ki`. Docs: guide chapter 4, language reference, cheat sheet (EN/FR/ES).
+
+## 0.4.5 -- visibility (`pub`), a site in three languages, Windows fixes
+- **Visibility**: `pub` before `make`, `type`, `class`, `enum` or `const` exports an item. A file that uses `pub` is in explicit mode: its
+  other top-level items are private to their piece (the `src/` tree). Files without `pub` stay open, so existing pieces keep working.
+  Using a private function, type, class, enum or constant of another piece is error `E0080`. `pub` is not a reserved word.
+  The standard-pieces reference lists only the `pub` items of a piece that uses `pub`.
+- **Windows (CI)**: the `timespec_get` shim was declared and defined (`invalid redefinition of function`): the extern declaration is now
+  skipped when the shim is emitted, in both back ends, with matching `i64` types; the end-to-end CLI test looks for `hello.exe`.
+  `build.sh test` compiles the Windows IR of a `std.time` program to an object as a regression check.
+- **Site**: English at `/`, French at `/fr/`, Spanish at `/es/` (language switcher, `hreflang`, sitemap); the install page is now a docs page;
+  outline of the page on the right, grouped collapsible menu, copy buttons, callouts, previous/next links, new cheat sheet and
+  troubleshooting pages. A page without translation shows the English text with a notice.
+- Tests: `stdlib/tests/visibility/` (fixture piece with public and private items), run by `build.sh test`.
+
+## 0.4.4 -- language touches, freestanding runtime, first native back end
+- **Language** (Kite compiler only; the Rust seed cannot parse these): `.incr()` / `.decr()`; method chains continued on lines
+  starting with `.name`; **uniform call syntax** `value.f(args)` = `f(value, args)` when the receiver is not a class instance;
+  reserved words allowed as member and field names; string escapes `\x41 \e \r \0`; `const NAME = expr`; `p[i]` on pointers;
+  `bool == bool` (invalid LLVM before 0.4.3); builtins `float_of`, `int_of`, `spawn`, `thread_join`, `realloc_n`, `copy_n`,
+  `zero_n`, `ptr_to_int`, `int_to_ptr`, `panic`, `assert`; f-strings in both lexers (about 200 compiler messages rewritten).
+- **Freestanding**: only used declarations and globals are emitted; `--runtime core` (default for bare targets) links a libc-free
+  runtime written in LLVM IR (bump allocator, `mem*`/`str*`, no-op `printf`, halting `exit`), `--heap-size N`,
+  `[build] runtime` / `heap_size`. A kernel for `x86_64-unknown-none` links with no undefined symbol (not run in QEMU).
+- **Signature**: every binary carries `KITE-META|language=Kite|compiler=...|package=...|KITE-END`; `kite inspect FILE` prints it.
+- **Native back end (experimental)**: `kite build --backend native`, own x86-64 code generator and ELF writer (no clang, no linker),
+  constant folding; integer, bool and string-literal programs (arithmetic, if/while/for, functions, recursion, print, exit).
+  Unsupported programs are rejected with the reason.
+- **Windows**: `timespec_get` shim, `-llegacy_stdio_definitions`, portable `std.sys/fs/path/process/time` (not run here: CI is the check).
+- **Docs and site**: the guide (`docs/book`), `docs/targets.md`, docs at `/`, install page at `/installation/`.
+- Tests: `stdlib/tests/lang_test/tests/features2.ki`; `build.sh test` no longer compares the non-injected `desugar` dump (the uniform-call
+  rewrite differs from the seed there, `inject` agrees) and checks `kite inspect`, `--runtime core` and `--backend native`.
+
+## 0.4.3 -- more pieces, repaired workflows
+- **The compiler calls pieces as `piece.function()`** (`fs.is_dir(p)`, `path.join(a, b)`, `sys.quote(s)`, 254 call sites);
+  the Rust seed resolves those calls too (desugarer), shadowed names stay prefixed.
+- **Reserved words are valid member names**: `random.string(r, 8)`, `glob.match(p, t)`, `job.thread`, and record fields
+  named after reserved words.
+- **17 new default pieces**: `random strings collections bits stats hex base64 crc32 url csv datetime log io glob http
+  uuid utf8`; **4 community pieces**: `table ini progress diff` (65 assertions in `stdlib/tests/pieces2_test`).
+- **Portable runtime layer** (`std.sys/fs/path/process/time`): environment, working directory, `mkdir`, clock and file
+  tests through the C library instead of the shell; Windows-aware quoting, temp dir and null device; drive-letter
+  paths; `std.sha256` computes the build fingerprint (no `sha256sum`). The compiler links `legacy_stdio_definitions`
+  on Windows and no longer passes `-pthread -lm` there.
+- **Workflows repaired**: the Rust seed is rustfmt-formatted and clippy-clean (`-D warnings`); the Windows ARM64 link error
+  (`undefined symbol: printf`) and the Windows x64 stage-2 failure (POSIX shell commands run by `cmd.exe`) are fixed; macOS
+  uses the current Apple-silicon runner (the Intel archive is cross-compiled; the job is non-blocking), Windows and macOS
+  never block the Linux release; `clang --target=<triple>` spelling.
+- **`build.sh` clears its caches**: `compiler/target`, `stage2/`, `stage3/` and their `.fingerprint` caches are removed on every
+  run (`./build.sh --fresh` also rebuilds the Rust seed); `.exe` suffixes are handled for Windows.
+- `ROADMAP.md`: the road to 1.0.0 (stages 0.5 to 0.9, the 1.0 stability criteria) and, last and unscheduled, the LLVM-free
+  multi-architecture back end.
+
 ## 0.4.2 -- the compiler uses its own pieces
 - `compiler/src/` now imports the default pieces instead of private copies: shell and process helpers (`std.sys`,
   `std.process`), files and directories (`std.fs`), paths (`std.path`), colours (`std.term`), clock and durations

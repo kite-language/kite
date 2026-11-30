@@ -334,7 +334,11 @@ impl Desugarer {
         let mut cur = Some(c.to_string());
         let mut guard = 0;
         while let Some(name) = cur {
-            if self.methods.get(&name).is_some_and(|ms| ms.iter().any(|x| x == m)) {
+            if self
+                .methods
+                .get(&name)
+                .is_some_and(|ms| ms.iter().any(|x| x == m))
+            {
                 return Some(name);
             }
             cur = self.bases.get(&name).cloned().flatten();
@@ -349,9 +353,11 @@ impl Desugarer {
     /// Static type of an expression, when it is cheaply knowable.
     fn type_of(&self, e: &Expr) -> Option<TypeName> {
         match e {
-            Expr::Identifier(n, _) => self.tenv.get(n).cloned().or_else(|| {
-                self.env.get(n).map(|c| TypeName::Struct(c.clone()))
-            }),
+            Expr::Identifier(n, _) => self
+                .tenv
+                .get(n)
+                .cloned()
+                .or_else(|| self.env.get(n).map(|c| TypeName::Struct(c.clone()))),
             Expr::Field { base, field, .. } => {
                 let sname = match self.type_of(base)? {
                     TypeName::Struct(n) => n,
@@ -533,7 +539,10 @@ impl Desugarer {
         for st in &program.structs {
             self.fields.insert(
                 st.name.clone(),
-                st.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(),
+                st.fields
+                    .iter()
+                    .map(|f| (f.name.clone(), f.ty.clone()))
+                    .collect(),
             );
         }
 
@@ -681,10 +690,7 @@ impl Desugarer {
                             span,
                         }]
                     } else {
-                        vec![
-                            Stmt::Expr(c),
-                            Stmt::Return { value: None, span },
-                        ]
+                        vec![Stmt::Expr(c), Stmt::Return { value: None, span }]
                     }
                 };
                 let tag = || Expr::Field {
@@ -715,7 +721,11 @@ impl Desugarer {
                     name: format!("{c}__{m}__vcall"),
                     params: base_fn.params.clone(),
                     declared_return_type: base_fn.declared_return_type.clone().or(
-                        if returns_value { None } else { Some(TypeName::Void) },
+                        if returns_value {
+                            None
+                        } else {
+                            Some(TypeName::Void)
+                        },
                     ),
                     is_async: false,
                     is_extern: false,
@@ -937,11 +947,14 @@ impl Desugarer {
                 self.expr(rhs);
             }
             Expr::Named { value, .. } => self.expr(value),
-            Expr::Field { base, field, span } if matches!(&**base, Expr::Identifier(en, _)
+            Expr::Field { base, field, span }
+                if matches!(&**base, Expr::Identifier(en, _)
                 if self.data_enums.contains_key(en) && !self.env.contains_key(en)
                     && self.variant_of.get(field.as_str()).is_some_and(|(e2, _)| e2 == en)) =>
             {
-                let Expr::Identifier(en, _) = &**base else { unreachable!() };
+                let Expr::Identifier(en, _) = &**base else {
+                    unreachable!()
+                };
                 *e = Expr::Call {
                     name: format!("{en}__{field}"),
                     args: vec![],
@@ -961,11 +974,40 @@ impl Desugarer {
                     self.expr(a);
                 }
                 let span = *span;
+                // `piece.function(args)` -- a call into an imported default piece: the function is named
+                // `<piece>_<function>` (or just `<function>`), unless `piece` is a variable.
+                if let Expr::Identifier(p, _) = &**recv {
+                    let is_piece = !self.env.contains_key(p)
+                        && !self.tenv.contains_key(p)
+                        && crate::resolve::PIECE_NAMES.with(|n| n.borrow().contains(p));
+                    if is_piece {
+                        let prefixed = format!("{}_{}", p.replace('-', "_"), name);
+                        let target = if self.sigs.contains_key(&prefixed) {
+                            Some(prefixed)
+                        } else if self.sigs.contains_key(name.as_str()) {
+                            Some(name.clone())
+                        } else {
+                            None
+                        };
+                        if let Some(t) = target {
+                            *e = Expr::Call {
+                                name: t,
+                                args: std::mem::take(args),
+                                span,
+                            };
+                            self.expr(e);
+                            return;
+                        }
+                    }
+                }
                 // `Enum.Variant(args)` -- data-enum constructor.
                 if let Expr::Identifier(en, _) = &**recv {
                     if self.data_enums.contains_key(en)
                         && !self.env.contains_key(en)
-                        && self.variant_of.get(name.as_str()).is_some_and(|(e2, _)| e2 == en)
+                        && self
+                            .variant_of
+                            .get(name.as_str())
+                            .is_some_and(|(e2, _)| e2 == en)
                     {
                         *e = Expr::Call {
                             name: format!("{en}__{name}"),

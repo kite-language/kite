@@ -43,9 +43,17 @@ fn recorded_examples_still_produce_the_same_output() {
             let got = run_example(&p);
             let head: String = expected.lines().take(25).collect::<Vec<_>>().join("\n");
             let got_head: String = got.lines().take(25).collect::<Vec<_>>().join("\n");
-            assert_eq!(head.trim(), got_head.trim(), "output changed for {}", p.display());
+            assert_eq!(
+                head.trim(),
+                got_head.trim(),
+                "output changed for {}",
+                p.display()
+            );
             checked += 1;
         }
     }
-    assert!(checked >= 10, "expected at least 10 examples, found {checked}");
+    assert!(
+        checked >= 10,
+        "expected at least 10 examples, found {checked}"
+    );
 }

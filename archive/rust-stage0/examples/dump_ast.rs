@@ -23,7 +23,10 @@ fn sp(s: Span) -> String {
     format!("@{}:{}:{}-{}", s.line, s.column, s.start, s.end)
 }
 fn node(kind: &str, text: &str, span: Span, kids: &[String]) -> String {
-    let no_span = matches!(kind, "List" | "Flags" | "Name" | "Program" | "Entry" | "Type" | "VField");
+    let no_span = matches!(
+        kind,
+        "List" | "Flags" | "Name" | "Program" | "Entry" | "Type" | "VField"
+    );
     let shown = if no_span { "@-".to_string() } else { sp(span) };
     let mut o = format!("({} {} {}", kind, q(text), shown);
     for k in kids {
@@ -33,7 +36,12 @@ fn node(kind: &str, text: &str, span: Span, kids: &[String]) -> String {
     o.push(')');
     o
 }
-const DUMMY: Span = Span { start: 0, end: 0, line: 0, column: 0 };
+const DUMMY: Span = Span {
+    start: 0,
+    end: 0,
+    line: 0,
+    column: 0,
+};
 fn list(span: Span, kids: Vec<String>) -> String {
     node("List", "", span, &kids)
 }
@@ -46,15 +54,16 @@ fn opt(s: Option<String>) -> String {
 fn flags(s: &str, span: Span) -> String {
     node("Flags", s, span, &[])
 }
-fn lval(l: &LValue, fb: Span) -> String {
+fn lval(l: &LValue, _fb: Span) -> String {
     match l {
         LValue::Ident(n) => node("LIdent", n, DUMMY, &[]),
         LValue::Field { base, field, span } => node("LField", field, *span, &[expr(base)]),
-        LValue::Index { base, index, span } => node("LIndex", "", *span, &[expr(base), expr(index)]),
+        LValue::Index { base, index, span } => {
+            node("LIndex", "", *span, &[expr(base), expr(index)])
+        }
         LValue::Deref { target, span } => node("LDeref", "", *span, &[expr(target)]),
     }
     .to_string()
-    + if fb.start == 0 && false { "" } else { "" }
 }
 fn float_text(v: f64) -> String {
     format!("{:?}", v)
@@ -67,20 +76,41 @@ fn expr(e: &Expr) -> String {
         Expr::StringLiteral(v, s) => node("Str", v, *s, &[]),
         Expr::Identifier(n, s) => node("Ident", n, *s, &[]),
         Expr::NullLit(s) => node("Null", "", *s, &[]),
-        Expr::ListLiteral(xs, s) => node("ListLit", "", *s, &xs.iter().map(expr).collect::<Vec<_>>()),
-        Expr::TupleLiteral(xs, s) => node("TupleLit", "", *s, &xs.iter().map(expr).collect::<Vec<_>>()),
+        Expr::ListLiteral(xs, s) => {
+            node("ListLit", "", *s, &xs.iter().map(expr).collect::<Vec<_>>())
+        }
+        Expr::TupleLiteral(xs, s) => {
+            node("TupleLit", "", *s, &xs.iter().map(expr).collect::<Vec<_>>())
+        }
         Expr::DictLiteral(kv, s) => node(
             "DictLit",
             "",
             *s,
-            &kv.iter().map(|(k, v)| node("Entry", k, expr_span(v), &[expr(v)])).collect::<Vec<_>>(),
+            &kv.iter()
+                .map(|(k, v)| node("Entry", k, expr_span(v), &[expr(v)]))
+                .collect::<Vec<_>>(),
         ),
         Expr::Index { base, index, span } => node("Index", "", *span, &[expr(base), expr(index)]),
         Expr::Field { base, field, span } => node("Field", field, *span, &[expr(base)]),
         Expr::Unary { op, expr: x, span } => node("Unary", &format!("{:?}", op), *span, &[expr(x)]),
-        Expr::Binary { op, lhs, rhs, span } => node("Binary", &format!("{:?}", op), *span, &[expr(lhs), expr(rhs)]),
-        Expr::Call { name, args, span } => node("Call", name, *span, &args.iter().map(expr).collect::<Vec<_>>()),
-        Expr::MethodCall { recv, name, args, span } => {
+        Expr::Binary { op, lhs, rhs, span } => node(
+            "Binary",
+            &format!("{:?}", op),
+            *span,
+            &[expr(lhs), expr(rhs)],
+        ),
+        Expr::Call { name, args, span } => node(
+            "Call",
+            name,
+            *span,
+            &args.iter().map(expr).collect::<Vec<_>>(),
+        ),
+        Expr::MethodCall {
+            recv,
+            name,
+            args,
+            span,
+        } => {
             let mut k = vec![expr(recv)];
             k.extend(args.iter().map(expr));
             node("MethodCall", name, *span, &k)
@@ -88,7 +118,9 @@ fn expr(e: &Expr) -> String {
         Expr::Named { name, value, span } => node("Named", name, *span, &[expr(value)]),
         Expr::Await { expr: x, span } => node("Await", "", *span, &[expr(x)]),
         Expr::Alloc { ty: t, span } => node("Alloc", "", *span, &[ty(t, *span)]),
-        Expr::AllocN { ty: t, count, span } => node("AllocN", "", *span, &[ty(t, *span), expr(count)]),
+        Expr::AllocN { ty: t, count, span } => {
+            node("AllocN", "", *span, &[ty(t, *span), expr(count)])
+        }
         Expr::EmptyList { elem, span } => node("EmptyList", "", *span, &[ty(elem, *span)]),
     }
 }
@@ -96,11 +128,21 @@ fn expr_span(e: &Expr) -> Span {
     e.span()
 }
 fn block(b: &Block) -> String {
-    node("Block", "", b.span, &b.statements.iter().map(stmt).collect::<Vec<_>>())
+    node(
+        "Block",
+        "",
+        b.span,
+        &b.statements.iter().map(stmt).collect::<Vec<_>>(),
+    )
 }
 fn stmt(s: &Stmt) -> String {
     match s {
-        Stmt::Assign { target, annotated_type, value, span } => node(
+        Stmt::Assign {
+            target,
+            annotated_type,
+            value,
+            span,
+        } => node(
             "Assign",
             "",
             *span,
@@ -110,17 +152,32 @@ fn stmt(s: &Stmt) -> String {
                 expr(value),
             ],
         ),
-        Stmt::Unpack { targets, value, span } => node(
+        Stmt::Unpack {
+            targets,
+            value,
+            span,
+        } => node(
             "Unpack",
             "",
             *span,
             &[
-                list(*span, targets.iter().map(|n| node("Name", n, DUMMY, &[])).collect()),
+                list(
+                    *span,
+                    targets
+                        .iter()
+                        .map(|n| node("Name", n, DUMMY, &[]))
+                        .collect(),
+                ),
                 expr(value),
             ],
         ),
         Stmt::Expr(e) => node("ExprStmt", "", e.span(), &[expr(e)]),
-        Stmt::Match { subject, arms, else_body, span } => node(
+        Stmt::Match {
+            subject,
+            arms,
+            else_body,
+            span,
+        } => node(
             "Match",
             "",
             *span,
@@ -130,8 +187,11 @@ fn stmt(s: &Stmt) -> String {
                     *span,
                     arms.iter()
                         .map(|a| {
-                            let mut k: Vec<String> =
-                                a.binds.iter().map(|b| node("Name", b, DUMMY, &[])).collect();
+                            let mut k: Vec<String> = a
+                                .binds
+                                .iter()
+                                .map(|b| node("Name", b, DUMMY, &[]))
+                                .collect();
                             k.push(block(&a.body));
                             node("Arm", &a.variant, a.span, &k)
                         })
@@ -143,7 +203,13 @@ fn stmt(s: &Stmt) -> String {
         Stmt::Return { value, span } => node("Return", "", *span, &[opt(value.as_ref().map(expr))]),
         Stmt::Break(s) => node("Break", "", *s, &[]),
         Stmt::Continue(s) => node("Continue", "", *s, &[]),
-        Stmt::If { condition, then_branch, orif_branches, else_branch, span } => node(
+        Stmt::If {
+            condition,
+            then_branch,
+            orif_branches,
+            else_branch,
+            span,
+        } => node(
             "If",
             "",
             *span,
@@ -160,17 +226,43 @@ fn stmt(s: &Stmt) -> String {
                 opt(else_branch.as_ref().map(block)),
             ],
         ),
-        Stmt::Until { condition, body, span } => node("Until", "", *span, &[expr(condition), block(body)]),
-        Stmt::While { condition, body, span } => node("While", "", *span, &[expr(condition), block(body)]),
+        Stmt::Until {
+            condition,
+            body,
+            span,
+        } => node("Until", "", *span, &[expr(condition), block(body)]),
+        Stmt::While {
+            condition,
+            body,
+            span,
+        } => node("While", "", *span, &[expr(condition), block(body)]),
         Stmt::Infinit { body, span } => node("Infinit", "", *span, &[block(body)]),
         Stmt::Thread { body, span } => node("Thread", "", *span, &[block(body)]),
-        Stmt::ForRange { var, start, end, body, span } => {
-            node("ForRange", var, *span, &[expr(start), expr(end), block(body)])
-        }
-        Stmt::ForEach { var, iterable, body, span } => {
-            node("ForEach", var, *span, &[expr(iterable), block(body)])
-        }
-        Stmt::Try { try_block, failed_var, failed_block, finally_block, span } => node(
+        Stmt::ForRange {
+            var,
+            start,
+            end,
+            body,
+            span,
+        } => node(
+            "ForRange",
+            var,
+            *span,
+            &[expr(start), expr(end), block(body)],
+        ),
+        Stmt::ForEach {
+            var,
+            iterable,
+            body,
+            span,
+        } => node("ForEach", var, *span, &[expr(iterable), block(body)]),
+        Stmt::Try {
+            try_block,
+            failed_var,
+            failed_block,
+            finally_block,
+            span,
+        } => node(
             "Try",
             failed_var.as_deref().unwrap_or(""),
             *span,
@@ -285,9 +377,17 @@ fn main() {
             std::process::exit(1);
         }
         let t = typed.unwrap();
-        let prog = kite::ast::Program { imports: vec![], structs: t.structs, enums: t.enums, functions: t.functions };
+        let prog = kite::ast::Program {
+            imports: vec![],
+            structs: t.structs,
+            enums: t.enums,
+            functions: t.functions,
+        };
         let irp = kite::ir::lower_program(&prog);
-        let opts = kite::codegen::CodegenOptions { target_triple: None, freestanding: false };
+        let opts = kite::codegen::CodegenOptions {
+            target_triple: None,
+            freestanding: false,
+        };
         print!("{}", kite::codegen::emit_module(&irp, &opts));
         return;
     }
@@ -316,9 +416,19 @@ fn main() {
             return;
         }
         let t = typed.unwrap();
-        p = Program { imports: vec![], structs: t.structs, enums: t.enums, functions: t.functions };
+        p = Program {
+            imports: vec![],
+            structs: t.structs,
+            enums: t.enums,
+            functions: t.functions,
+        };
     }
-    let s0 = Span { start: 0, end: 0, line: 0, column: 0 };
+    let s0 = Span {
+        start: 0,
+        end: 0,
+        line: 0,
+        column: 0,
+    };
     let imports = list(
         s0,
         p.imports
@@ -329,7 +439,10 @@ fn main() {
                     "ImportItems",
                     path,
                     *span,
-                    &items.iter().map(|n| node("Name", n, DUMMY, &[])).collect::<Vec<_>>(),
+                    &items
+                        .iter()
+                        .map(|n| node("Name", n, DUMMY, &[]))
+                        .collect::<Vec<_>>(),
                 ),
             })
             .collect(),
@@ -347,7 +460,10 @@ fn main() {
                         opt(s.base.as_ref().map(|b| node("Name", b, DUMMY, &[]))),
                         list(
                             s.span,
-                            s.fields.iter().map(|f| node("Field", &f.name, f.span, &[ty(&f.ty, f.span)])).collect(),
+                            s.fields
+                                .iter()
+                                .map(|f| node("Field", &f.name, f.span, &[ty(&f.ty, f.span)]))
+                                .collect(),
                         ),
                     ],
                 )
@@ -372,7 +488,10 @@ fn main() {
                                     "Variant",
                                     &v.name,
                                     v.span,
-                                    &v.fields.iter().map(|(n, t)| node("VField", n, v.span, &[ty(t, v.span)])).collect::<Vec<_>>(),
+                                    &v.fields
+                                        .iter()
+                                        .map(|(n, t)| node("VField", n, v.span, &[ty(t, v.span)]))
+                                        .collect::<Vec<_>>(),
                                 )
                             })
                             .collect(),
@@ -382,5 +501,8 @@ fn main() {
             .collect(),
     );
     let fns = list(s0, p.functions.iter().map(function).collect());
-    println!("{}", node("Program", "", s0, &[imports, structs, enums, fns]));
+    println!(
+        "{}",
+        node("Program", "", s0, &[imports, structs, enums, fns])
+    );
 }

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feuille de route — Kite</title>
+<meta name="description" content="Versions are 0.x.0 until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.9.0, 0.10.0, 0.11.0, 1.0.0 after the current 0.8.0), there are no patch releases in b">
+<link rel="icon" href="/kite-32.png">
+<link rel="canonical" href="https://kite-lang.pages.dev/fr/project/roadmap/">
+<link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/roadmap/">
+<link rel="alternate" hreflang="fr" href="https://kite-lang.pages.dev/fr/project/roadmap/">
+<link rel="alternate" hreflang="es" href="https://kite-lang.pages.dev/es/project/roadmap/">
+<link rel="alternate" hreflang="x-default" href="https://kite-lang.pages.dev/project/roadmap/">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Aller au contenu</a>
+<header class="top">
+  <button id="menu" aria-label="Menu">☰</button>
+  <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
+  <span class="ver">v0.8.0</span>
+  <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
+  <div class="langs" aria-label="Langue"><a href="/project/roadmap/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/project/roadmap/" hreflang="fr" lang="fr">FR</a><a href="/es/project/roadmap/" hreflang="es" lang="es">ES</a></div>
+</header>
+<div class="layout">
+<aside id="side"><input id="filter" type="search" placeholder="Filtrer les pages…" aria-label="Filtrer les pages…">
+<details class="grp" open><summary>Pour commencer</summary><ul>
+<li><a href="/fr/">Introduction</a></li>
+<li><a href="/fr/installation/">Installation</a></li>
+</ul></details>
+<details class="grp" open><summary>Guide</summary><ul>
+<li><a href="/fr/guide/first-project/">Votre premier projet</a></li>
+<li><a href="/fr/guide/variables/">Variables et types</a></li>
+<li><a href="/fr/guide/control-flow/">Structures de contrôle</a></li>
+<li><a href="/fr/guide/functions/">Fonctions et constantes</a></li>
+<li><a href="/fr/guide/collections/">Collections</a></li>
+<li><a href="/fr/guide/records/">Records, classes et enums</a></li>
+<li><a href="/fr/guide/function-values/">Valeurs de fonction et lambdas</a></li>
+<li><a href="/fr/guide/generics/">Génériques</a></li>
+<li><a href="/fr/guide/errors/">Erreurs : Result, Option et ?</a></li>
+<li><a href="/fr/guide/threads/">Threads et canaux</a></li>
+<li><a href="/fr/guide/pieces/">Pièces (paquets)</a></li>
+<li><a href="/fr/guide/conditional/">Compilation conditionnelle</a></li>
+<li><a href="/fr/guide/memory/">Mémoire, pointeurs et threads</a></li>
+<li><a href="/fr/guide/style/">Écrire du Kite lisible</a></li>
+<li><a href="/fr/guide/cheatsheet/">Aide-mémoire</a></li>
+<li><a href="/fr/guide/troubleshooting/">Dépannage</a></li>
+</ul></details>
+<details class="grp" open><summary>Référence</summary><ul>
+<li><a href="/fr/reference/language/">Référence du langage</a></li>
+<li><a href="/fr/reference/builtins/">Fonctions intégrées</a></li>
+<li><a href="/fr/reference/std-pieces/">Pièces standard</a></li>
+<li><a href="/fr/reference/cli/">La commande kite</a></li>
+<li><a href="/fr/reference/pieces-registry/">Pièces et registre</a></li>
+<li><a href="/fr/reference/targets/">Cibles, OS et freestanding</a></li>
+<li><a href="/fr/reference/c-interop/">Appeler du C</a></li>
+<li><a href="/fr/reference/memory/">Modèle mémoire</a></li>
+<li><a href="/fr/reference/editors/">Éditeurs</a></li>
+</ul></details>
+<details class="grp" open><summary>Projet</summary><ul>
+<li><a class="cur" aria-current="page" href="/fr/project/roadmap/">Feuille de route</a></li>
+<li><a href="/fr/project/changelog/">Journal des modifications</a></li>
+<li><a href="/fr/project/architecture/">Architecture</a></li>
+<li><a href="/fr/project/bootstrap/">Bootstrap</a></li>
+</ul></details>
+</aside>
+<main id="content">
+<div class="crumbs">Projet › Feuille de route</div>
+<article>
+<h1 id="kite-roadmap">Kite roadmap</h1>
+<p>Versions are <code>0.x.0</code> until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.9.0, 0.10.0, 0.11.0, 1.0.0 after the current 0.8.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
+"Planned" means decided but not started; dates are deliberately left open.</p>
+<h2 id="done">Done</h2>
+<table>
+<thead>
+<tr>
+<th>version</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.4.0</td>
+<td>self-hosted compiler (stage1 = stage2 = stage3), <code>std.*</code> libraries</td>
+</tr>
+<tr>
+<td>0.4.1</td>
+<td>pieces (packages) with a <code>std/</code> and a <code>community/</code> registry, <code>piece.function()</code> calls, threads (<code>spawn</code>), memory builtins, <code>kite.toml</code> metadata (<code>pkg_*()</code>), cargo-like <code>target/</code>, <code>kite target</code> for bare-metal OS builds, <code>kite test</code> / <code>fmt</code> / <code>doc</code>, <code>const</code>, <code>bool == bool</code>, <code>p[i]</code> on pointers, <code>float_of</code> / <code>int_of</code> + <code>std.math</code>, string escapes, <code>panic</code> / <code>assert</code></td>
+</tr>
+<tr>
+<td>0.4.2</td>
+<td>the compiler's own source uses the default pieces instead of private copies; the Rust seed resolves <code>use std.&lt;piece&gt;</code>; default pieces are versioned with the language</td>
+</tr>
+<tr>
+<td>0.4.3</td>
+<td>the compiler calls pieces as <code>piece.function()</code> itself; 17 new default pieces (<code>random strings collections bits stats hex base64 crc32 url csv datetime log io glob http uuid utf8</code>) and 4 community pieces (<code>table ini progress diff</code>); reserved words allowed as member names (<code>random.string</code>, <code>glob.match</code>); portable low-level layer (no shell for environment, cwd, mkdir, clock, file tests; Windows-aware quoting); <code>build.sh</code> always rebuilds from clean caches; CI repaired (rustfmt, clippy, Windows link, macOS on the current runner)</td>
+</tr>
+<tr>
+<td>0.4.4</td>
+<td><code>.incr()</code>/<code>.decr()</code>, multi-line method chains, uniform call syntax, keyword member names, string escapes; freestanding <code>--runtime core</code> (libc-free); binary signature and <code>kite inspect</code>; experimental native x86-64 back end (<code>--backend native</code>, integer subset); Windows link and portability fixes; the guide and the new site</td>
+</tr>
+<tr>
+<td>0.5.0</td>
+<td><code>pub</code> / private items for pieces; generic functions, generic records and explicit type arguments (<code>first&lt;int&gt;(x)</code>), <code>std.option</code> / <code>std.result</code>; <code>num</code> (int or float); nested collections; local read-only <code>const</code>; reserved words usable as names; conditional compilation (<code>when windows:</code>); <code>--storage</code> (dead-code removal across pieces, size-optimised link); imports by name (<code>use piece.{a, b}</code>); <code>StrMap.remove</code>; coloured diagnostics; site in English, French and Spanish; Windows and macOS (Apple silicon and x86-64) CI fixes</td>
+</tr>
+<tr>
+<td>0.6.0</td>
+<td>function values and lambdas (<code>fn(int) -&gt; int</code>, <code>|x| x + 1</code>), <code>std.iter</code> (<code>map</code>, <code>filter</code>, <code>reduce</code>, ...); everything from the 0.5.x interim builds is folded in</td>
+</tr>
+<tr>
+<td>0.7.0</td>
+<td>closures that capture variables (<code>base = 1000; add = |x: int| x + base</code>); the <code>?</code> operator on <code>Result</code> and <code>Option</code> (<code>x = digit(a)?</code>) with a new guide chapter on errors</td>
+</tr>
+<tr>
+<td>0.8.0</td>
+<td><code>spawn</code> with closures, <code>std.channel</code> (generic channels between threads); integer overflow checks in debug builds (<code>panic: integer overflow</code>, <code>wrapping_add/sub/mul</code>); explicit type arguments on piece calls (<code>channel.new&lt;int&gt;()</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="road-to-100">Road to 1.0.0</h2>
+<p>Each stage is ordered by how much it unlocks; version numbers are indicative. <strong>1.0.0 is declared when every
+box up to 0.11.0 is ticked, the whole test suite passes on Linux, macOS (Apple silicon) and Windows from the stage-3
+compiler, and the syntax and the default pieces' API are frozen.</strong></p>
+<h3 id="090-the-rest-of-the-language">0.9.0 -- the rest of the language</h3>
+<ul>
+<li>[ ] Function values and closures over lists, records and <code>num</code> (today: <code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, pointers, enums, functions); closure blocks freed automatically</li>
+<li>[ ] <strong>Real namespaces</strong>: functions of a piece live in <code>piece::function</code>, no global prefixes (<code>use piece.{a, b}</code> already works; to do: per-piece mangling of private items)</li>
+<li>[ ] <strong>Generics</strong> everywhere: <code>Map&lt;K, V&gt;</code> as library code (replaces the internal <code>StrMap_&lt;T&gt;</code> template), generic classes and enums (generic functions, generic records, <code>Option&lt;T&gt;</code>, <code>Result&lt;T, E&gt;</code>, <code>Chan&lt;T&gt;</code> exist)</li>
+<li>[ ] <code>const</code> for any expression, evaluated once; compile-time constants in types (<code>[int; 8]</code>)</li>
+<li>[ ] <code>thread:</code> blocks, condition variables, thread pools, thread-safe collections as pieces; blocking channel receive without polling</li>
+<li>[ ] <code>async</code> / <code>await</code> on top of the thread pool</li>
+<li>[ ] <strong>Nullable types</strong> checked by the compiler (<code>T?</code>), no implicit null</li>
+<li>[ ] <strong>Traits / interfaces</strong> for shared behaviour without inheritance, operator overloading</li>
+<li>[ ] <code>panic</code> with source location and backtrace; bounds-check elimination in release</li>
+</ul>
+<h3 id="0100-systems-and-portability">0.10.0 -- systems and portability</h3>
+<ul>
+<li>[ ] <code>unsafe</code> blocks, <code>volatile</code>, packed structs, <code>@section</code> / <code>@no_mangle</code> attributes, inline assembly</li>
+<li>[ ] A libc-free <code>core</code> piece (own allocator, string and list runtime) so kernels need no C</li>
+<li>[ ] Debug information (lines and variables visible in gdb / lldb)</li>
+<li>[ ] A shell-free runtime on every OS (the remaining shell uses in <code>std.fs</code>, <code>std.process</code>, <code>std.git</code> replaced by system calls)</li>
+<li>[ ] First-class Windows and macOS: all releases built and tested from the stage-3 compiler</li>
+</ul>
+<h3 id="0110-ecosystem-and-tooling">0.11.0 -- ecosystem and tooling</h3>
+<ul>
+<li>[ ] Language server (diagnostics, go to definition, completion), AST-based <code>kite fmt</code>, <code>kite doc</code> as HTML, <code>kite bench</code> with comparison</li>
+<li>[ ] Remote registry mirror, signed pieces, <code>kite audit</code>, reproducible builds</li>
+<li>[ ] More pieces: <code>regex</code>, <code>json</code> with a value tree, <code>net</code> (sockets), <code>crypto</code> (hashes, HMAC, AES), <code>compress</code>, <code>sqlite</code>, <code>tui</code></li>
+<li>[ ] The language book and the migration guide</li>
+</ul>
+<h3 id="100-stability">1.0.0 -- stability</h3>
+<ul>
+<li>[ ] Syntax frozen; a documented edition mechanism for later changes</li>
+<li>[ ] The API of the default pieces frozen (additions only), with a deprecation policy</li>
+<li>[ ] <code>kite migrate</code> for edition changes; a conformance test-suite that other implementations can run</li>
+</ul>
+<h3 id="small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</h3>
+<ul>
+<li>[ ] <code>print(float)</code> uses <code>%f</code> while <code>str(float)</code> uses <code>%g</code>: make them agree</li>
+<li>[ ] String <code>+</code> is O(n) (use <code>join</code>): a string builder or rope</li>
+<li>[x] <code>StrMap</code> has no <code>remove</code> (done: <code>m.remove(key)</code>)</li>
+<li>[ ] <code>read_file</code> returns "" on error: give it a failure channel</li>
+<li>[ ] <code>try</code> / <code>failed</code> blocks are parsed but <code>failed</code> never runs</li>
+<li>[ ] Variables are function-scoped and keep one type; empty list literals need a type</li>
+<li>[ ] Diagnostics are plain text: add colour and underlined spans (colour done: <code>NO_COLOR</code>, <code>KITE_COLOR</code>; multi-line spans still to do)</li>
+<li>[ ] <code>kite fmt</code> only fixes whitespace; <code>kite doc</code> is markdown only; <code>kite bench</code> uses integer microseconds</li>
+</ul>
+<h2 id="not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</h2>
+<ul>
+<li>[ ] <strong>Remove LLVM IR for a custom optimisation and compilation multi arch like rust</strong>: replace the LLVM IR text
+  back end with Kite's own mid-level IR, its own optimisation passes and its own code generators for several
+  architectures (x86-64, AArch64, RISC-V, ...), so a Kite toolchain needs neither clang nor LLVM to produce a binary.
+  <strong>Status (0.5.0)</strong>: started. <code>kite build --backend native</code> has an x86-64 Linux generator and ELF writer for the integer subset.
+  Next: lists, strings and structs (reuse the core runtime), floats (SSE), AArch64 and RISC-V encoders, Mach-O and PE writers,
+  register allocation, more passes (CSE, dead code, inlining); then make it the default and drop clang.
+  <strong>Size options (<code>--storage</code>)</strong>: since that back end owns the whole compilation, it gets the size options a general-purpose toolchain cannot offer.
+  Done for the current path (any back end): <code>kite build --storage</code> removes every function the program cannot reach, also inside the
+  pieces it uses (<code>compiler/src/shake.ki</code>), compiles with <code>-Os</code>, one section per function and datum, linker garbage collection and stripped symbols.
+  Planned for the native back end: no libc at all (own start-up code, <code>print</code> and number formatting written for the program's exact use),
+  merging of identical functions, string and constant deduplication and tail merging, shortest instruction encodings and short jumps,
+  inlining only where it shrinks, removal of unused struct fields and enum variants, <code>--storage=max</code> with a compressed self-extracting layout.</li>
+</ul>
+</article>
+<footer class="pager"><a class="prev" href="/fr/reference/editors/"><small>Précédent</small>← Éditeurs</a><a class="next" href="/fr/project/changelog/"><small>Suivant</small>Journal des modifications →</a></footer>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/ROADMAP.md">Modifier cette page sur GitHub</a></p>
+</main>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#090-the-rest-of-the-language">0.9.0 -- the rest of the language</a></li><li class="l3"><a href="#0100-systems-and-portability">0.10.0 -- systems and portability</a></li><li class="l3"><a href="#0110-ecosystem-and-tooling">0.11.0 -- ecosystem and tooling</a></li><li class="l3"><a href="#100-stability">1.0.0 -- stability</a></li><li class="l3"><a href="#small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
+</div>
+<script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
+<script src="/docs.js"></script>
+</body>
+</html>

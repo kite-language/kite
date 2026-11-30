@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads et canaux — Kite</title>
+<meta name="description" content="spawn exécute une fonction sur un nouveau thread ; thread_join l&#x27;attend. Donnez à spawn une valeur de fonction, en général une lambda : elle peut utiliser les variables qui l&#x27;entou">
+<link rel="icon" href="/kite-32.png">
+<link rel="canonical" href="https://kite-lang.pages.dev/fr/guide/threads/">
+<link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/guide/threads/">
+<link rel="alternate" hreflang="fr" href="https://kite-lang.pages.dev/fr/guide/threads/">
+<link rel="alternate" hreflang="es" href="https://kite-lang.pages.dev/es/guide/threads/">
+<link rel="alternate" hreflang="x-default" href="https://kite-lang.pages.dev/guide/threads/">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Aller au contenu</a>
+<header class="top">
+  <button id="menu" aria-label="Menu">☰</button>
+  <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
+  <span class="ver">v0.8.0</span>
+  <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
+  <div class="langs" aria-label="Langue"><a href="/guide/threads/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/guide/threads/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/threads/" hreflang="es" lang="es">ES</a></div>
+</header>
+<div class="layout">
+<aside id="side"><input id="filter" type="search" placeholder="Filtrer les pages…" aria-label="Filtrer les pages…">
+<details class="grp" open><summary>Pour commencer</summary><ul>
+<li><a href="/fr/">Introduction</a></li>
+<li><a href="/fr/installation/">Installation</a></li>
+</ul></details>
+<details class="grp" open><summary>Guide</summary><ul>
+<li><a href="/fr/guide/first-project/">Votre premier projet</a></li>
+<li><a href="/fr/guide/variables/">Variables et types</a></li>
+<li><a href="/fr/guide/control-flow/">Structures de contrôle</a></li>
+<li><a href="/fr/guide/functions/">Fonctions et constantes</a></li>
+<li><a href="/fr/guide/collections/">Collections</a></li>
+<li><a href="/fr/guide/records/">Records, classes et enums</a></li>
+<li><a href="/fr/guide/function-values/">Valeurs de fonction et lambdas</a></li>
+<li><a href="/fr/guide/generics/">Génériques</a></li>
+<li><a href="/fr/guide/errors/">Erreurs : Result, Option et ?</a></li>
+<li><a class="cur" aria-current="page" href="/fr/guide/threads/">Threads et canaux</a></li>
+<li><a href="/fr/guide/pieces/">Pièces (paquets)</a></li>
+<li><a href="/fr/guide/conditional/">Compilation conditionnelle</a></li>
+<li><a href="/fr/guide/memory/">Mémoire, pointeurs et threads</a></li>
+<li><a href="/fr/guide/style/">Écrire du Kite lisible</a></li>
+<li><a href="/fr/guide/cheatsheet/">Aide-mémoire</a></li>
+<li><a href="/fr/guide/troubleshooting/">Dépannage</a></li>
+</ul></details>
+<details class="grp" open><summary>Référence</summary><ul>
+<li><a href="/fr/reference/language/">Référence du langage</a></li>
+<li><a href="/fr/reference/builtins/">Fonctions intégrées</a></li>
+<li><a href="/fr/reference/std-pieces/">Pièces standard</a></li>
+<li><a href="/fr/reference/cli/">La commande kite</a></li>
+<li><a href="/fr/reference/pieces-registry/">Pièces et registre</a></li>
+<li><a href="/fr/reference/targets/">Cibles, OS et freestanding</a></li>
+<li><a href="/fr/reference/c-interop/">Appeler du C</a></li>
+<li><a href="/fr/reference/memory/">Modèle mémoire</a></li>
+<li><a href="/fr/reference/editors/">Éditeurs</a></li>
+</ul></details>
+<details class="grp" open><summary>Projet</summary><ul>
+<li><a href="/fr/project/roadmap/">Feuille de route</a></li>
+<li><a href="/fr/project/changelog/">Journal des modifications</a></li>
+<li><a href="/fr/project/architecture/">Architecture</a></li>
+<li><a href="/fr/project/bootstrap/">Bootstrap</a></li>
+</ul></details>
+</aside>
+<main id="content">
+<div class="crumbs">Guide › Threads et canaux</div>
+<article>
+<h1 id="threads-et-canaux">Threads et canaux</h1>
+<p><code>spawn</code> exécute une fonction sur un <strong>nouveau thread</strong> ; <code>thread_join</code> l'attend. Donnez à <code>spawn</code> une valeur de fonction, en général une lambda : elle peut utiliser les
+variables qui l'entourent (une copie, prise au démarrage du thread).</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">use</span> std.threads
+
+<span class="k">make</span> main():
+    counter = atomic_new(<span class="n">0</span>)               <span class="c">// un compteur que les threads peuvent partager sans risque</span>
+    base = <span class="n">40</span>
+    h1 = spawn(|| atomic_add(counter, base))
+    h2 = spawn(|| atomic_add(counter, <span class="n">2</span>))
+    thread_join(h1)
+    thread_join(h2)
+    print(atomic_get(counter))            <span class="c">// 42</span>
+</code></pre></div>
+<p><code>spawn(f)</code> prend une fonction sans paramètre (<code>fn()</code>) ; ce que la lambda calcule est ignoré. L'ancienne forme <code>spawn(worker, 7)</code>
+(une fonction nommée qui prend un <code>int</code>) fonctionne toujours. La pièce <code>std.threads</code> a aussi des mutex (<code>mutex_new</code>, <code>mutex_lock</code>, <code>mutex_unlock</code>), des atomiques
+et <code>thread_sleep_ms</code>.</p>
+<h2 id="canaux">Canaux</h2>
+<p>Un <strong>canal</strong> transporte des valeurs d'un thread à un autre, pour que les threads n'aient pas à partager des variables. <code>std.channel</code> est générique : un canal peut transporter n'importe quel type.</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">use</span> std.channel
+<span class="k">use</span> std.threads
+<span class="k">use</span> std.option
+
+<span class="k">make</span> produce(c: <span class="t">ptr</span>&lt;Chan&lt;<span class="t">int</span>&gt;&gt;, n: <span class="t">int</span>):
+    <span class="k">for</span> i = <span class="n">1</span> <span class="k">to</span> n + <span class="n">1</span>:
+        channel.send(c, i * <span class="n">10</span>)
+    channel.close(c)                       <span class="c">// plus aucune valeur ne viendra</span>
+
+<span class="k">make</span> main():
+    c = channel.new&lt;<span class="t">int</span>&gt;()                 <span class="c">// le type des valeurs se met entre chevrons</span>
+    count = <span class="n">5</span>
+    h = spawn(|| produce(c, count))
+    total = <span class="n">0</span>
+    <span class="k">while</span> <span class="k">true</span>:
+        r = channel.recv(c)                <span class="c">// attend une valeur : un Option&lt;int&gt;</span>
+        <span class="k">if</span> <span class="k">not</span> r.has:                      <span class="c">// vide : le canal est fermé et vidé</span>
+            <span class="k">break</span>
+        total += r.value
+    thread_join(h)
+    print(total)                           <span class="c">// 150</span>
+</code></pre></div>
+<p><code>channel.send</code> ne bloque jamais, <code>channel.recv</code> attend (en interrogeant toutes les millisecondes), <code>channel.len(c)</code> dit combien de valeurs attendent, et un canal
+de chaînes est <code>channel.new&lt;string&gt;()</code>. Le canal est partagé par le pointeur <code>c</code> : c'est la seule chose que la lambda capture.</p>
+<h2 id="debordement-dentiers">Débordement d'entiers</h2>
+<p>Dans un build <strong>debug</strong> (<code>kite build</code>, <code>kite run</code>), <code>+ - * / %</code> sur des <code>int</code> vérifient le débordement et s'arrêtent avec <code>panic: integer overflow in</code>+<code>`
+(et</code>panic: division by zero<code>) ; un build **release** (</code>--release<code>) ne vérifie pas et boucle sur lui-même, ce qui est plus rapide. Quand le bouclage est voulu,
+comme dans une fonction de hachage, dites-le :</code>wrapping_add(a, b)<code>,</code>wrapping_sub(a, b)<code>,</code>wrapping_mul(a, b)` bouclent dans les deux modes.</p>
+</article>
+<footer class="pager"><a class="prev" href="/fr/guide/errors/"><small>Précédent</small>← Erreurs : Result, Option et ?</a><a class="next" href="/fr/guide/pieces/"><small>Suivant</small>Pièces (paquets) →</a></footer>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/book/17-threads.md">Modifier cette page sur GitHub</a></p>
+</main>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#canaux">Canaux</a></li><li class="l2"><a href="#debordement-dentiers">Débordement d&#x27;entiers</a></li></ul></nav>
+</div>
+<script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
+<script src="/docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+use std.test
+use std.threads
+use std.channel
+use std.option
+
+make worker(id: int):
+    id.incr()
+
+make produce(c: ptr<Chan<int>>, n: int):
+    for i = 1 to n + 1:
+        channel.send(c, i * 10)
+    channel.close(c)
+
+make main():
+    t = test_new("threads and channels")
+    base = 40
+    counter = atomic_new(0)
+    h1 = spawn(|| atomic_add(counter, base))
+    thread_join(h1)
+    h2 = spawn(|| atomic_add(counter, 2))
+    thread_join(h2)
+    test_eq_int(t, "spawn(closure) with a captured variable", atomic_get(counter), 42)
+    h3 = spawn(|| worker(7))
+    thread_join(h3)
+    c = channel.new<int>()
+    count = 5
+    h = spawn(|| produce(c, count))
+    total = 0
+    while true:
+        r = channel.recv(c)
+        if not r.has:
+            break
+        total += r.value
+    thread_join(h)
+    test_eq_int(t, "producer and consumer", total, 150)
+    s = channel.new<string>()
+    channel.send(s, "hello")
+    channel.close(s)
+    test_eq_str(t, "a channel of strings", channel.recv(s).value, "hello")
+    test_eq_str(t, "closed and drained", str(channel.recv(s).has), "false")
+    test_eq_int(t, "len", channel.len(s), 0)
+    exit(test_finish(t))
