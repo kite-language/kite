@@ -113,6 +113,7 @@ class Desugarer:
     ast: Ast
     diags: Diags
     tmp: int
+    cur_ret: string
     prog: int
     // class tables
     bases: StrMap_string
@@ -135,6 +136,14 @@ class Desugarer:
     // per-function environments
     env: StrMap_string
     tenv: StrMap_string
+
+    // Whether any class defines a method called `m`.
+    make class_defines_method(self, m: string) -> bool:
+        iter_ml = self.method_lists
+        for ml in iter_ml:
+            if index_of(ml.items, m) >= 0:
+                return true
+        return false
 
     // ---- node constructors (spans follow the Rust sources) ----------------------
     make mk_ident(self, name: string, span: Span) -> int:
@@ -279,7 +288,7 @@ class Desugarer:
             vname = self.ast.nodes[arm].text
             aspan = self.ast.nodes[arm].span
             if not self.variant_idx.has(vname):
-                self.err("E0108", "`" + vname + "` is not a variant of any data enum", aspan)
+                self.err("E0108", f"`{vname}` is not a variant of any data enum", aspan)
                 continue
             vr = self.variant_refs[self.variant_idx.get(vname) - 1]
             info = self.enum_infos[self.enum_idx.get(vr.enum_name) - 1]
@@ -288,7 +297,7 @@ class Desugarer:
             akids = self.ast.nodes[arm].kids
             nbinds = len(akids) - 1
             if len(vfields) != nbinds:
-                self.err("E0109", "variant `" + vname + "` has " + str(len(vfields)) + " field(s), but the pattern binds " + str(nbinds), aspan)
+                self.err("E0109", f"variant `{vname}` has {str(len(vfields))} field(s), but the pattern binds {str(nbinds)}", aspan)
                 continue
             cond = self.mk_binary("Eq", self.mk_field(self.mk_ident(tmp, span), "tag", span), self.mk_int(vr.idx, span), span)
             stmts: [int] = []
@@ -499,10 +508,10 @@ class Desugarer:
             guard = 0
             while len(cur) > 0:
                 if cur == sname or guard > 64:
-                    self.err("E0104", "class `" + sname + "` inherits from itself", sspan)
+                    self.err("E0104", f"class `{sname}` inherits from itself", sspan)
                     break
                 if not orig_idx.has(cur):
-                    self.err("E0105", "unknown base class `" + cur + "`", sspan)
+                    self.err("E0105", f"unknown base class `{cur}`", sspan)
                     break
                 append(chain, cur)
                 cur = self.bases.get(cur)
@@ -617,7 +626,7 @@ class Desugarer:
                 orif not returns_value:
                     vret = self.mk_type("()", span)
                 body = self.mk_block(stmts, span)
-                append(extra, self.mk_function(c + "__" + m + "__vcall", vparams, vret, "", body, span))
+                append(extra, self.mk_function(c + f"__{m}__vcall", vparams, vret, "", body, span))
                 self.vcalls.set(c + "\t" + m, 1)
         return extra
 
@@ -641,6 +650,89 @@ class Desugarer:
             append(out, self.ast.add1("Return", "", span, -1))
         return out
 
+    // ---- the `?` operator ----------------------------------------------------------------
+    // Does the expression tree under `e` contain a `?`?
+    make has_propagate(self, e: int) -> bool:
+        if e < 0:
+            return false
+        if self.ast.nodes[e].kind == "Propagate":
+            return true
+        kl = self.ast.nodes[e].kids
+        for c in kl:
+            if self.has_propagate(c):
+                return true
+        return false
+
+    // Rewrites the `?` nodes under `e` (children first) into `tmp.value`, appending to `pre` the statements that run before:
+    // `tmp = inner` and `if not tmp.is_ok: ...return an empty/error value of the function's own type`. Returns the new node for `e`.
+    make hoist_expr(self, e: int, pre: [int]) -> int:
+        if e < 0:
+            return e
+        k = self.ast.nodes[e].kind
+        if k == "Lambda":
+            if self.has_propagate(e):
+                self.err("E0142", "`?` cannot be used inside a lambda", self.ast.nodes[e].span)
+            return e
+        kl = self.ast.nodes[e].kids
+        if k == "Binary" and (self.ast.nodes[e].text == "And" or self.ast.nodes[e].text == "Or") and self.has_propagate(kl[1]):
+            self.err("E0141", "`?` cannot be used on the right of `and` / `or` (it might not run): put it on its own line", self.ast.nodes[e].span)
+            return e
+        nk: [int] = []
+        for c in kl:
+            append(nk, self.hoist_expr(c, pre))
+        self.ast.nodes[e].kids = nk
+        if k != "Propagate":
+            return e
+        span = self.ast.nodes[e].span
+        is_result = starts_with(self.cur_ret, "Result<")
+        is_option = starts_with(self.cur_ret, "Option<")
+        if not is_result and not is_option:
+            self.err("E0144", "`?` needs the function to return a `Result<T, E>` or an `Option<T>` (std.result / std.option)", span)
+            return nk[0]
+        tmp = "__q" + str(self.tmp)
+        self.tmp += 1
+        append(pre, self.mk_assign(self.mk_lident(tmp), -1, nk[0], span))
+        ok_field = "is_ok"
+        if is_option:
+            ok_field = "has"
+        cond = self.ast.add1("Unary", "Not", span, self.mk_field(self.mk_ident(tmp, span), ok_field, span))
+        rv = "__qr" + str(self.tmp)
+        self.tmp += 1
+        body: [int] = []
+        no_args: [int] = []
+        append(body, self.mk_assign(self.mk_lident(rv), -1, self.mk_call(self.cur_ret, no_args, span), span))
+        if is_result:
+            append(body, self.mk_assign(self.mk_lfield(self.mk_ident(rv, span), "error", span), -1, self.mk_field(self.mk_ident(tmp, span), "error", span), span))
+        append(body, self.ast.add1("Return", "", span, self.mk_ident(rv, span)))
+        thenb = self.mk_block(body, span)
+        no_elifs: [int] = []
+        elifs = self.mk_list(no_elifs, span)
+        append(pre, self.ast.add4("If", "", span, cond, thenb, elifs, -1))
+        return self.mk_field(self.mk_ident(tmp, span), "value", span)
+
+    // The statements to run before `st` once its `?` nodes are hoisted (and `st` itself is rewritten in place).
+    make hoist_statement(self, st: int) -> [int]:
+        pre: [int] = []
+        k = self.ast.nodes[st].kind
+        kids = self.ast.nodes[st].kids
+        slot = -1
+        if k == "Assign":
+            slot = 2
+        orif k == "ExprStmt" or k == "Return" or k == "If":
+            slot = 0
+        if k == "While" or k == "Until":
+            if self.has_propagate(kids[0]):
+                self.err("E0141", "`?` cannot be used in a loop condition: assign it to a variable inside the loop", self.ast.nodes[st].span)
+            return pre
+        if slot < 0 or kids[slot] < 0:
+            return pre
+        if self.has_propagate(kids[slot]):
+            nk2 = self.hoist_expr(kids[slot], pre)
+            kids2 = self.ast.nodes[st].kids
+            kids2[slot] = nk2
+            self.ast.nodes[st].kids = kids2
+        return pre
+
     // ---- statement / expression walkers ----------------------------------------------------
     make walk_block(self, b: int):
         old = self.ast.nodes[b].kids
@@ -655,6 +747,10 @@ class Desugarer:
                 for s in iter_14:
                     append(out, s)
                 continue
+            pre = self.hoist_statement(st)
+            for ps in pre:
+                self.walk_stmt(ps)
+                append(out, ps)
             self.walk_stmt(st)
             if k == "Unpack":
                 span = self.ast.nodes[st].span
@@ -716,6 +812,31 @@ class Desugarer:
         orif k == "Unpack":
             self.walk_expr(kids[1])
         orif k == "ExprStmt":
+            // `n.incr()` / `n.decr()` are `n += 1` / `n -= 1` (unless a class defines a method of that name)
+            ex = kids[0]
+            if self.ast.nodes[ex].kind == "MethodCall" and len(self.ast.nodes[ex].kids) == 1 and (self.ast.nodes[ex].text == "incr" or self.ast.nodes[ex].text == "decr") and not self.class_defines_method(self.ast.nodes[ex].text):
+                recv = self.ast.nodes[ex].kids[0]
+                rk = self.ast.nodes[recv].kind
+                sp = self.ast.nodes[st].span
+                lv = -1
+                if rk == "Ident":
+                    lv = self.ast.add0("LIdent", self.ast.nodes[recv].text, span_dummy())
+                orif rk == "Field":
+                    lv = self.ast.add1("LField", self.ast.nodes[recv].text, self.ast.nodes[recv].span, clone_node(self.ast, self.ast.nodes[recv].kids[0]))
+                orif rk == "Index":
+                    lv = self.ast.add2("LIndex", "", self.ast.nodes[recv].span, clone_node(self.ast, self.ast.nodes[recv].kids[0]), clone_node(self.ast, self.ast.nodes[recv].kids[1]))
+                if lv >= 0:
+                    texpr = clone_node(self.ast, recv)
+                    one = self.mk_int(1, sp)
+                    op = "Add"
+                    if self.ast.nodes[ex].text == "decr":
+                        op = "Sub"
+                    val = self.ast.add2("Binary", op, sp, texpr, one)
+                    new_kids: [int] = [lv, -1, val]
+                    self.ast.nodes[st].kind = "Assign"
+                    self.ast.nodes[st].kids = new_kids
+                    self.walk_stmt(st)
+                    return
             self.walk_expr(kids[0])
         orif k == "Return":
             if kids[0] >= 0:
@@ -794,7 +915,8 @@ class Desugarer:
                 self.ast.nodes[e].text = name
             if self.sig_idx.has(name):
                 taken = self.ast.nodes[e].kids
-                self.ast.nodes[e].kids = self.normalize_call(name, self.sig_idx.get(name) - 1, taken, self.ast.nodes[e].span)
+                norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, taken, self.ast.nodes[e].span)
+                self.ast.nodes[e].kids = norm_kids
 
     // enum a variant belongs to ("" if `v` is not a data-enum variant)
     make variant_enum(self, v: string) -> string:
@@ -833,10 +955,30 @@ class Desugarer:
             return
         cls = self.class_of(recv)
         if len(cls) == 0:
+            // Uniform call syntax: `value.f(args)` is `f(value, args)` when `value` is not a class instance
+            // (`text.trim().split(",")`, `xs.len()`, `xs.append(3)`).
+            ufcs: [int] = [recv]
+            for ua in args:
+                append(ufcs, ua)
+            self.become_call(e, name, ufcs)
+            if self.sig_idx.has(name):
+                utaken = self.ast.nodes[e].kids
+                norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken, span)
+                self.ast.nodes[e].kids = norm_kids
             return
         owner = self.owner_of(cls, name)
+        if len(owner) == 0 and self.sig_idx.has(name):
+            // no such method, but a function of that name exists: `value.f(args)` is `f(value, args)`
+            ufcs2: [int] = [recv]
+            for ua2 in args:
+                append(ufcs2, ua2)
+            self.become_call(e, name, ufcs2)
+            utaken2 = self.ast.nodes[e].kids
+            norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken2, span)
+            self.ast.nodes[e].kids = norm_kids
+            return
         if len(owner) == 0:
-            self.err("E0106", "class `" + cls + "` has no method `" + name + "`", span)
+            self.err("E0106", f"class `{cls}` has no method `{name}`", span)
             return
         recv_arg = recv
         if ty_is_ptr(self.type_of(recv)):
@@ -848,11 +990,12 @@ class Desugarer:
             append(full, a)
         target = owner + "__" + name
         if self.vcalls.has(owner + "\t" + name):
-            target = owner + "__" + name + "__vcall"
+            target = owner + f"__{name}__vcall"
         self.become_call(e, target, full)
         if self.sig_idx.has(target):
             taken = self.ast.nodes[e].kids
-            self.ast.nodes[e].kids = self.normalize_call(target, self.sig_idx.get(target) - 1, taken, span)
+            norm_kids = self.normalize_call(target, self.sig_idx.get(target) - 1, taken, span)
+            self.ast.nodes[e].kids = norm_kids
 
     // positional + named arguments -> one value per parameter (defaults filled in, `*args` packed)
     make normalize_call(self, fname: string, sig: int, args: [int], span: Span) -> [int]:
@@ -866,7 +1009,7 @@ class Desugarer:
                 nname = self.ast.nodes[a].text
                 nspan = self.ast.nodes[a].span
                 if index_of(named_names, nname) >= 0:
-                    self.err("E0095", "argument `" + nname + "` given twice in call to `" + fname + "`", nspan)
+                    self.err("E0095", f"argument `{nname}` given twice in call to `{fname}`", nspan)
                 else:
                     append(named_names, nname)
                     append(named_vals, self.ast.nodes[a].kids[0])
@@ -894,7 +1037,7 @@ class Desugarer:
             ni = index_of(named_names, pname)
             if pos < len(positional):
                 if ni >= 0:
-                    self.err("E0095", "argument `" + pname + "` given twice in call to `" + fname + "`", span)
+                    self.err("E0095", f"argument `{pname}` given twice in call to `{fname}`", span)
                 append(out, positional[pos])
                 pos += 1
             orif ni >= 0:
@@ -905,14 +1048,14 @@ class Desugarer:
             orif info.defaults[pi] >= 0:
                 append(out, clone_node(self.ast, info.defaults[pi]))
             else:
-                self.err("E0097", "missing argument `" + pname + "` in call to `" + fname + "`", span)
+                self.err("E0097", f"missing argument `{pname}` in call to `{fname}`", span)
             pi += 1
         leftover = len(positional) - pos
         if leftover > 0:
             self.err("E0099", "`" + fname + "` takes " + str(len(info.names)) + " argument(s), but " + str(len(info.names) + leftover) + " were given", self.ast.nodes[positional[pos]].span)
         ri = 0
         while ri < len(named_names):
-            self.err("E0100", "`" + fname + "` has no parameter named `" + named_names[ri] + "`", named_spans[ri])
+            self.err("E0100", f"`{fname}` has no parameter named `{named_names[ri]}`", named_spans[ri])
             ri += 1
         return out
 
@@ -973,6 +1116,9 @@ class Desugarer:
                     self.tenv.set(pname, ty_list_of(pty))
                 else:
                     self.tenv.set(pname, pty)
+            self.cur_ret = ""
+            if fk[1] >= 0:
+                self.cur_ret = self.ast.nodes[fk[1]].text
             if fk[3] >= 0:
                 self.walk_block(fk[3])
             for p in params:
