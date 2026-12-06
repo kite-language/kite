@@ -41,7 +41,7 @@ kite run
 ## Pin a version or uninstall
 
 ```sh
-curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 0.8.0
+curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 0.9.0
 curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 ```
 

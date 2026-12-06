@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/threads/" hreflang="en" lang="en">EN</a><a href="/fr/guide/threads/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/threads/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -108,7 +108,7 @@ and <code>thread_sleep_ms</code>.</p>
     thread_join(h)
     print(total)                           <span class="c">// 150</span>
 </code></pre></div>
-<p><code>channel.send</code> never blocks, <code>channel.recv</code> waits (polling every millisecond), <code>channel.len(c)</code> tells how many values are waiting, and a channel
+<p><code>channel.send</code> never blocks, <code>channel.recv</code> sleeps until a value arrives, <code>channel.len(c)</code> tells how many values are waiting, and a channel
 of strings is <code>channel.new&lt;string&gt;()</code>. The channel is shared through the pointer <code>c</code>: it is the one thing the lambda captures.</p>
 <h2 id="integer-overflow">Integer overflow</h2>
 <p>In a <strong>debug</strong> build (<code>kite build</code>, <code>kite run</code>) <code>+ - * / %</code> on <code>int</code> check for overflow and stop with <code>panic: integer overflow in</code>+<code>`

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arquitectura — Kite</title>
-<meta name="description" content="The Rust sources live in archive/rust-stage0/ (the seed compiler). docs/bootstrap.md explains how the Kite version replaces it. In the Kite compiler the AST is an arena of uniform ">
+<meta name="description" content="El compilador está escrito en Kite y se compila a sí mismo (ver Bootstrap); las fuentes en Rust del primer compilador viven en archive/rust-stage0/ (la semilla). En el compilador e">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/es/project/architecture/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/architecture/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/project/architecture/" hreflang="en" lang="en">EN</a><a href="/fr/project/architecture/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/project/architecture/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,86 +66,90 @@
 </aside>
 <main id="content">
 <div class="crumbs">Proyecto › Arquitectura</div>
-<div class="callout note notice">Esta página aún no está traducida; se muestra la versión en inglés.</div>
 <article>
-<h1 id="how-the-compiler-is-built">How the compiler is built</h1>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>source (.ki) ─ lexer ─ parser ─ desugar (+ prelude) ─ sema ─ IR ─ LLVM IR (.ll) ─ clang ─ executable
+<h1 id="como-esta-construido-el-compilador">Cómo está construido el compilador</h1>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>fuente (.ki) ─ lexer ─ pasadas de tokens ─ parser ─ cargador ─ desugar (+ preludio) ─ sema ─ shake ─ IR ─ LLVM IR (.ll) ─ clang ─ ejecutable
 </code></pre></div>
 <table>
 <thead>
 <tr>
-<th>stage</th>
-<th>does</th>
-<th>Rust (stage0)</th>
-<th>Kite (<code>compiler/</code>)</th>
+<th>etapa</th>
+<th>qué hace</th>
+<th>Kite (<code>compiler/src/</code>)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>lexer</td>
-<td>tokens, indentation → <code>Indent</code>/<code>Dedent</code></td>
-<td><code>src/lexer/</code></td>
-<td><code>lexer.ki</code> ✅</td>
+<td>tokens, indentación → <code>Indent</code>/<code>Dedent</code></td>
+<td><code>lexer.ki</code></td>
+</tr>
+<tr>
+<td>pasadas de tokens</td>
+<td>quita los bloques <code>when</code> de otros destinos (<code>cfgwhen.ki</code>), palabras usables como nombres (<code>soften_keywords</code>), <code>Box&lt;int&gt;(</code> fusionado en un solo nombre (<code>merge_generic_names</code>)</td>
+<td><code>cfgwhen.ki</code>, <code>parser.ki</code></td>
 </tr>
 <tr>
 <td>parser</td>
-<td>AST, f-strings, classes</td>
-<td><code>src/parser.rs</code></td>
-<td><code>parser.ki</code> ✅</td>
+<td>arena de AST, f-strings, clases, tipos, lambdas, <code>?</code></td>
+<td><code>parser.ki</code></td>
+</tr>
+<tr>
+<td>cargador</td>
+<td>imports, piezas, comprobaciones <code>pub</code>, reescritura de nombres para <code>use piece.{a, b}</code></td>
+<td><code>resolve.ki</code>, <code>pieces.ki</code>, <code>project.ki</code></td>
 </tr>
 <tr>
 <td>desugar</td>
-<td>defaults, named args, <code>*args</code>, unpacking, classes → structs + functions, <code>match</code>, data enums</td>
-<td><code>src/desugar.rs</code></td>
-<td><code>desugar.ki</code> ✅</td>
+<td>valores por defecto, argumentos con nombre, <code>*args</code>, desempaquetado, clases → estructuras + funciones, <code>match</code>, enums con datos, sintaxis de llamada uniforme, expansión de <code>?</code></td>
+<td><code>desugar.ki</code></td>
 </tr>
 <tr>
-<td>prelude</td>
-<td>adds the prelude functions a program uses</td>
-<td><code>src/prelude.rs</code></td>
-<td>next</td>
+<td>preludio</td>
+<td>añade las funciones del preludio que usa un programa (y <code>num</code>, las comprobaciones de desbordamiento)</td>
+<td><code>prelude.ki</code>, <code>prelude_data.ki</code></td>
 </tr>
 <tr>
 <td>sema</td>
-<td>types, errors</td>
-<td><code>src/sema.rs</code></td>
-<td>todo</td>
+<td>tipos, errores, instanciación de genéricos, extracción de lambdas, reescritura de <code>num</code></td>
+<td><code>sema.ki</code>, <code>types.ki</code></td>
+</tr>
+<tr>
+<td>shake</td>
+<td><code>--storage</code>: quita las funciones que nadie puede llamar</td>
+<td><code>shake.ki</code></td>
 </tr>
 <tr>
 <td>IR</td>
-<td>lowering to a small IR (aggregates by pointer, <code>sret</code>)</td>
-<td><code>src/ir.rs</code></td>
-<td>todo</td>
+<td>bajada a una IR pequeña (agregados por puntero, <code>sret</code>, cierres)</td>
+<td><code>ir.ki</code>, <code>irdef.ki</code></td>
 </tr>
 <tr>
 <td>codegen</td>
-<td>LLVM IR text</td>
-<td><code>src/codegen.rs</code></td>
-<td>todo</td>
+<td>texto LLVM IR (y el backend x86-64 experimental <code>native.ki</code>)</td>
+<td><code>codegen.ki</code>, <code>native.ki</code></td>
 </tr>
 <tr>
-<td>driver</td>
-<td>CLI, projects, imports, <code>clang</code></td>
-<td><code>src/driver.rs</code>, <code>commands/</code>, <code>project.rs</code>, <code>resolve.rs</code></td>
-<td>todo</td>
+<td>controlador</td>
+<td>CLI, proyectos, <code>clang</code>, caché, pruebas, formateador</td>
+<td><code>driver.ki</code>, <code>cli.ki</code>, <code>devtools.ki</code></td>
 </tr>
 </tbody>
 </table>
-<p>The Rust sources live in <code>archive/rust-stage0/</code> (the <em>seed</em> compiler). <code>docs/bootstrap.md</code> explains how the Kite
-version replaces it. In the Kite compiler the AST is an <strong>arena</strong> of uniform nodes <code>(kind, text, span, kids)</code>
-(see <code>compiler/src/ast.ki</code>).</p>
-<h2 id="design-rules">Design rules</h2>
+<p>El compilador está escrito en Kite y se compila a sí mismo (ver <a href="/es/project/bootstrap/">Bootstrap</a>); las fuentes en Rust del primer compilador viven en
+<code>archive/rust-stage0/</code> (la <em>semilla</em>). En el compilador el AST es una <strong>arena</strong> de nodos uniformes <code>(kind, text, span, kids)</code> (ver <code>compiler/src/ast.ki</code>).</p>
+<h2 id="reglas-de-diseno">Reglas de diseño</h2>
 <ul>
-<li>Each stage only knows its input and output; the driver is the only place that knows the order.</li>
-<li>Errors are collected (<code>Diags</code>) so one run reports as many as possible.</li>
-<li>Generated code is plain LLVM IR: aggregates are passed by pointer and returned through a hidden out-pointer,
-  every <code>alloca</code> is hoisted to the function entry, lists are <code>{len, cap, data*}</code>.</li>
+<li>Cada etapa solo conoce su entrada y su salida; el controlador es el único lugar que conoce el orden.</li>
+<li>Los errores se recogen (<code>Diags</code>) para que una ejecución informe de tantos como sea posible.</li>
+<li>El código generado es LLVM IR sencillo: los agregados se pasan por puntero y se devuelven por un puntero de salida oculto,
+  cada <code>alloca</code> se sube a la entrada de la función, las listas son <code>{len, cap, data*}</code>, un valor de función apunta a un bloque <code>[puntero de código, valores capturados...]</code>.</li>
 </ul>
 </article>
 <footer class="pager"><a class="prev" href="/es/project/changelog/"><small>Anterior</small>← Registro de cambios</a><a class="next" href="/es/project/bootstrap/"><small>Siguiente</small>Bootstrap →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/architecture.md">Editar esta página en GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/architecture.md">Editar esta página en GitHub</a></p>
 </main>
-<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#design-rules">Design rules</a></li></ul></nav>
+<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#reglas-de-diseno">Reglas de diseño</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copiar", copied: "Copiado"};</script>
 <script src="/docs.js"></script>

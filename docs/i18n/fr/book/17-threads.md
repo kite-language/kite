@@ -48,7 +48,7 @@ make main():
     print(total)                           // 150
 ```
 
-`channel.send` ne bloque jamais, `channel.recv` attend (en interrogeant toutes les millisecondes), `channel.len(c)` dit combien de valeurs attendent, et un canal
+`channel.send` ne bloque jamais, `channel.recv` dort jusqu'à l'arrivée d'une valeur, `channel.len(c)` dit combien de valeurs attendent, et un canal
 de chaînes est `channel.new<string>()`. Le canal est partagé par le pointeur `c` : c'est la seule chose que la lambda capture.
 
 ## Débordement d'entiers

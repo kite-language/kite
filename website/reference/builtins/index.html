@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/builtins/" hreflang="en" lang="en">EN</a><a href="/fr/reference/builtins/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/builtins/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -79,11 +79,11 @@
 <tbody>
 <tr>
 <td><code>print(x)</code></td>
-<td>prints one value and a newline (<code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>)</td>
+<td>prints one value and a newline (<code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>num</code>)</td>
 </tr>
 <tr>
 <td><code>str(x)</code></td>
-<td><code>int</code>/<code>float</code>/<code>bool</code> → <code>string</code> (f-strings use it: <code>f"n={n}"</code>)</td>
+<td><code>int</code>/<code>float</code>/<code>bool</code>/<code>num</code> → <code>string</code> (f-strings use it: <code>f"n={n}"</code>)</td>
 </tr>
 <tr>
 <td><code>len(x)</code></td>
@@ -126,8 +126,24 @@
 <td>command-line arguments (<code>arg(0)</code> is the first one after the program)</td>
 </tr>
 <tr>
-<td><code>alloc(T)</code> / <code>alloc_n(T, n)</code> / <code>free(p)</code></td>
-<td>heap memory, see <code>pointers.md</code></td>
+<td><code>alloc(T)</code> / <code>alloc_n(T, n)</code> / <code>realloc_n</code> / <code>free(p)</code></td>
+<td>heap memory, see <a href="/reference/memory/">Memory</a></td>
+</tr>
+<tr>
+<td><code>float_of(n)</code> / <code>int_of(x)</code></td>
+<td><code>int</code> → <code>float</code>, <code>float</code> → <code>int</code> (truncates)</td>
+</tr>
+<tr>
+<td><code>spawn(f)</code> / <code>thread_join(h)</code></td>
+<td>run a function value on a new thread, wait for it</td>
+</tr>
+<tr>
+<td><code>panic(msg)</code> / <code>assert(cond, msg)</code></td>
+<td>stop with a message (exit code 101)</td>
+</tr>
+<tr>
+<td><code>wrapping_add(a, b)</code> / <code>wrapping_sub</code> / <code>wrapping_mul</code></td>
+<td>integer arithmetic that wraps around, also in debug builds</td>
 </tr>
 <tr>
 <td><code>exit(code)</code></td>
@@ -140,7 +156,7 @@
 <p><code>split</code>, <code>join</code>, <code>find</code>, <code>trim</code>, <code>starts_with</code>, <code>ends_with</code>, <code>contains_str</code>, <code>replace_all</code>, <code>repeat</code>, <code>chr</code>,
 <code>to_int</code>, <code>is_space</code>, <code>is_alpha</code>, <code>is_digit</code>, <code>is_alnum</code>, <code>min</code>, <code>max</code>, <code>abs</code> and the hash maps
 <code>StrMap_int</code>, <code>StrMap_string</code>, <code>StrMap_float</code>, <code>StrMap_bool</code>, <code>StrMap_&lt;YourStruct&gt;</code>
-(<code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>, <code>m.size()</code>, <code>m.keys</code>). Sources: <code>stdlib/prelude/</code>.</p>
+(<code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>, <code>m.remove(k)</code>, <code>m.size()</code>, <code>m.keys</code>). Sources: <code>stdlib/prelude/</code>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/reference/language/"><small>Previous</small>← Language reference</a><a class="next" href="/reference/std-pieces/"><small>Next</small>Standard pieces →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/builtins.md">Edit this page on GitHub</a></p>

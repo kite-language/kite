@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pièces et registre — Kite</title>
-<meta name="description" content="A piece is a Kite library: a project with src/lib.ki and a kite.toml. Pieces are Kite&#x27;s crates: the language itself is &quot;made of pieces&quot; -- the default ones (std.*) live in the same">
+<meta name="description" content="Une pièce est une bibliothèque Kite : un projet avec src/lib.ki et un kite.toml. Les pièces sont les crates de Kite : le langage lui-même est « fait de pièces » : les pièces par dé">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/reference/pieces-registry/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/pieces-registry/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/pieces-registry/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/pieces-registry/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/pieces-registry/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,84 +66,83 @@
 </aside>
 <main id="content">
 <div class="crumbs">Référence › Pièces et registre</div>
-<div class="callout note notice">Cette page n'est pas encore traduite ; la version anglaise est affichée.</div>
 <article>
-<h1 id="pieces-packages">Pieces (packages)</h1>
-<p>A <strong>piece</strong> is a Kite library: a project with <code>src/lib.ki</code> and a <code>kite.toml</code>. Pieces are Kite's crates:
-the language itself is "made of pieces" -- the default ones (<code>std.*</code>) live in the same registry as everyone else's.</p>
-<h2 id="the-registry">The registry</h2>
-<p>The registry is the <code>pieces/</code> directory of the Kite repository, in two clearly separated tiers:</p>
+<h1 id="pieces-paquets">Pièces (paquets)</h1>
+<p>Une <strong>pièce</strong> est une bibliothèque Kite : un projet avec <code>src/lib.ki</code> et un <code>kite.toml</code>. Les pièces sont les crates de Kite :
+le langage lui-même est « fait de pièces » : les pièces par défaut (<code>std.*</code>) vivent dans le même registre que celles de tout le monde.</p>
+<h2 id="le-registre">Le registre</h2>
+<p>Le registre est le dossier <code>pieces/</code> du dépôt Kite, en deux niveaux clairement séparés :</p>
 <ul>
-<li><code>pieces/std/&lt;name&gt;/&lt;version&gt;/</code> -- the <strong>default pieces</strong>, maintained with the language. They need no declaration:
-  <code>use std.&lt;name&gt;</code>. They are installed with the compiler.</li>
-<li><code>pieces/community/&lt;name&gt;/&lt;version&gt;/</code> -- <strong>third-party pieces</strong>, added by pull request. They are declared in
-  <code>[dependencies]</code> and imported by name. A community piece cannot take the name of a default piece.</li>
+<li><code>pieces/std/&lt;nom&gt;/&lt;version&gt;/</code> : les <strong>pièces par défaut</strong>, maintenues avec le langage. Elles n'ont besoin d'aucune déclaration :
+  <code>use std.&lt;nom&gt;</code>. Elles sont installées avec le compilateur.</li>
+<li><code>pieces/community/&lt;nom&gt;/&lt;version&gt;/</code> : les <strong>pièces tierces</strong>, ajoutées par pull request. Elles se déclarent dans
+  <code>[dependencies]</code> et s'importent par leur nom. Une pièce communautaire ne peut pas prendre le nom d'une pièce par défaut.</li>
 </ul>
-<p>Published <strong>community</strong> versions are <strong>immutable</strong>. The default pieces are versioned with the language (each release
-replaces the directory of the previous one: <code>pieces/std/&lt;name&gt;/0.8.0/</code>), so they are exempt from the immutability
-check. kite finds it through <code>$KITE_PIECES</code>, a <code>pieces/</code> folder (with a <code>REGISTRY</code>
-file) above the project, <code>~/.kite/pieces</code>, or <code>/usr/share/kite/pieces</code> (installed with the <code>.deb</code>/<code>.rpm</code>/archive).</p>
-<h2 id="using-pieces">Using pieces</h2>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite search json          # search names, descriptions, keywords
-kite info semver          # metadata <span class="k">and</span> versions
-kite add sha256           # writes `sha256 = <span class="s">&quot;0.8.0&quot;</span>` <span class="k">to</span> [dependencies] <span class="k">and</span> updates kite.lock
-kite add semver@^<span class="n">0.4</span>      # a requirement: <span class="s">&quot;1.2&quot;</span> / <span class="s">&quot;^1.2&quot;</span> / <span class="s">&quot;~1.2.3&quot;</span> / <span class="s">&quot;&gt;=1.0&quot;</span> / <span class="s">&quot;=1.2.3&quot;</span> / <span class="s">&quot;*&quot;</span>
-kite tree                 # dependency tree (transitive dependencies are detected <span class="k">and</span> resolved)
-kite update               # re-resolve <span class="k">and</span> rewrite kite.lock
+<p>Les versions <strong>communautaires</strong> publiées sont <strong>immuables</strong>. Les pièces par défaut sont versionnées avec le langage (chaque version
+remplace le dossier de la précédente : <code>pieces/std/&lt;nom&gt;/0.9.0/</code>), elles sont donc exemptées du contrôle d'immuabilité.
+kite le trouve par <code>$KITE_PIECES</code>, un dossier <code>pieces/</code> (avec un fichier <code>REGISTRY</code>)
+au-dessus du projet, <code>~/.kite/pieces</code> ou <code>/usr/share/kite/pieces</code> (installé avec le <code>.deb</code>/<code>.rpm</code>/l'archive).</p>
+<h2 id="utiliser-des-pieces">Utiliser des pièces</h2>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite search json          # cherche dans les noms, descriptions, mots-clés
+kite info semver          # métadonnées et versions
+kite add sha256           # écrit `sha256 = <span class="s">&quot;0.9.0&quot;</span>` dans [dependencies] et met à jour kite.lock
+kite add semver@^<span class="n">0.4</span>      # une contrainte : <span class="s">&quot;1.2&quot;</span> / <span class="s">&quot;^1.2&quot;</span> / <span class="s">&quot;~1.2.3&quot;</span> / <span class="s">&quot;&gt;=1.0&quot;</span> / <span class="s">&quot;=1.2.3&quot;</span> / <span class="s">&quot;*&quot;</span>
+kite tree                 # arbre des dépendances (les dépendances transitives sont détectées et résolues)
+kite update               # re-résout et réécrit kite.lock
 kite remove sha256
 </code></pre></div>
-<p><code>kite.toml</code> also accepts local pieces: <code>mylib = { path = "../mylib" }</code> (not publishable).
-<code>kite.lock</code> records name, version, source and a sha256 checksum of every registry piece; a mismatch with the
-registry copy aborts the build.</p>
-<p>In code: <code>use sha256</code> (a declared community dependency), <code>use mylib.sub</code> (a module of a piece, <code>src/sub.ki</code>),
-and <code>use std.fs</code> for the <strong>default pieces</strong> (the equivalent of Rust's <code>std::</code>). A project's own <code>src/&lt;name&gt;.ki</code>
-wins over a piece of the same name. <code>kite add fs</code> answers that <code>fs</code> is a default piece.</p>
-<p><strong>Qualified calls</strong>: call a piece's function as <code>piece.function(...)</code> -- <code>fs.read(path)</code>, <code>sha256.hex(text)</code>,
-<code>types.clamp(v, 0, 10)</code>. It stands for the function named <code>&lt;piece&gt;_&lt;function&gt;</code> (the naming convention of pieces:
-<code>fs_read</code>), or else a function called <code>&lt;function&gt;</code> defined by that piece. The prefixed names keep working. The name
-is only a piece inside functions that do not use it as a variable (a local called <code>fs</code> shadows the piece), and
-only in files that import the piece; an unknown function is an error that lists the names it looked for.
-Functions still share one global namespace under the hood, so name your piece's functions <code>&lt;piece&gt;_&lt;function&gt;</code>.</p>
-<h2 id="default-pieces-std">Default pieces (<code>std.*</code>)</h2>
+<p><code>kite.toml</code> accepte aussi des pièces locales : <code>mylib = { path = "../mylib" }</code> (non publiables).
+<code>kite.lock</code> enregistre le nom, la version, la source et une somme de contrôle sha256 de chaque pièce du registre ; une différence avec la
+copie du registre arrête la compilation.</p>
+<p>Dans le code : <code>use sha256</code> (une dépendance communautaire déclarée), <code>use mylib.sub</code> (un module d'une pièce, <code>src/sub.ki</code>),
+et <code>use std.fs</code> pour les <strong>pièces par défaut</strong> (l'équivalent de <code>std::</code> en Rust). Le <code>src/&lt;nom&gt;.ki</code> d'un projet
+l'emporte sur une pièce du même nom. <code>kite add fs</code> répond que <code>fs</code> est une pièce par défaut.</p>
+<p><strong>Appels qualifiés</strong> : appelez la fonction d'une pièce avec <code>piece.function(...)</code> : <code>fs.read(path)</code>, <code>sha256.hex(text)</code>,
+<code>types.clamp(v, 0, 10)</code>. Cela désigne la fonction nommée <code>&lt;pièce&gt;_&lt;fonction&gt;</code> (la convention de nommage des pièces :
+<code>fs_read</code>), ou à défaut une fonction appelée <code>&lt;fonction&gt;</code> définie par cette pièce. Les noms préfixés continuent de fonctionner. Le nom
+n'est une pièce que dans les fonctions qui ne l'utilisent pas comme variable (une locale appelée <code>fs</code> masque la pièce), et
+seulement dans les fichiers qui importent la pièce ; une fonction inconnue est une erreur qui liste les noms cherchés.
+Les fonctions partagent encore un seul espace de noms global en interne : nommez donc les fonctions de votre pièce <code>&lt;pièce&gt;_&lt;fonction&gt;</code>.</p>
+<h2 id="pieces-par-defaut-std">Pièces par défaut (<code>std.*</code>)</h2>
 <table>
 <thead>
 <tr>
-<th>piece</th>
-<th>what it offers</th>
+<th>pièce</th>
+<th>ce qu'elle offre</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>sys</code></td>
-<td>libc hooks (<code>system</code>, <code>access</code>, <code>isatty</code>, <code>getpid</code>), <code>sys_sh</code>, <code>sys_capture</code>, <code>sys_quote</code></td>
+<td>accroches libc (<code>system</code>, <code>access</code>, <code>isatty</code>, <code>getpid</code>), <code>sys_sh</code>, <code>sys_capture</code>, <code>sys_quote</code></td>
 </tr>
 <tr>
 <td><code>types</code></td>
-<td><code>types_min max abs clamp sign gcd pow</code>, <code>types_is_int</code>, <code>types_parse_int/bool</code>, case helpers</td>
+<td><code>types_min max abs clamp sign gcd pow</code>, <code>types_is_int</code>, <code>types_parse_int/bool</code>, aides de casse</td>
 </tr>
 <tr>
 <td><code>error</code></td>
-<td><code>Error</code> (code, message, context chain), <code>error_wrap</code>, <code>error_describe</code>, <code>ResultInt/Str/Bool</code></td>
+<td><code>Error</code> (code, message, chaîne de contexte), <code>error_wrap</code>, <code>error_describe</code>, <code>ResultInt/Str/Bool</code></td>
 </tr>
 <tr>
 <td><code>channel</code></td>
-<td>generic channels between threads: <code>new&lt;T&gt;</code>, <code>send</code>, <code>recv</code>, <code>close</code>, <code>len</code> (0.8.0)</td>
+<td>canaux génériques entre threads : <code>new&lt;T&gt;</code>, <code>send</code>, <code>recv</code>, <code>close</code>, <code>len</code></td>
 </tr>
 <tr>
 <td><code>iter</code></td>
-<td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>each</code>, <code>any</code>, <code>all</code>, <code>count</code>, <code>range</code> over lists with function values (0.8.0)</td>
+<td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>each</code>, <code>any</code>, <code>all</code>, <code>count</code>, <code>range</code> sur des listes avec des valeurs de fonction</td>
 </tr>
 <tr>
 <td><code>option</code>, <code>result</code></td>
-<td>generic <code>Option&lt;T&gt;</code> and <code>Result&lt;T, E&gt;</code> records with <code>some</code>, <code>unwrap</code>, <code>unwrap_or</code>, <code>ok</code>, <code>err</code> (0.8.0)</td>
+<td>records génériques <code>Option&lt;T&gt;</code> et <code>Result&lt;T, E&gt;</code> avec <code>some</code>, <code>unwrap</code>, <code>unwrap_or</code>, <code>ok</code>, <code>err</code></td>
 </tr>
 <tr>
 <td><code>mem</code></td>
-<td><code>mem_new get set grow copy zero fill equal free</code>, growable <code>IntVec</code> (<code>intvec_*</code>)</td>
+<td><code>mem_new get set grow copy zero fill equal free</code>, <code>IntVec</code> extensible (<code>intvec_*</code>)</td>
 </tr>
 <tr>
 <td><code>threads</code></td>
-<td>mutexes (<code>mutex_*</code>), atomic ints (<code>atomic_*</code>), <code>thread_sleep_ms</code>; threads themselves are the builtins <code>spawn</code>/<code>thread_join</code></td>
+<td>mutex (<code>mutex_*</code>), entiers atomiques (<code>atomic_*</code>), <code>thread_sleep_ms</code> ; les threads eux-mêmes sont les fonctions intégrées <code>spawn</code>/<code>thread_join</code></td>
 </tr>
 <tr>
 <td><code>time</code></td>
@@ -151,80 +150,79 @@ Functions still share one global namespace under the hood, so name your piece's 
 </tr>
 <tr>
 <td><code>fs</code>, <code>path</code>, <code>process</code>, <code>term</code>, <code>args</code>, <code>fmt</code></td>
-<td>files, paths, programs/env, colours, CLI parsing, formatting</td>
+<td>fichiers, chemins, programmes/environnement, couleurs, analyse de la ligne de commande, formatage</td>
 </tr>
 <tr>
 <td><code>toml</code>, <code>json</code>, <code>semver</code>, <code>sha256</code>, <code>git</code>, <code>test</code></td>
-<td>flat TOML, JSON reader, versions, hashing, git wrapper, assertions</td>
+<td>TOML plat, lecteur JSON, versions, hachage, enveloppe de git, assertions</td>
 </tr>
 <tr>
 <td><code>math</code>, <code>stats</code></td>
-<td>libm functions and conversions; mean / median / variance / standard deviation</td>
+<td>fonctions libm et conversions ; moyenne / médiane / variance / écart type</td>
 </tr>
 <tr>
 <td><code>random</code>, <code>uuid</code></td>
-<td>xorshift64 generator (ranges, shuffles, strings); version 4 UUIDs</td>
+<td>générateur xorshift64 (intervalles, mélanges, chaînes) ; UUID version 4</td>
 </tr>
 <tr>
 <td><code>strings</code>, <code>utf8</code>, <code>glob</code>, <code>csv</code>, <code>url</code></td>
-<td>text helpers (lines, wrap, count, case, truncate); UTF-8 code points; <code>*</code>/<code>?</code> matching; CSV lines; URL parts and percent-encoding</td>
+<td>aides de texte (lignes, retour à la ligne, comptage, casse, troncature) ; points de code UTF-8 ; correspondance <code>*</code>/<code>?</code> ; lignes CSV ; parties d'URL et encodage pourcent</td>
 </tr>
 <tr>
 <td><code>collections</code>, <code>bits</code></td>
-<td>stacks, queues, sets, sorting and list helpers for ints and strings; bit tricks</td>
+<td>piles, files, ensembles, tri et aides de listes pour entiers et chaînes ; astuces binaires</td>
 </tr>
 <tr>
 <td><code>hex</code>, <code>base64</code>, <code>crc32</code></td>
-<td>byte string codecs and the CRC-32 checksum</td>
+<td>codecs de chaînes d'octets et somme de contrôle CRC-32</td>
 </tr>
 <tr>
 <td><code>datetime</code>, <code>log</code>, <code>io</code>, <code>http</code></td>
-<td>UTC calendar arithmetic and ISO timestamps; leveled log lines; standard input; HTTP through <code>curl</code></td>
+<td>arithmétique de calendrier UTC et horodatages ISO ; lignes de journal à niveaux ; entrée standard ; HTTP via <code>curl</code></td>
 </tr>
 </tbody>
 </table>
-<p>Community pieces shipped in the repository (declare them in <code>[dependencies]</code>): <code>table</code> (aligned text tables),
-<code>ini</code> (INI reader), <code>progress</code> (progress bars), <code>diff</code> (line diff).</p>
-<h2 id="reserved-words-as-member-names-043">Reserved words as member names (0.4.3)</h2>
-<p><code>piece.string(...)</code>, <code>glob.match(...)</code>, <code>job.thread</code> are valid: after a <code>.</code> (and as record field names) any reserved word is
-accepted. Variable and function names still avoid the reserved words.</p>
-<h2 id="language-support-added-in-041">Language support added in 0.4.1</h2>
-<p>Memory: <code>alloc(T)</code>, <code>alloc_n(T, n)</code>, <code>free(p)</code> (existing) plus <code>realloc_n(p, n)</code>, <code>copy_n(dst, src, n)</code>,
-<code>zero_n(p, n)</code>, <code>ptr_to_int(p)</code>, <code>int_to_ptr(n)</code> (a <code>ptr&lt;int&gt;</code>); pointer arithmetic <code>p + i</code>, <code>*p</code>.
-Threads: <code>h = spawn(worker, arg)</code> runs <code>make worker(arg: int)</code> (returns nothing or an <code>int</code>) on a new thread
-(pthreads) and <code>thread_join(h)</code> waits. Share data by passing <code>ptr_to_int(block)</code> and rebuilding it with
-<code>int_to_ptr</code>; protect it with the <code>threads</code> piece.</p>
-<h2 id="package-metadata-in-code">Package metadata in code</h2>
-<p><code>kite.toml</code> <code>[package]</code> accepts <code>description</code>, <code>authors</code>, <code>license</code>, <code>repository</code>, <code>homepage</code>, <code>readme</code>,
-<code>keywords</code>. They are available to programs: <code>pkg_name()</code>, <code>pkg_version()</code>, <code>pkg_edition()</code>, <code>pkg_description()</code>,
-<code>pkg_authors()</code>, <code>pkg_license()</code>, <code>pkg_repository()</code>, <code>pkg_homepage()</code>, <code>pkg_keywords()</code> (compiled in only when used).</p>
-<h2 id="writing-and-publishing-a-piece">Writing and publishing a piece</h2>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite init --lib my-piece   # src/lib.ki, kite.toml with metadata (authors from git config)
-kite verify                # same checks as the registry CI
-export KITE_PIECES=~/src/kite/pieces      # your clone of the Kite repository
-kite publish               # validates, compiles, copies into pieces/community/my-piece/&lt;version&gt;/ <span class="k">and</span> prints the commands
+<p>Pièces communautaires livrées dans le dépôt (déclarez-les dans <code>[dependencies]</code>) : <code>table</code> (tableaux de texte alignés),
+<code>ini</code> (lecteur INI), <code>progress</code> (barres de progression), <code>diff</code> (différence de lignes).</p>
+<h2 id="importer-des-noms-et-visibilite">Importer des noms et visibilité</h2>
+<p><code>use std.strings.{upper, lower}</code> (ou <code>from std.strings import upper, lower</code>) permet d'écrire <code>upper(...)</code> au lieu de <code>strings.upper(...)</code> dans ce fichier. Une pièce peut marquer ce qu'elle
+exporte avec <code>pub</code> (<code>pub make</code>, <code>pub type</code>, <code>pub const</code>, ...) : dans un fichier qui utilise <code>pub</code>, les autres éléments sont privés à la pièce (erreur <code>E0080</code> depuis l'extérieur). <code>piece.string(...)</code>, <code>glob.match(...)</code>, <code>job.thread</code> sont valides : après un <code>.</code>, tout mot est accepté.</p>
+<h2 id="memoire-et-threads-dans-les-pieces">Mémoire et threads dans les pièces</h2>
+<p>Mémoire : <code>alloc(T)</code>, <code>alloc_n(T, n)</code>, <code>free(p)</code> (existants) plus <code>realloc_n(p, n)</code>, <code>copy_n(dst, src, n)</code>,
+<code>zero_n(p, n)</code>, <code>ptr_to_int(p)</code>, <code>int_to_ptr(n)</code> (un <code>ptr&lt;int&gt;</code>) ; arithmétique de pointeurs <code>p + i</code>, <code>*p</code>.
+Threads : <code>h = spawn(worker, arg)</code> exécute <code>make worker(arg: int)</code> (ne retourne rien ou un <code>int</code>) sur un nouveau thread
+(pthreads) et <code>thread_join(h)</code> l'attend. Partagez des données en passant <code>ptr_to_int(bloc)</code> et en le reconstruisant avec
+<code>int_to_ptr</code> ; protégez-les avec la pièce <code>threads</code>.</p>
+<h2 id="metadonnees-du-paquet-dans-le-code">Métadonnées du paquet dans le code</h2>
+<p>La section <code>[package]</code> de <code>kite.toml</code> accepte <code>description</code>, <code>authors</code>, <code>license</code>, <code>repository</code>, <code>homepage</code>, <code>readme</code>,
+<code>keywords</code>. Elles sont disponibles pour les programmes : <code>pkg_name()</code>, <code>pkg_version()</code>, <code>pkg_edition()</code>, <code>pkg_description()</code>,
+<code>pkg_authors()</code>, <code>pkg_license()</code>, <code>pkg_repository()</code>, <code>pkg_homepage()</code>, <code>pkg_keywords()</code> (compilées seulement si utilisées).</p>
+<h2 id="ecrire-et-publier-une-piece">Écrire et publier une pièce</h2>
+<p>Écrivez les fonctions de la pièce sous la forme <code>&lt;pièce&gt;_&lt;fonction&gt;</code> (elles partagent un seul espace de noms global) ; les fonctions et records génériques marchent aussi dans les pièces (<code>std.option</code>, <code>std.result</code>, <code>std.channel</code>, <code>std.iter</code> sont du code générique).</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite init --lib my-piece   # src/lib.ki, kite.toml avec métadonnées (auteurs depuis la config de git)
+kite verify                # mêmes contrôles que la CI du registre
+export KITE_PIECES=~/src/kite/pieces      # votre clone du dépôt Kite
+kite publish               # valide, compile, copie dans pieces/community/my-piece/&lt;version&gt;/ et affiche les commandes
 </code></pre></div>
-<p><code>kite publish</code> never runs git or touches GitHub: it prints <code>git checkout -b</code>, <code>git add</code>, <code>git commit</code>,
-<code>git push</code> and <code>gh pr create</code> for you to run. The pull request is checked by <code>.github/workflows/pieces.yml</code>
-(<code>scripts/verify-pieces.sh</code>): metadata complete (<code>description</code>, <code>license</code>, <code>authors</code>, valid name and semver),
-directory names match <code>kite.toml</code> (<code>pieces/&lt;tier&gt;/&lt;name&gt;/&lt;version&gt;</code>), the piece compiles with its dependencies, and no existing version changed.
-A published piece may only depend on registry pieces (no <code>path</code> dependencies).</p>
-<h2 id="build-output-like-cargo">Build output (like cargo)</h2>
-<p><code>target/debug/&lt;name&gt;</code> or <code>target/release/&lt;name&gt;</code> (<code>--release</code> = optimised, <code>-O3</code>), with the LLVM IR next to it and
-a fingerprint (compiler version, flags, every source file of the package and its pieces). When nothing changed
-kite prints <code>Fresh</code> and skips compilation. <code>--target &lt;t&gt;</code> builds into <code>target/&lt;t&gt;/&lt;profile&gt;/</code>.</p>
-<h2 id="the-compiler-uses-the-default-pieces-itself">The compiler uses the default pieces itself</h2>
-<p>Since 0.4.2 <code>compiler/src/</code> imports <code>std.sys</code>, <code>std.fs</code>, <code>std.path</code>, <code>std.process</code>, <code>std.term</code>, <code>std.time</code>, <code>std.fmt</code>,
-<code>std.types</code>, <code>std.toml</code> and <code>std.semver</code> instead of keeping private copies (what remains in <code>sysx.ki</code> is the
-cargo-style status output). To make that possible the Rust seed resolves <code>use std.&lt;piece&gt;</code> too (<code>KITE_PIECES</code>, or the
-nearest <code>pieces/</code> folder with a <code>REGISTRY</code> file above <code>src/</code>); the seed does not support <code>piece.function()</code> calls, so the
-compiler's own code uses the prefixed names (<code>path_join</code>, <code>fs_is_dir</code>). Pieces that the compiler imports must not use
-features the seed lacks (for example the <code>\x1b</code> string escape): <code>term</code> builds ESC with <code>chr_byte(27)</code>.</p>
+<p><code>kite publish</code> n'exécute jamais git et ne touche pas à GitHub : il affiche <code>git checkout -b</code>, <code>git add</code>, <code>git commit</code>,
+<code>git push</code> et <code>gh pr create</code> pour que vous les lanciez. La pull request est vérifiée par <code>.github/workflows/pieces.yml</code>
+(<code>scripts/verify-pieces.sh</code>) : métadonnées complètes (<code>description</code>, <code>license</code>, <code>authors</code>, nom et semver valides),
+les noms de dossiers correspondent à <code>kite.toml</code> (<code>pieces/&lt;niveau&gt;/&lt;nom&gt;/&lt;version&gt;</code>), la pièce compile avec ses dépendances, et aucune version existante n'a changé.
+Une pièce publiée ne peut dépendre que de pièces du registre (pas de dépendances <code>path</code>).</p>
+<h2 id="sortie-de-compilation-comme-cargo">Sortie de compilation (comme cargo)</h2>
+<p><code>target/debug/&lt;nom&gt;</code> ou <code>target/release/&lt;nom&gt;</code> (<code>--release</code> = optimisé, <code>-O3</code>), avec l'LLVM IR à côté et
+une empreinte (version du compilateur, options, chaque fichier source du paquet et de ses pièces). Quand rien n'a changé,
+kite affiche <code>Fresh</code> et saute la compilation. <code>--target &lt;t&gt;</code> compile dans <code>target/&lt;t&gt;/&lt;profil&gt;/</code>.</p>
+<h2 id="le-compilateur-utilise-lui-meme-les-pieces-par-defaut">Le compilateur utilise lui-même les pièces par défaut</h2>
+<p><code>compiler/src/</code> importe <code>std.sys</code>, <code>std.fs</code>, <code>std.path</code>, <code>std.process</code>, <code>std.term</code>, <code>std.time</code>, <code>std.fmt</code>, <code>std.types</code>, <code>std.toml</code>, <code>std.semver</code> et <code>std.sha256</code> au lieu de garder des copies privées
+(ce qui reste dans <code>sysx.ki</code> est l'affichage d'état à la cargo). Pour que ce soit possible, la graine Rust résout aussi <code>use std.&lt;pièce&gt;</code> et les appels <code>piece.function()</code> (<code>KITE_PIECES</code>, ou le
+dossier <code>pieces/</code> le plus proche contenant un fichier <code>REGISTRY</code> au-dessus de <code>src/</code>). Les pièces que le compilateur importe ne doivent pas utiliser de fonctions que la graine n'a pas (génériques, lambdas, <code>pub</code>, <code>num</code>, l'échappement de chaîne <code>\x1b</code>, ...) :
+<code>term</code> construit ESC avec <code>chr_byte(27)</code>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/fr/reference/cli/"><small>Précédent</small>← La commande kite</a><a class="next" href="/fr/reference/targets/"><small>Suivant</small>Cibles, OS et freestanding →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/pieces.md">Modifier cette page sur GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/pieces.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#the-registry">The registry</a></li><li class="l2"><a href="#using-pieces">Using pieces</a></li><li class="l2"><a href="#default-pieces-std">Default pieces (std.*)</a></li><li class="l2"><a href="#reserved-words-as-member-names-043">Reserved words as member names (0.4.3)</a></li><li class="l2"><a href="#language-support-added-in-041">Language support added in 0.4.1</a></li><li class="l2"><a href="#package-metadata-in-code">Package metadata in code</a></li><li class="l2"><a href="#writing-and-publishing-a-piece">Writing and publishing a piece</a></li><li class="l2"><a href="#build-output-like-cargo">Build output (like cargo)</a></li><li class="l2"><a href="#the-compiler-uses-the-default-pieces-itself">The compiler uses the default pieces itself</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#le-registre">Le registre</a></li><li class="l2"><a href="#utiliser-des-pieces">Utiliser des pièces</a></li><li class="l2"><a href="#pieces-par-defaut-std">Pièces par défaut (std.*)</a></li><li class="l2"><a href="#importer-des-noms-et-visibilite">Importer des noms et visibilité</a></li><li class="l2"><a href="#memoire-et-threads-dans-les-pieces">Mémoire et threads dans les pièces</a></li><li class="l2"><a href="#metadonnees-du-paquet-dans-le-code">Métadonnées du paquet dans le code</a></li><li class="l2"><a href="#ecrire-et-publier-une-piece">Écrire et publier une pièce</a></li><li class="l2"><a href="#sortie-de-compilation-comme-cargo">Sortie de compilation (comme cargo)</a></li><li class="l2"><a href="#le-compilateur-utilise-lui-meme-les-pieces-par-defaut">Le compilateur utilise lui-même les pièces par défaut</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

@@ -217,6 +217,15 @@ make prelude_core() -> string:
     s = s + "\n"
     s = s + "make wrapping_mul(a: int, b: int) -> int:\n"
     s = s + "    return a * b\n"
+    s = s + "\n"
+    s = s + "// `panic` and `assert` in user code are rewritten by the compiler into these, with the source location.\n"
+    s = s + "make panic__at(msg: string, loc: string):\n"
+    s = s + "    print(\"panic at \" + loc + \": \" + msg)\n"
+    s = s + "    exit(101)\n"
+    s = s + "\n"
+    s = s + "make assert__at(cond: bool, msg: string, loc: string):\n"
+    s = s + "    if not cond:\n"
+    s = s + "        panic__at(\"assertion failed: \" + msg, loc)\n"
     return s
 
 make prelude_map_tpl() -> string:

@@ -772,6 +772,28 @@ class Sema:
                             ra = "@" + ra
                         append(targs, ra)
                     return self.check_generic_call(e, gname, kids, span, targs)
+            if (n.text == "panic" and len(kids) == 1) or (n.text == "assert" and len(kids) == 2):
+                // user code: report where the panic happened
+                if self.org_idx.has(self.cur_fn):
+                    ofile = self.org_files[self.org_idx.get(self.cur_fn) - 1]
+                    slash = 0 - 1
+                    oi = 0
+                    while oi < len(ofile):
+                        if char_at(ofile, oi) == 47 or char_at(ofile, oi) == 92:
+                            slash = oi
+                        oi += 1
+                    where = substr(ofile, slash + 1, len(ofile)) + ":" + str(span.line)
+                    lit = self.ast.add0("Str", where, span)
+                    okids: [int] = []
+                    for ok in kids:
+                        append(okids, ok)
+                    append(okids, lit)
+                    self.ast.nodes[e].kids = okids
+                    if n.text == "panic":
+                        self.ast.nodes[e].text = "panic__at"
+                    else:
+                        self.ast.nodes[e].text = "assert__at"
+                    return self.check_call(self.ast.nodes[e].text, okids, span)
             if n.text == "spawn" and len(kids) == 1:
                 // `spawn(f)`: run a function value (a closure, for instance) on a new thread
                 sty = self.check_expr_expecting(kids[0], "fn()->()")

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Éditeurs — Kite</title>
-<meta name="description" content="Editor support lives in separate repositories of the kite-language organization, each with its own version (see versions.md).">
+<meta name="description" content="La prise en charge des éditeurs vit dans des dépôts séparés de l&#x27;organisation kite-language, chacun avec sa propre version.">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/reference/editors/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/editors/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/editors/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/editors/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/editors/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,56 +66,55 @@
 </aside>
 <main id="content">
 <div class="crumbs">Référence › Éditeurs</div>
-<div class="callout note notice">Cette page n'est pas encore traduite ; la version anglaise est affichée.</div>
 <article>
-<h1 id="editors">Editors</h1>
-<p>Editor support lives in separate repositories of the <a href="https://github.com/kite-language">kite-language</a> organization,
-each with its <strong>own version</strong> (see <code>versions.md</code>).</p>
+<h1 id="editeurs">Éditeurs</h1>
+<p>La prise en charge des éditeurs vit dans des dépôts séparés de l'organisation <a href="https://github.com/kite-language">kite-language</a>,
+chacun avec <strong>sa propre version</strong>.</p>
 <table>
 <thead>
 <tr>
-<th>editor</th>
-<th>repository / path</th>
-<th>how to use</th>
+<th>éditeur</th>
+<th>dépôt / chemin</th>
+<th>utilisation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>VS Code</td>
 <td><a href="https://github.com/kite-language/vscode-kite"><code>vscode-kite</code></a></td>
-<td>install the <code>.vsix</code> (<code>kite-language.kite-language-vscode</code>)</td>
+<td>installer le <code>.vsix</code> (<code>kite-language.kite-language-vscode</code>)</td>
 </tr>
 <tr>
 <td>Zed</td>
-<td><a href="https://github.com/kite-language/zed-kite"><code>zed-kite</code></a> (grammar from <a href="https://github.com/kite-language/tree-sitter-kite"><code>tree-sitter-kite</code></a>)</td>
-<td><code>zed: install dev extension</code>, or the registry once published</td>
+<td><a href="https://github.com/kite-language/zed-kite"><code>zed-kite</code></a> (grammaire de <a href="https://github.com/kite-language/tree-sitter-kite"><code>tree-sitter-kite</code></a>)</td>
+<td><code>zed: install dev extension</code>, ou le registre une fois publié</td>
 </tr>
 <tr>
 <td>Neovim, Helix</td>
 <td><a href="https://github.com/kite-language/tree-sitter-kite"><code>tree-sitter-kite</code></a></td>
-<td>tree-sitter grammar + <code>queries/</code></td>
+<td>grammaire tree-sitter + <code>queries/</code></td>
 </tr>
 <tr>
 <td>Kate, KWrite, KDevelop</td>
 <td><a href="https://github.com/kite-language/kate-kite"><code>kate-kite</code></a></td>
-<td><code>scripts/install.sh</code> (copies <code>kite.xml</code> to <code>~/.local/share/org.kde.syntax-highlighting/syntax/</code>)</td>
+<td><code>scripts/install.sh</code> (copie <code>kite.xml</code> dans <code>~/.local/share/org.kde.syntax-highlighting/syntax/</code>)</td>
 </tr>
 <tr>
 <td>Notepad++</td>
 <td><a href="https://github.com/kite-language/notepadpp-kite"><code>notepadpp-kite</code></a></td>
-<td>run <code>install.ps1</code> or import <code>Kite.xml</code></td>
+<td>lancer <code>install.ps1</code> ou importer <code>Kite.xml</code></td>
 </tr>
 <tr>
 <td>GitHub</td>
-<td><code>linguist/</code> (this repo)</td>
-<td>material for a pull request to <code>github-linguist/linguist</code></td>
+<td><code>linguist/</code> (ce dépôt)</td>
+<td>matière pour une pull request vers <code>github-linguist/linguist</code></td>
 </tr>
 </tbody>
 </table>
-<p>Local development of everything at once: <code>scripts/dev-install.sh --help</code>.</p>
+<p>Développement local de tout à la fois : <code>scripts/dev-install.sh --help</code>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/fr/reference/memory/"><small>Précédent</small>← Modèle mémoire</a><a class="next" href="/fr/project/roadmap/"><small>Suivant</small>Feuille de route →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/editors.md">Modifier cette page sur GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/editors.md">Modifier cette page sur GitHub</a></p>
 </main>
 <nav class="toc" aria-label="Sur cette page"></nav>
 </div>

@@ -1,6 +1,6 @@
 # Kite roadmap
 
-Versions are `0.x.0` until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.9.0, 0.10.0, 0.11.0, 1.0.0 after the current 0.8.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
+Versions are `0.x.0` until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.10.0, 0.11.0, 0.12.0, 1.0.0 after the current 0.9.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
 "Planned" means decided but not started; dates are deliberately left open.
 
 ## Done
@@ -15,31 +15,32 @@ Versions are `0.x.0` until 1.0.0: only the minor number moves (it may pass 9: 0.
 | 0.6.0 | function values and lambdas (`fn(int) -> int`, `|x| x + 1`), `std.iter` (`map`, `filter`, `reduce`, ...); everything from the 0.5.x interim builds is folded in |
 | 0.7.0 | closures that capture variables (`base = 1000; add = |x: int| x + base`); the `?` operator on `Result` and `Option` (`x = digit(a)?`) with a new guide chapter on errors |
 | 0.8.0 | `spawn` with closures, `std.channel` (generic channels between threads); integer overflow checks in debug builds (`panic: integer overflow`, `wrapping_add/sub/mul`); explicit type arguments on piece calls (`channel.new<int>()`) |
+| 0.9.0 | the whole documentation site in English, French and Spanish (language, built-ins, pieces, targets, C interop, memory, architecture, bootstrap, editors all rewritten and translated); `panic` / `assert` report the source location; condition variables (`cond_*`) and a blocking `channel.recv` |
 
 ## Road to 1.0.0
 Each stage is ordered by how much it unlocks; version numbers are indicative. **1.0.0 is declared when every
-box up to 0.11.0 is ticked, the whole test suite passes on Linux, macOS (Apple silicon) and Windows from the stage-3
+box up to 0.12.0 is ticked, the whole test suite passes on Linux, macOS (Apple silicon) and Windows from the stage-3
 compiler, and the syntax and the default pieces' API are frozen.**
 
-### 0.9.0 -- the rest of the language
+### 0.10.0 -- the rest of the language
 - [ ] Function values and closures over lists, records and `num` (today: `int`, `float`, `bool`, `string`, pointers, enums, functions); closure blocks freed automatically
 - [ ] **Real namespaces**: functions of a piece live in `piece::function`, no global prefixes (`use piece.{a, b}` already works; to do: per-piece mangling of private items)
 - [ ] **Generics** everywhere: `Map<K, V>` as library code (replaces the internal `StrMap_<T>` template), generic classes and enums (generic functions, generic records, `Option<T>`, `Result<T, E>`, `Chan<T>` exist)
 - [ ] `const` for any expression, evaluated once; compile-time constants in types (`[int; 8]`)
-- [ ] `thread:` blocks, condition variables, thread pools, thread-safe collections as pieces; blocking channel receive without polling
+- [ ] `thread:` blocks, thread pools, thread-safe collections as pieces (condition variables and a blocking `channel.recv` exist since 0.9.0)
 - [ ] `async` / `await` on top of the thread pool
 - [ ] **Nullable types** checked by the compiler (`T?`), no implicit null
 - [ ] **Traits / interfaces** for shared behaviour without inheritance, operator overloading
-- [ ] `panic` with source location and backtrace; bounds-check elimination in release
+- [ ] `panic` backtrace; bounds-check elimination in release (source location in `panic` / `assert` exists since 0.9.0)
 
-### 0.10.0 -- systems and portability
+### 0.11.0 -- systems and portability
 - [ ] `unsafe` blocks, `volatile`, packed structs, `@section` / `@no_mangle` attributes, inline assembly
 - [ ] A libc-free `core` piece (own allocator, string and list runtime) so kernels need no C
 - [ ] Debug information (lines and variables visible in gdb / lldb)
 - [ ] A shell-free runtime on every OS (the remaining shell uses in `std.fs`, `std.process`, `std.git` replaced by system calls)
 - [ ] First-class Windows and macOS: all releases built and tested from the stage-3 compiler
 
-### 0.11.0 -- ecosystem and tooling
+### 0.12.0 -- ecosystem and tooling
 - [ ] Language server (diagnostics, go to definition, completion), AST-based `kite fmt`, `kite doc` as HTML, `kite bench` with comparison
 - [ ] Remote registry mirror, signed pieces, `kite audit`, reproducible builds
 - [ ] More pieces: `regex`, `json` with a value tree, `net` (sockets), `crypto` (hashes, HMAC, AES), `compress`, `sqlite`, `tui`

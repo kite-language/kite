@@ -65,7 +65,7 @@ ni `_start` se dejan enteros, porque cualquier función puede llamarse desde fue
 ## Salida de la compilación
 
 ```
-   Compiling sha256 v0.8.0 (/home/me/kite/pieces/std/sha256/0.8.0)
+   Compiling sha256 v0.9.0 (/home/me/kite/pieces/std/sha256/0.9.0)
    Compiling hello v0.1.0 (/home/me/hello)
     Finished dev [unoptimized] target(s) in 0.42s
 ```

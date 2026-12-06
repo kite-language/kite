@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roadmap — Kite</title>
-<meta name="description" content="Versions are 0.x.0 until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.9.0, 0.10.0, 0.11.0, 1.0.0 after the current 0.8.0), there are no patch releases in b">
+<meta name="description" content="Versions are 0.x.0 until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.10.0, 0.11.0, 0.12.0, 1.0.0 after the current 0.9.0), there are no patch releases in ">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/project/roadmap/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/roadmap/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/project/roadmap/" hreflang="en" lang="en">EN</a><a href="/fr/project/roadmap/" hreflang="fr" lang="fr">FR</a><a href="/es/project/roadmap/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -68,7 +68,7 @@
 <div class="crumbs">Project › Roadmap</div>
 <article>
 <h1 id="kite-roadmap">Kite roadmap</h1>
-<p>Versions are <code>0.x.0</code> until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.9.0, 0.10.0, 0.11.0, 1.0.0 after the current 0.8.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
+<p>Versions are <code>0.x.0</code> until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.10.0, 0.11.0, 0.12.0, 1.0.0 after the current 0.9.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
 "Planned" means decided but not started; dates are deliberately left open.</p>
 <h2 id="done">Done</h2>
 <table>
@@ -115,25 +115,29 @@
 <td>0.8.0</td>
 <td><code>spawn</code> with closures, <code>std.channel</code> (generic channels between threads); integer overflow checks in debug builds (<code>panic: integer overflow</code>, <code>wrapping_add/sub/mul</code>); explicit type arguments on piece calls (<code>channel.new&lt;int&gt;()</code>)</td>
 </tr>
+<tr>
+<td>0.9.0</td>
+<td>the whole documentation site in English, French and Spanish (language, built-ins, pieces, targets, C interop, memory, architecture, bootstrap, editors all rewritten and translated); <code>panic</code> / <code>assert</code> report the source location; condition variables (<code>cond_*</code>) and a blocking <code>channel.recv</code></td>
+</tr>
 </tbody>
 </table>
 <h2 id="road-to-100">Road to 1.0.0</h2>
 <p>Each stage is ordered by how much it unlocks; version numbers are indicative. <strong>1.0.0 is declared when every
-box up to 0.11.0 is ticked, the whole test suite passes on Linux, macOS (Apple silicon) and Windows from the stage-3
+box up to 0.12.0 is ticked, the whole test suite passes on Linux, macOS (Apple silicon) and Windows from the stage-3
 compiler, and the syntax and the default pieces' API are frozen.</strong></p>
-<h3 id="090-the-rest-of-the-language">0.9.0 -- the rest of the language</h3>
+<h3 id="0100-the-rest-of-the-language">0.10.0 -- the rest of the language</h3>
 <ul>
 <li>[ ] Function values and closures over lists, records and <code>num</code> (today: <code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, pointers, enums, functions); closure blocks freed automatically</li>
 <li>[ ] <strong>Real namespaces</strong>: functions of a piece live in <code>piece::function</code>, no global prefixes (<code>use piece.{a, b}</code> already works; to do: per-piece mangling of private items)</li>
 <li>[ ] <strong>Generics</strong> everywhere: <code>Map&lt;K, V&gt;</code> as library code (replaces the internal <code>StrMap_&lt;T&gt;</code> template), generic classes and enums (generic functions, generic records, <code>Option&lt;T&gt;</code>, <code>Result&lt;T, E&gt;</code>, <code>Chan&lt;T&gt;</code> exist)</li>
 <li>[ ] <code>const</code> for any expression, evaluated once; compile-time constants in types (<code>[int; 8]</code>)</li>
-<li>[ ] <code>thread:</code> blocks, condition variables, thread pools, thread-safe collections as pieces; blocking channel receive without polling</li>
+<li>[ ] <code>thread:</code> blocks, thread pools, thread-safe collections as pieces (condition variables and a blocking <code>channel.recv</code> exist since 0.9.0)</li>
 <li>[ ] <code>async</code> / <code>await</code> on top of the thread pool</li>
 <li>[ ] <strong>Nullable types</strong> checked by the compiler (<code>T?</code>), no implicit null</li>
 <li>[ ] <strong>Traits / interfaces</strong> for shared behaviour without inheritance, operator overloading</li>
-<li>[ ] <code>panic</code> with source location and backtrace; bounds-check elimination in release</li>
+<li>[ ] <code>panic</code> backtrace; bounds-check elimination in release (source location in <code>panic</code> / <code>assert</code> exists since 0.9.0)</li>
 </ul>
-<h3 id="0100-systems-and-portability">0.10.0 -- systems and portability</h3>
+<h3 id="0110-systems-and-portability">0.11.0 -- systems and portability</h3>
 <ul>
 <li>[ ] <code>unsafe</code> blocks, <code>volatile</code>, packed structs, <code>@section</code> / <code>@no_mangle</code> attributes, inline assembly</li>
 <li>[ ] A libc-free <code>core</code> piece (own allocator, string and list runtime) so kernels need no C</li>
@@ -141,7 +145,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <li>[ ] A shell-free runtime on every OS (the remaining shell uses in <code>std.fs</code>, <code>std.process</code>, <code>std.git</code> replaced by system calls)</li>
 <li>[ ] First-class Windows and macOS: all releases built and tested from the stage-3 compiler</li>
 </ul>
-<h3 id="0110-ecosystem-and-tooling">0.11.0 -- ecosystem and tooling</h3>
+<h3 id="0120-ecosystem-and-tooling">0.12.0 -- ecosystem and tooling</h3>
 <ul>
 <li>[ ] Language server (diagnostics, go to definition, completion), AST-based <code>kite fmt</code>, <code>kite doc</code> as HTML, <code>kite bench</code> with comparison</li>
 <li>[ ] Remote registry mirror, signed pieces, <code>kite audit</code>, reproducible builds</li>
@@ -184,7 +188,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <footer class="pager"><a class="prev" href="/reference/editors/"><small>Previous</small>← Editors</a><a class="next" href="/project/changelog/"><small>Next</small>Changelog →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/ROADMAP.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#090-the-rest-of-the-language">0.9.0 -- the rest of the language</a></li><li class="l3"><a href="#0100-systems-and-portability">0.10.0 -- systems and portability</a></li><li class="l3"><a href="#0110-ecosystem-and-tooling">0.11.0 -- ecosystem and tooling</a></li><li class="l3"><a href="#100-stability">1.0.0 -- stability</a></li><li class="l3"><a href="#small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#0100-the-rest-of-the-language">0.10.0 -- the rest of the language</a></li><li class="l3"><a href="#0110-systems-and-portability">0.11.0 -- systems and portability</a></li><li class="l3"><a href="#0120-ecosystem-and-tooling">0.12.0 -- ecosystem and tooling</a></li><li class="l3"><a href="#100-stability">1.0.0 -- stability</a></li><li class="l3"><a href="#small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

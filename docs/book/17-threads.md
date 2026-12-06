@@ -48,7 +48,7 @@ make main():
     print(total)                           // 150
 ```
 
-`channel.send` never blocks, `channel.recv` waits (polling every millisecond), `channel.len(c)` tells how many values are waiting, and a channel
+`channel.send` never blocks, `channel.recv` sleeps until a value arrives, `channel.len(c)` tells how many values are waiting, and a channel
 of strings is `channel.new<string>()`. The channel is shared through the pointer `c`: it is the one thing the lambda captures.
 
 ## Integer overflow

@@ -48,7 +48,7 @@ make main():
     print(total)                           // 150
 ```
 
-`channel.send` nunca bloquea, `channel.recv` espera (consultando cada milisegundo), `channel.len(c)` dice cuántos valores esperan, y un canal
+`channel.send` nunca bloquea, `channel.recv` duerme hasta que llega un valor, `channel.len(c)` dice cuántos valores esperan, y un canal
 de cadenas es `channel.new<string>()`. El canal se comparte mediante el puntero `c`: es lo único que captura la lambda.
 
 ## Desbordamiento de enteros

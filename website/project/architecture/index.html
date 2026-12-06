@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Architecture — Kite</title>
-<meta name="description" content="The Rust sources live in archive/rust-stage0/ (the seed compiler). docs/bootstrap.md explains how the Kite version replaces it. In the Kite compiler the AST is an arena of uniform ">
+<meta name="description" content="The compiler is written in Kite and compiles itself (see Bootstrap); the Rust sources of the first compiler live in archive/rust-stage0/ (the seed). In the compiler the AST is an a">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/project/architecture/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/architecture/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/project/architecture/" hreflang="en" lang="en">EN</a><a href="/fr/project/architecture/" hreflang="fr" lang="fr">FR</a><a href="/es/project/architecture/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -68,77 +68,82 @@
 <div class="crumbs">Project › Architecture</div>
 <article>
 <h1 id="how-the-compiler-is-built">How the compiler is built</h1>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>source (.ki) ─ lexer ─ parser ─ desugar (+ prelude) ─ sema ─ IR ─ LLVM IR (.ll) ─ clang ─ executable
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>source (.ki) ─ lexer ─ token passes ─ parser ─ loader ─ desugar (+ prelude) ─ sema ─ shake ─ IR ─ LLVM IR (.ll) ─ clang ─ executable
 </code></pre></div>
 <table>
 <thead>
 <tr>
 <th>stage</th>
 <th>does</th>
-<th>Rust (stage0)</th>
-<th>Kite (<code>compiler/</code>)</th>
+<th>Kite (<code>compiler/src/</code>)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>lexer</td>
 <td>tokens, indentation → <code>Indent</code>/<code>Dedent</code></td>
-<td><code>src/lexer/</code></td>
-<td><code>lexer.ki</code> ✅</td>
+<td><code>lexer.ki</code></td>
+</tr>
+<tr>
+<td>token passes</td>
+<td><code>when</code> blocks of other targets removed (<code>cfgwhen.ki</code>), words usable as names (<code>soften_keywords</code>), <code>Box&lt;int&gt;(</code> fused into one name (<code>merge_generic_names</code>)</td>
+<td><code>cfgwhen.ki</code>, <code>parser.ki</code></td>
 </tr>
 <tr>
 <td>parser</td>
-<td>AST, f-strings, classes</td>
-<td><code>src/parser.rs</code></td>
-<td><code>parser.ki</code> ✅</td>
+<td>AST arena, f-strings, classes, types, lambdas, <code>?</code></td>
+<td><code>parser.ki</code></td>
+</tr>
+<tr>
+<td>loader</td>
+<td>imports, pieces, <code>pub</code> checks, name rewriting for <code>use piece.{a, b}</code></td>
+<td><code>resolve.ki</code>, <code>pieces.ki</code>, <code>project.ki</code></td>
 </tr>
 <tr>
 <td>desugar</td>
-<td>defaults, named args, <code>*args</code>, unpacking, classes → structs + functions, <code>match</code>, data enums</td>
-<td><code>src/desugar.rs</code></td>
-<td><code>desugar.ki</code> ✅</td>
+<td>defaults, named args, <code>*args</code>, unpacking, classes → structs + functions, <code>match</code>, data enums, uniform call syntax, <code>?</code> expansion</td>
+<td><code>desugar.ki</code></td>
 </tr>
 <tr>
 <td>prelude</td>
-<td>adds the prelude functions a program uses</td>
-<td><code>src/prelude.rs</code></td>
-<td>next</td>
+<td>adds the prelude functions a program uses (and <code>num</code>, overflow checks)</td>
+<td><code>prelude.ki</code>, <code>prelude_data.ki</code></td>
 </tr>
 <tr>
 <td>sema</td>
-<td>types, errors</td>
-<td><code>src/sema.rs</code></td>
-<td>todo</td>
+<td>types, errors, generic instantiation, lambda lifting, <code>num</code> rewriting</td>
+<td><code>sema.ki</code>, <code>types.ki</code></td>
+</tr>
+<tr>
+<td>shake</td>
+<td><code>--storage</code>: drops the functions nobody can call</td>
+<td><code>shake.ki</code></td>
 </tr>
 <tr>
 <td>IR</td>
-<td>lowering to a small IR (aggregates by pointer, <code>sret</code>)</td>
-<td><code>src/ir.rs</code></td>
-<td>todo</td>
+<td>lowering to a small IR (aggregates by pointer, <code>sret</code>, closures)</td>
+<td><code>ir.ki</code>, <code>irdef.ki</code></td>
 </tr>
 <tr>
 <td>codegen</td>
-<td>LLVM IR text</td>
-<td><code>src/codegen.rs</code></td>
-<td>todo</td>
+<td>LLVM IR text (and the experimental x86-64 back end <code>native.ki</code>)</td>
+<td><code>codegen.ki</code>, <code>native.ki</code></td>
 </tr>
 <tr>
 <td>driver</td>
-<td>CLI, projects, imports, <code>clang</code></td>
-<td><code>src/driver.rs</code>, <code>commands/</code>, <code>project.rs</code>, <code>resolve.rs</code></td>
-<td>todo</td>
+<td>CLI, projects, <code>clang</code>, cache, tests, formatter</td>
+<td><code>driver.ki</code>, <code>cli.ki</code>, <code>devtools.ki</code></td>
 </tr>
 </tbody>
 </table>
-<p>The Rust sources live in <code>archive/rust-stage0/</code> (the <em>seed</em> compiler). <code>docs/bootstrap.md</code> explains how the Kite
-version replaces it. In the Kite compiler the AST is an <strong>arena</strong> of uniform nodes <code>(kind, text, span, kids)</code>
-(see <code>compiler/src/ast.ki</code>).</p>
+<p>The compiler is written in Kite and compiles itself (see <a href="/project/bootstrap/">Bootstrap</a>); the Rust sources of the first compiler live in
+<code>archive/rust-stage0/</code> (the <em>seed</em>). In the compiler the AST is an <strong>arena</strong> of uniform nodes <code>(kind, text, span, kids)</code> (see <code>compiler/src/ast.ki</code>).</p>
 <h2 id="design-rules">Design rules</h2>
 <ul>
 <li>Each stage only knows its input and output; the driver is the only place that knows the order.</li>
 <li>Errors are collected (<code>Diags</code>) so one run reports as many as possible.</li>
 <li>Generated code is plain LLVM IR: aggregates are passed by pointer and returned through a hidden out-pointer,
-  every <code>alloca</code> is hoisted to the function entry, lists are <code>{len, cap, data*}</code>.</li>
+  every <code>alloca</code> is hoisted to the function entry, lists are <code>{len, cap, data*}</code>, a function value points to a block <code>[code pointer, captured values...]</code>.</li>
 </ul>
 </article>
 <footer class="pager"><a class="prev" href="/project/changelog/"><small>Previous</small>← Changelog</a><a class="next" href="/project/bootstrap/"><small>Next</small>Bootstrap →</a></footer>

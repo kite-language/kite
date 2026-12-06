@@ -12,7 +12,7 @@ The registry is the `pieces/` directory of the Kite repository, in two clearly s
   `[dependencies]` and imported by name. A community piece cannot take the name of a default piece.
 
 Published **community** versions are **immutable**. The default pieces are versioned with the language (each release
-replaces the directory of the previous one: `pieces/std/<name>/0.8.0/`), so they are exempt from the immutability
+replaces the directory of the previous one: `pieces/std/<name>/0.9.0/`), so they are exempt from the immutability
 check. kite finds it through `$KITE_PIECES`, a `pieces/` folder (with a `REGISTRY`
 file) above the project, `~/.kite/pieces`, or `/usr/share/kite/pieces` (installed with the `.deb`/`.rpm`/archive).
 
@@ -20,7 +20,7 @@ file) above the project, `~/.kite/pieces`, or `/usr/share/kite/pieces` (installe
 ```
 kite search json          # search names, descriptions, keywords
 kite info semver          # metadata and versions
-kite add sha256           # writes `sha256 = "0.8.0"` to [dependencies] and updates kite.lock
+kite add sha256           # writes `sha256 = "0.9.0"` to [dependencies] and updates kite.lock
 kite add semver@^0.4      # a requirement: "1.2" / "^1.2" / "~1.2.3" / ">=1.0" / "=1.2.3" / "*"
 kite tree                 # dependency tree (transitive dependencies are detected and resolved)
 kite update               # re-resolve and rewrite kite.lock
@@ -47,9 +47,9 @@ Functions still share one global namespace under the hood, so name your piece's 
 | `sys` | libc hooks (`system`, `access`, `isatty`, `getpid`), `sys_sh`, `sys_capture`, `sys_quote` |
 | `types` | `types_min max abs clamp sign gcd pow`, `types_is_int`, `types_parse_int/bool`, case helpers |
 | `error` | `Error` (code, message, context chain), `error_wrap`, `error_describe`, `ResultInt/Str/Bool` |
-| `channel` | generic channels between threads: `new<T>`, `send`, `recv`, `close`, `len` (0.8.0) |
-| `iter` | `map`, `filter`, `reduce`, `each`, `any`, `all`, `count`, `range` over lists with function values (0.8.0) |
-| `option`, `result` | generic `Option<T>` and `Result<T, E>` records with `some`, `unwrap`, `unwrap_or`, `ok`, `err` (0.8.0) |
+| `channel` | generic channels between threads: `new<T>`, `send`, `recv`, `close`, `len`  |
+| `iter` | `map`, `filter`, `reduce`, `each`, `any`, `all`, `count`, `range` over lists with function values  |
+| `option`, `result` | generic `Option<T>` and `Result<T, E>` records with `some`, `unwrap`, `unwrap_or`, `ok`, `err`  |
 | `mem` | `mem_new get set grow copy zero fill equal free`, growable `IntVec` (`intvec_*`) |
 | `threads` | mutexes (`mutex_*`), atomic ints (`atomic_*`), `thread_sleep_ms`; threads themselves are the builtins `spawn`/`thread_join` |
 | `time` | `time_now_ns/ms/secs`, `time_sleep_ms`, `time_format`, `time_elapsed_ms` |
@@ -65,11 +65,11 @@ Functions still share one global namespace under the hood, so name your piece's 
 Community pieces shipped in the repository (declare them in `[dependencies]`): `table` (aligned text tables),
 `ini` (INI reader), `progress` (progress bars), `diff` (line diff).
 
-## Reserved words as member names (0.4.3)
-`piece.string(...)`, `glob.match(...)`, `job.thread` are valid: after a `.` (and as record field names) any reserved word is
-accepted. Variable and function names still avoid the reserved words.
+## Importing names and visibility
+`use std.strings.{upper, lower}` (or `from std.strings import upper, lower`) lets you write `upper(...)` instead of `strings.upper(...)` in that file. A piece can mark what it
+exports with `pub` (`pub make`, `pub type`, `pub const`, ...): in a file that uses `pub`, the other items are private to the piece (error `E0080` from outside). `piece.string(...)`, `glob.match(...)`, `job.thread` are valid: after a `.` any word is accepted.
 
-## Language support added in 0.4.1
+## Memory and threads in pieces
 Memory: `alloc(T)`, `alloc_n(T, n)`, `free(p)` (existing) plus `realloc_n(p, n)`, `copy_n(dst, src, n)`,
 `zero_n(p, n)`, `ptr_to_int(p)`, `int_to_ptr(n)` (a `ptr<int>`); pointer arithmetic `p + i`, `*p`.
 Threads: `h = spawn(worker, arg)` runs `make worker(arg: int)` (returns nothing or an `int`) on a new thread
@@ -82,6 +82,7 @@ Threads: `h = spawn(worker, arg)` runs `make worker(arg: int)` (returns nothing 
 `pkg_authors()`, `pkg_license()`, `pkg_repository()`, `pkg_homepage()`, `pkg_keywords()` (compiled in only when used).
 
 ## Writing and publishing a piece
+Write the piece's functions as `<piece>_<function>` (they share one global namespace); generic functions and records work in pieces too (`std.option`, `std.result`, `std.channel`, `std.iter` are generic code).
 ```
 kite init --lib my-piece   # src/lib.ki, kite.toml with metadata (authors from git config)
 kite verify                # same checks as the registry CI
@@ -100,9 +101,7 @@ a fingerprint (compiler version, flags, every source file of the package and its
 kite prints `Fresh` and skips compilation. `--target <t>` builds into `target/<t>/<profile>/`.
 
 ## The compiler uses the default pieces itself
-Since 0.4.2 `compiler/src/` imports `std.sys`, `std.fs`, `std.path`, `std.process`, `std.term`, `std.time`, `std.fmt`,
-`std.types`, `std.toml` and `std.semver` instead of keeping private copies (what remains in `sysx.ki` is the
-cargo-style status output). To make that possible the Rust seed resolves `use std.<piece>` too (`KITE_PIECES`, or the
-nearest `pieces/` folder with a `REGISTRY` file above `src/`); the seed does not support `piece.function()` calls, so the
-compiler's own code uses the prefixed names (`path_join`, `fs_is_dir`). Pieces that the compiler imports must not use
-features the seed lacks (for example the `\x1b` string escape): `term` builds ESC with `chr_byte(27)`.
+`compiler/src/` imports `std.sys`, `std.fs`, `std.path`, `std.process`, `std.term`, `std.time`, `std.fmt`, `std.types`, `std.toml`, `std.semver` and `std.sha256` instead of keeping private copies
+(what remains in `sysx.ki` is the cargo-style status output). To make that possible the Rust seed resolves `use std.<piece>` and `piece.function()` calls too (`KITE_PIECES`, or the
+nearest `pieces/` folder with a `REGISTRY` file above `src/`). Pieces that the compiler imports must not use features the seed lacks (generics, lambdas, `pub`, `num`, the `\x1b` string escape, ...):
+`term` builds ESC with `chr_byte(27)`.

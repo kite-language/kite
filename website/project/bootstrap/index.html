@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bootstrap — Kite</title>
-<meta name="description" content="When stage1 = stage2, compiler/BOOTSTRAPPED is written and scripts/package-release.sh --compiler auto starts shipping kitec instead of the Rust binary.">
+<meta name="description" content="Every phase is ported (since 0.4.0) and ./build.sh proves the fixed point: stage1 (kitec built by the Rust seed) compiles compiler/ into stage2, stage2 compiles it into stage3, and">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/project/bootstrap/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/bootstrap/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/project/bootstrap/" hreflang="en" lang="en">EN</a><a href="/fr/project/bootstrap/" hreflang="fr" lang="fr">FR</a><a href="/es/project/bootstrap/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -70,67 +70,34 @@
 <h1 id="bootstrapping-kite-compiled-by-kite">Bootstrapping: Kite compiled by Kite</h1>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>stage0  archive/rust-stage0   Rust seed compiler (kept forever)
 stage1  compiler/             the compiler written <span class="k">in</span> Kite, built BY stage0
-stage2  stage2/               stage1 compiling itself — must give the same LLVM IR as stage1
+stage2  stage2/               stage1 compiling itself
+stage3  stage3/               stage2 compiling itself: stage1 = stage2 = stage3 (same LLVM IR)
 </code></pre></div>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>./build.sh          # stage0 → stage1 (→ stage2 when the port is complete)
-./build.sh test     # + differential tests Kite vs Rust
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>./build.sh          # stage0 → stage1 → stage2 → stage3 (fixed point)
+./build.sh test     # + differential tests Kite vs Rust, examples, piece <span class="k">and</span> language tests, checks of the new features
 ./build.sh status   # which phases are ported
 </code></pre></div>
-<h2 id="progress">Progress</h2>
-<table>
-<thead>
-<tr>
-<th>phase</th>
-<th>status</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>lexer, parser, diagnostics</td>
-<td>✅ identical to Rust on every sample (tokens, AST, spans)</td>
-</tr>
-<tr>
-<td>desugar (classes, <code>match</code>, data enums, defaults, named args, <code>*args</code>, unpacking)</td>
-<td>✅ identical to Rust on every sample, errors included</td>
-</tr>
-<tr>
-<td>prelude injection (<code>core.ki</code>, <code>StrMap_&lt;T&gt;</code> instances)</td>
-<td>✅ <code>kitec inject FILE</code> identical to Rust on every sample</td>
-</tr>
-<tr>
-<td>prelude injection</td>
-<td>next</td>
-</tr>
-<tr>
-<td>sema, IR, codegen, driver</td>
-<td>todo (target: <strong>0.4.0</strong>)</td>
-</tr>
-</tbody>
-</table>
-<p>When stage1 = stage2, <code>compiler/BOOTSTRAPPED</code> is written and <code>scripts/package-release.sh --compiler auto</code>
-starts shipping <code>kitec</code> instead of the Rust binary.</p>
+<h2 id="status">Status</h2>
+<p>Every phase is ported (since 0.4.0) and <code>./build.sh</code> proves the fixed point: stage1 (kitec built by the Rust seed) compiles <code>compiler/</code> into stage2, stage2 compiles it into stage3, and the LLVM
+IR of the three is identical (stage1 is compared with its string constants sorted, since Rust emits them in HashMap order). The shipped <code>kite</code> is the stage-3 compiler; it only needs libc and clang.</p>
 <h2 id="how-a-port-is-verified">How a port is verified</h2>
-<p>Each phase is compared with the Rust one on all <code>.ki</code> files of the repository through <em>canonical dumps</em>
-(<code>scripts/difftest.sh</code>). <code>kitec tokens FILE</code>, <code>kitec ast FILE</code>, <code>kitec desugar FILE</code>, <code>kitec inject FILE</code>, <code>kitec --capabilities</code> expose them.</p>
-<h2 id="status-complete-040">Status: complete (0.4.0)</h2>
-<p>Every phase is ported and <code>./build.sh</code> proves the fixed point: stage1 (kitec built by the Rust seed) compiles
-<code>compiler/</code> into stage2, stage2 compiles it into stage3, and the LLVM IR of the three is identical
-(stage1 is compared with its string constants sorted, since Rust emits them in HashMap order).
-<code>compiler/BOOTSTRAPPED</code> records the date. The shipped <code>kite</code> is <code>compiler/target/kite</code> (= stage2); it only needs
-libc and clang. Dev commands for each phase remain: <code>kitec tokens|ast|desugar|inject|sema|ir|ll FILE</code>.</p>
-<p>Pitfalls found on the way (see also the notes in <code>desugar.ki</code>): arena reallocation while a pointer into it is held
-(loops over <code>ast.nodes[i].kids</code>, assignments whose right side creates nodes) and quadratic string building (use
-lists + <code>join</code>).</p>
-<h2 id="042-the-compiler-imports-pieces">0.4.2: the compiler imports pieces</h2>
-<p>The compiler's sources now use the default pieces (<code>use std.path</code>, ...). Stage 1 is still built by the Rust seed, which was
-taught to resolve <code>use std.&lt;piece&gt;</code> from the registry (<code>archive/rust-stage0/src/resolve.rs</code>); stages 2 and 3 use the Kite
-resolver. Keep the pieces the compiler imports compatible with the seed: no <code>piece.function()</code> calls, no <code>\x</code>/<code>\e</code>/<code>\r</code>/<code>\0</code>
-string escapes (the seed's lexer reads them as plain letters; use <code>chr_byte(n)</code>).</p>
+<p>Each phase is compared with the Rust one on all <code>.ki</code> files of the repository through <em>canonical dumps</em> (<code>scripts/difftest.sh</code>):
+<code>kitec tokens|ast|desugar|inject|sema|ir|ll FILE</code>. Features that only the Kite compiler has (generics, lambdas, <code>num</code>, <code>when</code>, <code>?</code>, ...) are tested by <code>stdlib/tests/lang_test</code> instead.</p>
+<h2 id="keeping-the-seed-compatible">Keeping the seed compatible</h2>
+<p>The compiler's sources are compiled by the seed first, so they must not use features only the Kite compiler has: no generics, lambdas, <code>?</code>, <code>when</code>, <code>pub</code>, <code>num</code>, no <code>\x</code>/<code>\e</code>/<code>\r</code>/<code>\0</code> string escapes
+(the seed's lexer reads them as plain letters: use <code>chr_byte(n)</code>), and the default pieces the compiler imports (<code>sys fs path process term time fmt types toml semver sha256</code>) must stay seed-compatible too.</p>
+<h2 id="pitfalls-found-on-the-way">Pitfalls found on the way</h2>
+<ul>
+<li><strong>Arena reallocation</strong> while a pointer into it is held: loops over <code>ast.nodes[i].kids</code> need local copies, and <code>ast.nodes[i].field = &lt;expression that creates nodes&gt;</code> addresses the target <em>before</em>
+  evaluating the right side, so compute the value into a local first (a crash that only shows in the self-compiled compiler).</li>
+<li>In <code>sema_program</code>, <code>ast</code> is a copy of the arena header and is stale after any instantiation: read through <code>s.ast</code> or refresh <code>ast.nodes = s.ast.nodes</code>.</li>
+<li>Quadratic string building: use lists + <code>join</code>.</li>
+</ul>
 </article>
 <footer class="pager"><a class="prev" href="/project/architecture/"><small>Previous</small>← Architecture</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/bootstrap.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#progress">Progress</a></li><li class="l2"><a href="#how-a-port-is-verified">How a port is verified</a></li><li class="l2"><a href="#status-complete-040">Status: complete (0.4.0)</a></li><li class="l2"><a href="#042-the-compiler-imports-pieces">0.4.2: the compiler imports pieces</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#status">Status</a></li><li class="l2"><a href="#how-a-port-is-verified">How a port is verified</a></li><li class="l2"><a href="#keeping-the-seed-compatible">Keeping the seed compatible</a></li><li class="l2"><a href="#pitfalls-found-on-the-way">Pitfalls found on the way</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

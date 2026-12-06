@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Funciones integradas — Kite</title>
-<meta name="description" content="Always available, no import. Indexes are 0-based.">
+<meta name="description" content="Siempre disponibles, sin importar nada. Los índices empiezan en 0.">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/es/reference/builtins/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/builtins/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/reference/builtins/" hreflang="en" lang="en">EN</a><a href="/fr/reference/builtins/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/reference/builtins/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,87 +66,102 @@
 </aside>
 <main id="content">
 <div class="crumbs">Referencia › Funciones integradas</div>
-<div class="callout note notice">Esta página aún no está traducida; se muestra la versión en inglés.</div>
 <article>
-<h1 id="built-in-functions">Built-in functions</h1>
-<p>Always available, no import. Indexes are <strong>0-based</strong>.</p>
+<h1 id="funciones-integradas">Funciones integradas</h1>
+<p>Siempre disponibles, sin importar nada. Los índices empiezan en <strong>0</strong>.</p>
 <table>
 <thead>
 <tr>
-<th>function</th>
-<th>does</th>
+<th>función</th>
+<th>qué hace</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>print(x)</code></td>
-<td>prints one value and a newline (<code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>)</td>
+<td>imprime un valor y un salto de línea (<code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>num</code>)</td>
 </tr>
 <tr>
 <td><code>str(x)</code></td>
-<td><code>int</code>/<code>float</code>/<code>bool</code> → <code>string</code> (f-strings use it: <code>f"n={n}"</code>)</td>
+<td><code>int</code>/<code>float</code>/<code>bool</code>/<code>num</code> → <code>string</code> (las f-strings lo usan: <code>f"n={n}"</code>)</td>
 </tr>
 <tr>
 <td><code>len(x)</code></td>
-<td>length of a <code>string</code> or a list</td>
+<td>longitud de una <code>string</code> o de una lista</td>
 </tr>
 <tr>
 <td><code>append(xs, v)</code></td>
-<td>adds <code>v</code> at the end of list <code>xs</code></td>
+<td>añade <code>v</code> al final de la lista <code>xs</code></td>
 </tr>
 <tr>
 <td><code>pop(xs)</code></td>
-<td>removes and returns the last element</td>
+<td>quita y devuelve el último elemento</td>
 </tr>
 <tr>
 <td><code>remove(xs, i)</code></td>
-<td>removes and returns element <code>i</code></td>
+<td>quita y devuelve el elemento <code>i</code></td>
 </tr>
 <tr>
 <td><code>insert(xs, i, v)</code></td>
-<td>inserts <code>v</code> at index <code>i</code></td>
+<td>inserta <code>v</code> en el índice <code>i</code></td>
 </tr>
 <tr>
 <td><code>clear(xs)</code></td>
-<td>empties the list</td>
+<td>vacía la lista</td>
 </tr>
 <tr>
 <td><code>char_at(s, i)</code></td>
-<td>byte value of the character at <code>i</code></td>
+<td>valor del byte del carácter en <code>i</code></td>
 </tr>
 <tr>
-<td><code>substr(s, start, end)</code></td>
-<td>characters <code>start</code> … <code>end-1</code></td>
+<td><code>substr(s, inicio, fin)</code></td>
+<td>caracteres <code>inicio</code> … <code>fin-1</code></td>
 </tr>
 <tr>
-<td><code>read_file(path)</code> / <code>write_file(path, text)</code></td>
-<td>whole-file I/O</td>
+<td><code>read_file(ruta)</code> / <code>write_file(ruta, texto)</code></td>
+<td>E/S de archivo completo</td>
 </tr>
 <tr>
 <td><code>arg(i)</code> / <code>arg_count()</code></td>
-<td>command-line arguments (<code>arg(0)</code> is the first one after the program)</td>
+<td>argumentos de la línea de comandos (<code>arg(0)</code> es el primero tras el programa)</td>
 </tr>
 <tr>
-<td><code>alloc(T)</code> / <code>alloc_n(T, n)</code> / <code>free(p)</code></td>
-<td>heap memory, see <code>pointers.md</code></td>
+<td><code>alloc(T)</code> / <code>alloc_n(T, n)</code> / <code>realloc_n</code> / <code>free(p)</code></td>
+<td>memoria del heap, ver <a href="/es/reference/memory/">Memoria</a></td>
+</tr>
+<tr>
+<td><code>float_of(n)</code> / <code>int_of(x)</code></td>
+<td><code>int</code> → <code>float</code>, <code>float</code> → <code>int</code> (trunca)</td>
+</tr>
+<tr>
+<td><code>spawn(f)</code> / <code>thread_join(h)</code></td>
+<td>ejecuta un valor de función en un hilo nuevo, lo espera</td>
+</tr>
+<tr>
+<td><code>panic(msg)</code> / <code>assert(cond, msg)</code></td>
+<td>se detiene con un mensaje (código de salida 101)</td>
+</tr>
+<tr>
+<td><code>wrapping_add(a, b)</code> / <code>wrapping_sub</code> / <code>wrapping_mul</code></td>
+<td>aritmética entera que da la vuelta, también en debug</td>
 </tr>
 <tr>
 <td><code>exit(code)</code></td>
-<td>ends the program</td>
+<td>termina el programa</td>
 </tr>
 </tbody>
 </table>
-<p>Out-of-range indexes stop the program with a message (no undefined behaviour).</p>
-<h2 id="prelude-written-in-kite-compiled-in-only-when-used">Prelude (written in Kite, compiled in only when used)</h2>
+<p>Un índice fuera de rango detiene el programa con un mensaje (sin comportamiento indefinido).</p>
+<h2 id="preludio-escrito-en-kite-se-compila-solo-si-se-usa">Preludio (escrito en Kite, se compila solo si se usa)</h2>
 <p><code>split</code>, <code>join</code>, <code>find</code>, <code>trim</code>, <code>starts_with</code>, <code>ends_with</code>, <code>contains_str</code>, <code>replace_all</code>, <code>repeat</code>, <code>chr</code>,
-<code>to_int</code>, <code>is_space</code>, <code>is_alpha</code>, <code>is_digit</code>, <code>is_alnum</code>, <code>min</code>, <code>max</code>, <code>abs</code> and the hash maps
-<code>StrMap_int</code>, <code>StrMap_string</code>, <code>StrMap_float</code>, <code>StrMap_bool</code>, <code>StrMap_&lt;YourStruct&gt;</code>
-(<code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>, <code>m.size()</code>, <code>m.keys</code>). Sources: <code>stdlib/prelude/</code>.</p>
+<code>to_int</code>, <code>is_space</code>, <code>is_alpha</code>, <code>is_digit</code>, <code>is_alnum</code>, <code>min</code>, <code>max</code>, <code>abs</code> y las tablas hash
+<code>StrMap_int</code>, <code>StrMap_string</code>, <code>StrMap_float</code>, <code>StrMap_bool</code>, <code>StrMap_&lt;TuEstructura&gt;</code>
+(<code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>, <code>m.remove(k)</code>, <code>m.size()</code>, <code>m.keys</code>). Fuentes: <code>stdlib/prelude/</code>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/es/reference/language/"><small>Anterior</small>← Referencia del lenguaje</a><a class="next" href="/es/reference/std-pieces/"><small>Siguiente</small>Piezas estándar →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/builtins.md">Editar esta página en GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/builtins.md">Editar esta página en GitHub</a></p>
 </main>
-<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#prelude-written-in-kite-compiled-in-only-when-used">Prelude (written in Kite, compiled in only when used)</a></li></ul></nav>
+<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#preludio-escrito-en-kite-se-compila-solo-si-se-usa">Preludio (escrito en Kite, se compila solo si se usa)</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copiar", copied: "Copiado"};</script>
 <script src="/docs.js"></script>

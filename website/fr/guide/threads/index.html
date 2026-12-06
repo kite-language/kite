@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/guide/threads/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/guide/threads/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/threads/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -108,7 +108,7 @@ et <code>thread_sleep_ms</code>.</p>
     thread_join(h)
     print(total)                           <span class="c">// 150</span>
 </code></pre></div>
-<p><code>channel.send</code> ne bloque jamais, <code>channel.recv</code> attend (en interrogeant toutes les millisecondes), <code>channel.len(c)</code> dit combien de valeurs attendent, et un canal
+<p><code>channel.send</code> ne bloque jamais, <code>channel.recv</code> dort jusqu'à l'arrivée d'une valeur, <code>channel.len(c)</code> dit combien de valeurs attendent, et un canal
 de chaînes est <code>channel.new&lt;string&gt;()</code>. Le canal est partagé par le pointeur <code>c</code> : c'est la seule chose que la lambda capture.</p>
 <h2 id="debordement-dentiers">Débordement d'entiers</h2>
 <p>Dans un build <strong>debug</strong> (<code>kite build</code>, <code>kite run</code>), <code>+ - * / %</code> sur des <code>int</code> vérifient le débordement et s'arrêtent avec <code>panic: integer overflow in</code>+<code>`

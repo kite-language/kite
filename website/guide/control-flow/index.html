@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/control-flow/" hreflang="en" lang="en">EN</a><a href="/fr/guide/control-flow/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/control-flow/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -105,7 +105,7 @@
 exceptions yet: a <code>failed:</code> block is accepted by the parser but never runs (it is reserved for the error-propagation
 work on the <a href="/project/roadmap/">roadmap</a>). Report problems with return values (<code>std.error</code>) or <code>panic</code>.</p>
 <h2 id="stopping-the-program">Stopping the program</h2>
-<p><code>exit(code)</code> ends the process; <code>panic("message")</code> prints <code>panic: message</code> and exits with code 101;
+<p><code>exit(code)</code> ends the process; <code>panic("message")</code> prints <code>panic at main.ki:12: message</code> (the file and line of the call) and exits with code 101;
 <code>assert(condition, "why")</code> panics when the condition is false.</p>
 </article>
 <footer class="pager"><a class="prev" href="/guide/variables/"><small>Previous</small>← Variables and types</a><a class="next" href="/guide/functions/"><small>Next</small>Functions and constants →</a></footer>

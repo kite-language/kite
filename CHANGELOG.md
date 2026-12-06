@@ -2,6 +2,13 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 0.9.0 -- the documentation in three languages, panic locations, condition variables
+- **Documentation**: every page of the site now exists in English, French and Spanish (none falls back to English any more, except the roadmap and the changelog). The language reference,
+  the built-in functions, architecture, bootstrap, memory, C interop, targets, editors and pieces pages were rewritten to match the current compiler before being translated.
+- **`panic` and `assert` report where they happened**: `panic at main.ki:12: message` (file and line of the call in user code; the compiler rewrites them into `panic__at` / `assert__at`).
+- **Condition variables** in `std.threads` (`cond_new`, `cond_wait`, `cond_signal`, `cond_broadcast`, `cond_free`); `channel.recv` now sleeps on one instead of polling every millisecond.
+- Roadmap renumbered: 0.10.0 the rest of the language, 0.11.0 systems and portability, 0.12.0 ecosystem and tooling, then 1.0.0.
+
 ## 0.8.0 -- threads with closures, channels, overflow checks
 - **`spawn(f)`** runs a function value (a lambda that captures variables, for instance) on a new thread: `spawn(|| atomic_add(counter, base))`; the closure's address travels through the
   existing `spawn(name, int)` machinery (`__spawn_run` turns it back into a function value). E0145 when `f` is not a `fn()`. A function type that returns nothing now drops the value of a lambda body.

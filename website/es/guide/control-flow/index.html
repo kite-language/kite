@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/guide/control-flow/" hreflang="en" lang="en">EN</a><a href="/fr/guide/control-flow/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/guide/control-flow/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -105,7 +105,7 @@
 excepciones: un bloque <code>failed:</code> lo acepta el parser pero nunca se ejecuta (está reservado para el trabajo de propagación de
 errores de la <a href="/es/project/roadmap/">hoja de ruta</a>). Comunica los problemas con valores de retorno (<code>std.error</code>) o <code>panic</code>.</p>
 <h2 id="detener-el-programa">Detener el programa</h2>
-<p><code>exit(code)</code> termina el proceso; <code>panic("mensaje")</code> imprime <code>panic: mensaje</code> y sale con el código 101;
+<p><code>exit(code)</code> termina el proceso; <code>panic("mensaje")</code> imprime <code>panic at main.ki:12: mensaje</code> (el archivo y la línea de la llamada) y sale con el código 101;
 <code>assert(condition, "por qué")</code> hace panic cuando la condición es falsa.</p>
 </article>
 <footer class="pager"><a class="prev" href="/es/guide/variables/"><small>Anterior</small>← Variables y tipos</a><a class="next" href="/es/guide/functions/"><small>Siguiente</small>Funciones y constantes →</a></footer>

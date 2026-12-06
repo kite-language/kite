@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/pieces-registry/" hreflang="en" lang="en">EN</a><a href="/fr/reference/pieces-registry/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/pieces-registry/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -79,13 +79,13 @@ the language itself is "made of pieces" -- the default ones (<code>std.*</code>)
   <code>[dependencies]</code> and imported by name. A community piece cannot take the name of a default piece.</li>
 </ul>
 <p>Published <strong>community</strong> versions are <strong>immutable</strong>. The default pieces are versioned with the language (each release
-replaces the directory of the previous one: <code>pieces/std/&lt;name&gt;/0.8.0/</code>), so they are exempt from the immutability
+replaces the directory of the previous one: <code>pieces/std/&lt;name&gt;/0.9.0/</code>), so they are exempt from the immutability
 check. kite finds it through <code>$KITE_PIECES</code>, a <code>pieces/</code> folder (with a <code>REGISTRY</code>
 file) above the project, <code>~/.kite/pieces</code>, or <code>/usr/share/kite/pieces</code> (installed with the <code>.deb</code>/<code>.rpm</code>/archive).</p>
 <h2 id="using-pieces">Using pieces</h2>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite search json          # search names, descriptions, keywords
 kite info semver          # metadata <span class="k">and</span> versions
-kite add sha256           # writes `sha256 = <span class="s">&quot;0.8.0&quot;</span>` <span class="k">to</span> [dependencies] <span class="k">and</span> updates kite.lock
+kite add sha256           # writes `sha256 = <span class="s">&quot;0.9.0&quot;</span>` <span class="k">to</span> [dependencies] <span class="k">and</span> updates kite.lock
 kite add semver@^<span class="n">0.4</span>      # a requirement: <span class="s">&quot;1.2&quot;</span> / <span class="s">&quot;^1.2&quot;</span> / <span class="s">&quot;~1.2.3&quot;</span> / <span class="s">&quot;&gt;=1.0&quot;</span> / <span class="s">&quot;=1.2.3&quot;</span> / <span class="s">&quot;*&quot;</span>
 kite tree                 # dependency tree (transitive dependencies are detected <span class="k">and</span> resolved)
 kite update               # re-resolve <span class="k">and</span> rewrite kite.lock
@@ -126,15 +126,15 @@ Functions still share one global namespace under the hood, so name your piece's 
 </tr>
 <tr>
 <td><code>channel</code></td>
-<td>generic channels between threads: <code>new&lt;T&gt;</code>, <code>send</code>, <code>recv</code>, <code>close</code>, <code>len</code> (0.8.0)</td>
+<td>generic channels between threads: <code>new&lt;T&gt;</code>, <code>send</code>, <code>recv</code>, <code>close</code>, <code>len</code></td>
 </tr>
 <tr>
 <td><code>iter</code></td>
-<td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>each</code>, <code>any</code>, <code>all</code>, <code>count</code>, <code>range</code> over lists with function values (0.8.0)</td>
+<td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>each</code>, <code>any</code>, <code>all</code>, <code>count</code>, <code>range</code> over lists with function values</td>
 </tr>
 <tr>
 <td><code>option</code>, <code>result</code></td>
-<td>generic <code>Option&lt;T&gt;</code> and <code>Result&lt;T, E&gt;</code> records with <code>some</code>, <code>unwrap</code>, <code>unwrap_or</code>, <code>ok</code>, <code>err</code> (0.8.0)</td>
+<td>generic <code>Option&lt;T&gt;</code> and <code>Result&lt;T, E&gt;</code> records with <code>some</code>, <code>unwrap</code>, <code>unwrap_or</code>, <code>ok</code>, <code>err</code></td>
 </tr>
 <tr>
 <td><code>mem</code></td>
@@ -184,10 +184,10 @@ Functions still share one global namespace under the hood, so name your piece's 
 </table>
 <p>Community pieces shipped in the repository (declare them in <code>[dependencies]</code>): <code>table</code> (aligned text tables),
 <code>ini</code> (INI reader), <code>progress</code> (progress bars), <code>diff</code> (line diff).</p>
-<h2 id="reserved-words-as-member-names-043">Reserved words as member names (0.4.3)</h2>
-<p><code>piece.string(...)</code>, <code>glob.match(...)</code>, <code>job.thread</code> are valid: after a <code>.</code> (and as record field names) any reserved word is
-accepted. Variable and function names still avoid the reserved words.</p>
-<h2 id="language-support-added-in-041">Language support added in 0.4.1</h2>
+<h2 id="importing-names-and-visibility">Importing names and visibility</h2>
+<p><code>use std.strings.{upper, lower}</code> (or <code>from std.strings import upper, lower</code>) lets you write <code>upper(...)</code> instead of <code>strings.upper(...)</code> in that file. A piece can mark what it
+exports with <code>pub</code> (<code>pub make</code>, <code>pub type</code>, <code>pub const</code>, ...): in a file that uses <code>pub</code>, the other items are private to the piece (error <code>E0080</code> from outside). <code>piece.string(...)</code>, <code>glob.match(...)</code>, <code>job.thread</code> are valid: after a <code>.</code> any word is accepted.</p>
+<h2 id="memory-and-threads-in-pieces">Memory and threads in pieces</h2>
 <p>Memory: <code>alloc(T)</code>, <code>alloc_n(T, n)</code>, <code>free(p)</code> (existing) plus <code>realloc_n(p, n)</code>, <code>copy_n(dst, src, n)</code>,
 <code>zero_n(p, n)</code>, <code>ptr_to_int(p)</code>, <code>int_to_ptr(n)</code> (a <code>ptr&lt;int&gt;</code>); pointer arithmetic <code>p + i</code>, <code>*p</code>.
 Threads: <code>h = spawn(worker, arg)</code> runs <code>make worker(arg: int)</code> (returns nothing or an <code>int</code>) on a new thread
@@ -198,6 +198,7 @@ Threads: <code>h = spawn(worker, arg)</code> runs <code>make worker(arg: int)</c
 <code>keywords</code>. They are available to programs: <code>pkg_name()</code>, <code>pkg_version()</code>, <code>pkg_edition()</code>, <code>pkg_description()</code>,
 <code>pkg_authors()</code>, <code>pkg_license()</code>, <code>pkg_repository()</code>, <code>pkg_homepage()</code>, <code>pkg_keywords()</code> (compiled in only when used).</p>
 <h2 id="writing-and-publishing-a-piece">Writing and publishing a piece</h2>
+<p>Write the piece's functions as <code>&lt;piece&gt;_&lt;function&gt;</code> (they share one global namespace); generic functions and records work in pieces too (<code>std.option</code>, <code>std.result</code>, <code>std.channel</code>, <code>std.iter</code> are generic code).</p>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite init --lib my-piece   # src/lib.ki, kite.toml with metadata (authors from git config)
 kite verify                # same checks as the registry CI
 export KITE_PIECES=~/src/kite/pieces      # your clone of the Kite repository
@@ -213,17 +214,15 @@ A published piece may only depend on registry pieces (no <code>path</code> depen
 a fingerprint (compiler version, flags, every source file of the package and its pieces). When nothing changed
 kite prints <code>Fresh</code> and skips compilation. <code>--target &lt;t&gt;</code> builds into <code>target/&lt;t&gt;/&lt;profile&gt;/</code>.</p>
 <h2 id="the-compiler-uses-the-default-pieces-itself">The compiler uses the default pieces itself</h2>
-<p>Since 0.4.2 <code>compiler/src/</code> imports <code>std.sys</code>, <code>std.fs</code>, <code>std.path</code>, <code>std.process</code>, <code>std.term</code>, <code>std.time</code>, <code>std.fmt</code>,
-<code>std.types</code>, <code>std.toml</code> and <code>std.semver</code> instead of keeping private copies (what remains in <code>sysx.ki</code> is the
-cargo-style status output). To make that possible the Rust seed resolves <code>use std.&lt;piece&gt;</code> too (<code>KITE_PIECES</code>, or the
-nearest <code>pieces/</code> folder with a <code>REGISTRY</code> file above <code>src/</code>); the seed does not support <code>piece.function()</code> calls, so the
-compiler's own code uses the prefixed names (<code>path_join</code>, <code>fs_is_dir</code>). Pieces that the compiler imports must not use
-features the seed lacks (for example the <code>\x1b</code> string escape): <code>term</code> builds ESC with <code>chr_byte(27)</code>.</p>
+<p><code>compiler/src/</code> imports <code>std.sys</code>, <code>std.fs</code>, <code>std.path</code>, <code>std.process</code>, <code>std.term</code>, <code>std.time</code>, <code>std.fmt</code>, <code>std.types</code>, <code>std.toml</code>, <code>std.semver</code> and <code>std.sha256</code> instead of keeping private copies
+(what remains in <code>sysx.ki</code> is the cargo-style status output). To make that possible the Rust seed resolves <code>use std.&lt;piece&gt;</code> and <code>piece.function()</code> calls too (<code>KITE_PIECES</code>, or the
+nearest <code>pieces/</code> folder with a <code>REGISTRY</code> file above <code>src/</code>). Pieces that the compiler imports must not use features the seed lacks (generics, lambdas, <code>pub</code>, <code>num</code>, the <code>\x1b</code> string escape, ...):
+<code>term</code> builds ESC with <code>chr_byte(27)</code>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/reference/cli/"><small>Previous</small>← The kite command</a><a class="next" href="/reference/targets/"><small>Next</small>Targets, OS and freestanding →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/pieces.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#the-registry">The registry</a></li><li class="l2"><a href="#using-pieces">Using pieces</a></li><li class="l2"><a href="#default-pieces-std">Default pieces (std.*)</a></li><li class="l2"><a href="#reserved-words-as-member-names-043">Reserved words as member names (0.4.3)</a></li><li class="l2"><a href="#language-support-added-in-041">Language support added in 0.4.1</a></li><li class="l2"><a href="#package-metadata-in-code">Package metadata in code</a></li><li class="l2"><a href="#writing-and-publishing-a-piece">Writing and publishing a piece</a></li><li class="l2"><a href="#build-output-like-cargo">Build output (like cargo)</a></li><li class="l2"><a href="#the-compiler-uses-the-default-pieces-itself">The compiler uses the default pieces itself</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#the-registry">The registry</a></li><li class="l2"><a href="#using-pieces">Using pieces</a></li><li class="l2"><a href="#default-pieces-std">Default pieces (std.*)</a></li><li class="l2"><a href="#importing-names-and-visibility">Importing names and visibility</a></li><li class="l2"><a href="#memory-and-threads-in-pieces">Memory and threads in pieces</a></li><li class="l2"><a href="#package-metadata-in-code">Package metadata in code</a></li><li class="l2"><a href="#writing-and-publishing-a-piece">Writing and publishing a piece</a></li><li class="l2"><a href="#build-output-like-cargo">Build output (like cargo)</a></li><li class="l2"><a href="#the-compiler-uses-the-default-pieces-itself">The compiler uses the default pieces itself</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

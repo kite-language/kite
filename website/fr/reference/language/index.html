@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Référence du langage — Kite</title>
-<meta name="description" content="Kite reads like Python, compiles through LLVM to C-class machine code and keeps a minimum of Rust-style safety (bounds-checked lists, typed pointers).">
+<meta name="description" content="Kite se lit comme Python, se compile via LLVM en code machine de classe C et garde un minimum de sécurité à la Rust (listes vérifiées aux bornes, pointeurs typés, vérifications de ">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/reference/language/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/language/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/language/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/language/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/language/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,140 +66,83 @@
 </aside>
 <main id="content">
 <div class="crumbs">Référence › Référence du langage</div>
-<div class="callout note notice">Cette page n'est pas encore traduite ; la version anglaise est affichée.</div>
 <article>
-<h1 id="kite-language-reference-03">Kite language reference (0.3)</h1>
-<p>Kite reads like Python, compiles through LLVM to C-class machine code and
-keeps a minimum of Rust-style safety (bounds-checked lists, typed pointers).</p>
-<h2 id="basics">Basics</h2>
+<h1 id="reference-du-langage-kite">Référence du langage Kite</h1>
+<p>Kite se lit comme Python, se compile via LLVM en code machine de classe C et garde un minimum de sécurité à la Rust (listes vérifiées aux bornes,
+pointeurs typés, vérifications de débordement en mode debug). Cette page liste tout le langage ; le <a href="/fr/guide/first-project/">guide</a> l'enseigne pas à pas.</p>
+<h2 id="bases">Bases</h2>
 <ul>
-<li>Blocks are indented. Comments start with <code>//</code>.</li>
-<li>Everything is 0-based: lists, <code>char_at</code>, <code>substr(s, start, end)</code> (end exclusive),
-  <code>arg(0)</code> is the first command-line argument.</li>
-<li>Loops: <code>while cond:</code> / <code>until cond:</code> (stop when true) / <code>for x in xs:</code> /
-  <code>for i = a to b:</code> (end exclusive) / <code>infinit:</code>.</li>
-<li>Operators: <code>+ - * / %</code>, comparisons (also on strings), <code>and or not</code>,
-  bit ops <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code>, and <strong>every compound form</strong>: <code>+= -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code>.</li>
+<li>Les blocs sont indentés (4 espaces). Les commentaires commencent par <code>//</code>.</li>
+<li>Tout commence à 0 : listes, <code>char_at</code>, <code>substr(s, début, fin)</code> (fin exclue), <code>arg(0)</code> est le premier argument de la ligne de commande.</li>
+<li>Les variables se créent par assignation, gardent un seul type et vivent dans la fonction. <code>const NOM = expr</code> crée une constante en lecture seule, au premier niveau ou dans une fonction.</li>
+<li>Boucles : <code>while cond:</code> / <code>until cond:</code> (s'arrête quand c'est vrai) / <code>for x in xs:</code> / <code>for i = a to b:</code> (fin exclue) / <code>infinit:</code> ; <code>break</code>, <code>continue</code>.</li>
+<li>Conditions : <code>if</code> / <code>orif</code> / <code>else</code>. Opérateurs : <code>+ - * / %</code>, comparaisons (aussi sur les chaînes), <code>and or not</code>, opérateurs binaires <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code> et toutes les formes composées (<code>+= -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code>) ; <code>x.incr()</code> / <code>x.decr()</code>.</li>
+<li>Mots réservés : <code>to in int float string bool ptr null</code> (et les noms intégrés). <code>from use type class match case enum thread try failed finally</code> ne sont des mots-clés que là où leur sens s'applique et servent de noms ordinaires ailleurs.</li>
 </ul>
-<h2 id="strings">Strings</h2>
+<h2 id="types">Types</h2>
+<p><code>int</code> (64 bits) <code>float</code> <code>bool</code> <code>string</code> <code>num</code> (un <code>int</code> ou un <code>float</code>) <code>[T]</code> (liste) <code>(A, B)</code> (tuple de scalaires) <code>ptr&lt;T&gt;</code> <code>fn(A, B) -&gt; R</code> (valeur de fonction), records, classes, enums, et records génériques <code>Box&lt;int&gt;</code>.</p>
+<h3 id="num"><code>num</code></h3>
+<p><code>x: num = 3</code> et <code>x: num = 2.5</code> sont tous deux valides ; un <code>int</code> ou un <code>float</code> est converti là où un <code>num</code> est attendu. <code>+ - * / %</code>, les comparaisons et le <code>-</code> unaire acceptent <code>num</code> : int avec int donne un int, tout ce qui contient un float donne un float.
+<code>x.as_int()</code>, <code>x.as_float()</code>, <code>x.is_float()</code> ; <code>print</code>, <code>str</code> et les f-strings l'affichent.</p>
+<h2 id="chaines">Chaînes</h2>
 <ul>
-<li>f-strings: <code>f"hello {name}, {n + 1} {{literal braces}}"</code>.</li>
-<li><code>str(x)</code> converts <code>int</code>/<code>float</code>/<code>bool</code>; <code>+</code> concatenates.</li>
-<li>Prelude helpers (compiled in only when used): <code>split join find trim
-  starts_with ends_with contains_str replace_all repeat chr to_int is_space
-  is_alpha is_digit is_alnum min max abs</code>.</li>
+<li>f-strings : <code>f"hello {name}, {n + 1} {{accolades littérales}}"</code> ; échappements <code>\n \t \r \0 \e \\ \" \x41</code>.</li>
+<li><code>str(x)</code> convertit <code>int</code>/<code>float</code>/<code>bool</code>/<code>num</code> ; <code>+</code> concatène.</li>
+<li>Aides du prélude (compilées seulement si utilisées) : <code>split join find trim starts_with ends_with contains_str replace_all repeat chr to_int is_space is_alpha is_digit is_alnum min max abs</code>.</li>
 </ul>
-<h2 id="functions">Functions</h2>
+<h2 id="fonctions">Fonctions</h2>
 <ul>
-<li>Defaults, named arguments, variadics:
-  <code>make f(a: int, b: int = 2, *rest: int)</code>, <code>f(1, b=5)</code>.</li>
-<li>Any value can be passed and returned: lists, tuples, structs, classes.
-  Aggregates are passed by reference (callee mutations are visible), unless
-  the callee reassigns the parameter name (then it works on a copy).</li>
-<li>Types in signatures: <code>int float bool string [T] (A, B) ptr&lt;T&gt; StructName</code>.</li>
-<li>Tuple unpacking: <code>a, b = pair()</code>.</li>
+<li>Valeurs par défaut, arguments nommés, variadiques : <code>make f(a: int, b: int = 2, *rest: int)</code>, <code>f(1, b = 5)</code>. Plusieurs résultats avec un tuple : <code>a, b = pair()</code>.</li>
+<li>Les agrégats sont passés par référence (les modifications de l'appelée sont visibles), sauf si l'appelée réassigne le nom du paramètre (elle travaille alors sur une copie).</li>
+<li>Syntaxe d'appel uniforme : <code>valeur.f(args)</code> vaut <code>f(valeur, args)</code> quand la valeur n'est pas une instance de classe, ou n'a pas de méthode <code>f</code> ; les appels peuvent continuer à la ligne suivante en commençant par <code>.nom</code>.</li>
+<li>Fonctions de pièces : <code>piece.function(args)</code> (la fonction se nomme <code>&lt;pièce&gt;_&lt;fonction&gt;</code>) ; <code>use std.strings.{upper, lower}</code> ou <code>from std.strings import upper</code> importent des noms.</li>
+</ul>
+<h3 id="valeurs-de-fonction-lambdas-fermetures">Valeurs de fonction, lambdas, fermetures</h3>
+<ul>
+<li><code>f = double</code> (un nom de fonction est une valeur), <code>f(21)</code>, paramètres et résultats de type <code>fn(int) -&gt; int</code> (<code>fn(string)</code> ne retourne rien).</li>
+<li>Lambdas <code>|x, y| x + y</code>, <code>|x: float| x / 2.0</code>, <code>|| 42</code> : les types des paramètres viennent du type attendu ou des annotations. Une lambda capture <strong>une copie</strong> des variables qu'elle utilise.</li>
+<li>Les valeurs de fonction prennent et retournent <code>int float bool string</code>, des pointeurs, des enums et des fonctions (E0131) ; les listes, records et <code>num</code> ne peuvent pas être capturés (E0139).</li>
+</ul>
+<h3 id="fonctions-et-records-generiques">Fonctions et records génériques</h3>
+<ul>
+<li><code>make first&lt;T&gt;(xs: [T]) -&gt; T</code> : les paramètres de type sont déduits (<code>T</code>, <code>[T]</code>, <code>ptr&lt;T&gt;</code>, <code>fn(T) -&gt; U</code>, <code>Box&lt;T&gt;</code>) ou donnés explicitement : <code>first&lt;int&gt;(xs)</code>, <code>zero&lt;int&gt;()</code>, <code>channel.new&lt;int&gt;()</code>. Une copie spécialisée par combinaison de types.</li>
+<li><code>type Box&lt;T&gt;:</code> / <code>type Pair&lt;A, B&gt;:</code> sont des records génériques : <code>Box&lt;int&gt;()</code>, <code>[Box&lt;int&gt;]</code>, <code>Box&lt;Box&lt;int&gt;&gt;</code>. Pas encore de classes, enums ni méthodes génériques.</li>
+<li>Prêts à l'emploi : <code>Option&lt;T&gt;</code> (<code>std.option</code>), <code>Result&lt;T, E&gt;</code> (<code>std.result</code>), <code>Chan&lt;T&gt;</code> (<code>std.channel</code>).</li>
 </ul>
 <h2 id="collections">Collections</h2>
 <ul>
-<li>Lists of scalars, strings, structs: <code>append pop remove(xs, i) insert(xs, i, v) clear len</code>.</li>
-<li>Typed empty list: <code>xs: [Tok] = []</code>.</li>
-<li>Structs can hold lists and other structs; <code>obj.items</code> aliases the real field,
-  <code>append(obj.items, x)</code> mutates it.</li>
-<li>Hash maps: <code>m = StrMap_int()</code> (string keys; <code>StrMap_string</code>, <code>StrMap_float</code>,
-  <code>StrMap_bool</code>, or <code>StrMap_&lt;YourStruct&gt;</code>): <code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>,
-  <code>m.size()</code>, <code>m.keys</code> (insertion order).</li>
+<li>Listes de scalaires, chaînes, records, listes : <code>append pop remove(xs, i) insert(xs, i, v) clear len</code> ; listes imbriquées <code>[[int]]</code>, champs de structs qui sont des listes ; liste vide typée <code>xs: [Tok] = []</code>.</li>
+<li>Tables de hachage <code>m = StrMap_int()</code> (<code>StrMap_string</code>, <code>StrMap_float</code>, <code>StrMap_bool</code>, <code>StrMap_&lt;VotreStruct&gt;</code>) : <code>m.set(k, v)</code>, <code>m.get(k)</code>, <code>m.has(k)</code>, <code>m.remove(k)</code>, <code>m.size()</code>, <code>m.keys</code> (ordre d'insertion).</li>
+<li>Tuples de scalaires <code>(1, "a")</code> et littéraux de dictionnaire <code>{"k": 1}</code> à clés littérales.</li>
 </ul>
-<h2 id="classes">Classes</h2>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">class</span> Animal:
-    name: <span class="t">string</span>
-    <span class="k">make</span> init(self, name: <span class="t">string</span>):
-        self.name = name
-    <span class="k">make</span> speak(self) -&gt; <span class="t">string</span>:
-        <span class="k">return</span> <span class="s">&quot;...&quot;</span>
-
-<span class="k">class</span> Dog(Animal):
-    <span class="k">make</span> speak(self) -&gt; <span class="t">string</span>:
-        <span class="k">return</span> <span class="s">&quot;woof&quot;</span>
-</code></pre></div>
+<h2 id="records-classes-enums">Records, classes, enums</h2>
 <ul>
-<li><code>Dog("Rex")</code> calls <code>init</code>; <code>Animal.init(self, name)</code> calls the base version.</li>
-<li>Single inheritance; methods overridden in subclasses are dispatched
-  dynamically (hidden class tag), so <code>a.speak()</code> on an <code>Animal</code> parameter that
-  holds a <code>Dog</code> calls <code>Dog.speak</code>. A <code>Dog</code> can be passed where an <code>Animal</code> is expected.</li>
-<li>The receiver's class is inferred from assignments, annotated parameters and
-  function return types.</li>
+<li><code>type Point:</code> des champs : un record, copié à l'assignation. <code>class Animal:</code> avec <code>make init(self, ...)</code> et des méthodes ; héritage simple <code>class Dog(Animal):</code>, les méthodes redéfinies sont aiguillées dynamiquement ; les classes sont passées par référence.</li>
+<li><code>enum Color: Red, Green</code> (étiquettes entières) et enums à données <code>enum Expr: Num(v: int)  Add(l: ptr&lt;Expr&gt;, r: ptr&lt;Expr&gt;)  Nil</code>, construits avec <code>Expr.Num(3)</code> et décomposés avec <code>match x:</code> / <code>case Num(v):</code> / <code>else:</code>.</li>
 </ul>
-<h2 id="data-enums-and-match">Data enums and <code>match</code></h2>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">enum</span> Expr:
-    Num(v: <span class="t">int</span>)
-    Add(l: <span class="t">ptr</span>&lt;Expr&gt;, r: <span class="t">ptr</span>&lt;Expr&gt;)
-    Nil
-
-<span class="k">match</span> x:
-    <span class="k">case</span> Num(v):
-        ...
-    <span class="k">case</span> Add(l, r):
-        ...
-    <span class="k">else</span>:
-        ...
-</code></pre></div>
-<p>Construct with <code>Expr.Num(3)</code>. Plain enums (<code>enum Color: Red, Green</code>) stay integer tags.</p>
-<h2 id="pointers-and-null">Pointers and <code>null</code></h2>
+<h2 id="erreurs">Erreurs</h2>
+<p>Pas d'exceptions : les fonctions retournent <code>Result&lt;T, E&gt;</code> ou <code>Option&lt;T&gt;</code> ; <code>x = f()?</code> retourne l'échec de <code>f()</code> depuis la fonction courante (E0141 à E0144 en cas de mauvais usage). <code>panic("message")</code> s'arrête avec <code>panic at main.ki:12: message</code> (fichier et ligne de l'appel, code de sortie 101) ; <code>assert(cond, "pourquoi")</code>.
+<code>try: ... finally:</code> exécute le bloc <code>finally</code> à chaque sortie ; un bloc <code>failed:</code> est lu mais ne s'exécute jamais.</p>
+<h2 id="pointeurs-memoire-threads">Pointeurs, mémoire, threads</h2>
 <ul>
-<li><code>p = alloc(T)</code>, <code>*p = value</code>, <code>v = *p</code>, <code>p.field</code> / <code>p.field = x</code> (auto-deref).</li>
-<li><code>null</code> takes its type from context (assignment target, argument, return type).</li>
-<li>Recursive data = data enums / structs holding <code>ptr&lt;Self&gt;</code>.</li>
+<li><code>p = alloc(T)</code>, <code>alloc_n(T, n)</code>, <code>*p = valeur</code>, <code>p[i]</code>, <code>p.champ</code> (déréférencement automatique), <code>&amp;x</code>, <code>null</code> (typé par le contexte), <code>realloc_n copy_n zero_n ptr_to_int int_to_ptr free</code>.</li>
+<li><code>spawn(f)</code> exécute une valeur de fonction sur un nouveau thread (<code>spawn(worker, 7)</code> marche aussi), <code>thread_join(h)</code> ; voir <code>std.threads</code> et <code>std.channel</code>.</li>
 </ul>
-<h2 id="not-in-02">Not in 0.2</h2>
-<p><code>**kwargs</code>, generic user types, struct value-copy-vs-alias parity with Python for <code>b = a</code>,
-dict literals with keys added at run time (use <code>StrMap_T</code>), map key deletion.</p>
-<h2 id="visibility-pub">Visibility (<code>pub</code>)</h2>
-<p><code>pub</code> before <code>make</code>, <code>type</code>, <code>class</code>, <code>enum</code> or <code>const</code> exports the item. A file that uses <code>pub</code> at least once is in explicit mode:
-its other top-level items are private to the piece (the <code>src/</code> tree they live in). Files without <code>pub</code> keep everything public.
-Class methods follow their class. <code>pub</code> is only a keyword in front of an item: it can still be used as a variable name.
-Using a private item of another piece is error <code>E0080</code>.</p>
-<h2 id="generic-functions-046">Generic functions (0.4.6)</h2>
-<p>A function can take <strong>type parameters</strong> in angle brackets. The compiler infers them from the arguments and makes one specialised copy
-per combination of types, so a generic function is as fast as one you wrote by hand.</p>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> first&lt;T&gt;(xs: [T]) -&gt; T:
-    <span class="k">return</span> xs[<span class="n">0</span>]
-
-<span class="k">make</span> pick&lt;A, B&gt;(a: A, b: B) -&gt; A:
-    <span class="k">return</span> a
-
-<span class="k">make</span> main():
-    print(first([<span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>]))        <span class="c">// 4      (T = int)</span>
-    print(first([<span class="s">&quot;a&quot;</span>, <span class="s">&quot;b&quot;</span>]))       <span class="c">// a      (T = string)</span>
-    print(pick(<span class="n">7</span>, <span class="s">&quot;x&quot;</span>))            <span class="c">// 7      (A = int, B = string)</span>
-</code></pre></div>
+<h2 id="debordement-dentiers">Débordement d'entiers</h2>
+<p>Les builds debug (<code>kite build</code>, <code>kite run</code>) vérifient <code>+ - * / %</code> sur les <code>int</code> et s'arrêtent avec <code>panic: integer overflow</code> / <code>division by zero</code> ; les builds release bouclent sur eux-mêmes. <code>wrapping_add</code>, <code>wrapping_sub</code>, <code>wrapping_mul</code> bouclent toujours.</p>
+<h2 id="pieces-et-visibilite">Pièces et visibilité</h2>
 <ul>
-<li>A type parameter can appear in a parameter type as <code>T</code>, <code>[T]</code> or <code>ptr&lt;T&gt;</code>, and in the return type and the body.</li>
-<li>Every type parameter must be deducible from the arguments (<code>E0123</code> otherwise); two parameters of the same <code>T</code> must agree (<code>E0122</code>).</li>
-<li>Generic functions are top-level only (no generic methods) and need <code>-&gt; Type</code> when they return a value.</li>
-<li>Generic records (<code>Box&lt;T&gt;</code>) and the ready-made <code>Option&lt;T&gt;</code> / <code>Result&lt;T, E&gt;</code> are in the chapter <a href="/fr/guide/generics/">Generics</a>.</li>
+<li><code>pub</code> devant <code>make</code>, <code>type</code>, <code>class</code>, <code>enum</code> ou <code>const</code> exporte un élément. Un fichier qui utilise <code>pub</code> au moins une fois est en mode explicite : ses autres éléments de premier niveau sont privés à la pièce (l'arbre <code>src/</code> où ils vivent) ; les fichiers sans <code>pub</code> gardent tout public. Utiliser un élément privé d'une autre pièce est l'erreur <code>E0080</code>.</li>
 </ul>
-<h2 id="constants-048">Constants (0.4.8)</h2>
-<p><code>const NAME = expr</code> (or <code>const NAME: type = expr</code>) works at the top level and inside functions, with any type (numbers, strings,
-f-strings, lists, records) and may use other constants. Constants are read-only: assigning to one, or changing a field of a constant record, is error <code>E0124</code>.</p>
-<h2 id="words-usable-as-names-048">Words usable as names (0.4.8)</h2>
-<p><code>from use type class match case enum thread try failed finally</code> are keywords only where their keyword meaning applies; elsewhere they are
-ordinary names: <code>from = 3</code>, <code>print(type)</code>, <code>make span(from: int, case: int)</code>, <code>for finally in xs</code>, f-strings <code>f"{try}"</code>.
-Still reserved: <code>to</code>, <code>in</code>, the type names (<code>int float string bool ptr</code>) and <code>null</code>.</p>
-<h2 id="the-num-type-050">The <code>num</code> type (0.5.0)</h2>
-<p><code>num</code> holds an <code>int</code> or a <code>float</code>. <code>x: num = 3</code> and <code>x: num = 2.5</code> are both valid; an <code>int</code> or <code>float</code> is converted where a <code>num</code> is expected
-(assignments, arguments, returns, <code>append</code>). <code>+ - * / %</code>, comparisons and unary <code>-</code> accept a <code>num</code> on either side; int with int gives an int,
-anything with a float gives a float. <code>x.as_int()</code>, <code>x.as_float()</code>, <code>x.is_float()</code>; <code>print</code>, <code>str</code> and f-strings show it. It is a record
-(<code>is_float</code>, <code>i</code>, <code>f</code>) with helper functions that the compiler adds only to programs that use the type.</p>
-<h2 id="explicit-type-arguments-050">Explicit type arguments (0.5.0)</h2>
-<p><code>first&lt;int&gt;(xs)</code>, <code>zero&lt;int&gt;()</code>, <code>convert&lt;int, string&gt;(a, b)</code> give the type parameters of a generic function explicitly. See <a href="/fr/guide/generics/">Generics</a>.</p>
-<h2 id="conditional-compilation-when-050">Conditional compilation: <code>when</code> (0.5.0)</h2>
-<p><code>when windows:</code> ... <code>else:</code> ... keeps the block for that target and removes it for the others (items and statements); conditions are
-<code>windows linux macos unix bare x86_64 aarch64 riscv64</code>, <code>os == "..."</code>, <code>arch == "..."</code>, combined with <code>not and or</code>. See <a href="/fr/guide/conditional/">Conditional compilation</a>.</p>
+<h2 id="compilation-conditionnelle">Compilation conditionnelle</h2>
+<p><code>when windows:</code> ... <code>else:</code> garde le bloc pour cette cible et le retire pour les autres (éléments et instructions) ; conditions : <code>windows linux macos unix bare x86_64 aarch64 riscv64</code>, <code>os == "..."</code>, <code>arch == "..."</code>, avec <code>not and or</code>.</p>
+<h2 id="pas-encore">Pas encore</h2>
+<p>Classes et enums génériques, traits, types nullables (<code>T?</code>), <code>async</code> / <code>await</code>, blocs <code>thread:</code>, <code>const</code> évalué une seule fois, tableaux de taille fixe, fermetures sur listes et records, clés de table autres que <code>string</code>. Voir la <a href="/fr/project/roadmap/">feuille de route</a>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/fr/guide/troubleshooting/"><small>Précédent</small>← Dépannage</a><a class="next" href="/fr/reference/builtins/"><small>Suivant</small>Fonctions intégrées →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/language.md">Modifier cette page sur GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/language.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#basics">Basics</a></li><li class="l2"><a href="#strings">Strings</a></li><li class="l2"><a href="#functions">Functions</a></li><li class="l2"><a href="#collections">Collections</a></li><li class="l2"><a href="#classes">Classes</a></li><li class="l2"><a href="#data-enums-and-match">Data enums and match</a></li><li class="l2"><a href="#pointers-and-null">Pointers and null</a></li><li class="l2"><a href="#not-in-02">Not in 0.2</a></li><li class="l2"><a href="#visibility-pub">Visibility (pub)</a></li><li class="l2"><a href="#generic-functions-046">Generic functions (0.4.6)</a></li><li class="l2"><a href="#constants-048">Constants (0.4.8)</a></li><li class="l2"><a href="#words-usable-as-names-048">Words usable as names (0.4.8)</a></li><li class="l2"><a href="#the-num-type-050">The num type (0.5.0)</a></li><li class="l2"><a href="#explicit-type-arguments-050">Explicit type arguments (0.5.0)</a></li><li class="l2"><a href="#conditional-compilation-when-050">Conditional compilation: when (0.5.0)</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#bases">Bases</a></li><li class="l2"><a href="#types">Types</a></li><li class="l3"><a href="#num">num</a></li><li class="l2"><a href="#chaines">Chaînes</a></li><li class="l2"><a href="#fonctions">Fonctions</a></li><li class="l3"><a href="#valeurs-de-fonction-lambdas-fermetures">Valeurs de fonction, lambdas, fermetures</a></li><li class="l3"><a href="#fonctions-et-records-generiques">Fonctions et records génériques</a></li><li class="l2"><a href="#collections">Collections</a></li><li class="l2"><a href="#records-classes-enums">Records, classes, enums</a></li><li class="l2"><a href="#erreurs">Erreurs</a></li><li class="l2"><a href="#pointeurs-memoire-threads">Pointeurs, mémoire, threads</a></li><li class="l2"><a href="#debordement-dentiers">Débordement d&#x27;entiers</a></li><li class="l2"><a href="#pieces-et-visibilite">Pièces et visibilité</a></li><li class="l2"><a href="#compilation-conditionnelle">Compilation conditionnelle</a></li><li class="l2"><a href="#pas-encore">Pas encore</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

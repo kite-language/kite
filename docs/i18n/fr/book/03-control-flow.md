@@ -47,5 +47,5 @@ d'erreurs de la [feuille de route](/project/roadmap/)). Signalez les problèmes 
 
 ## Arrêter le programme
 
-`exit(code)` termine le processus ; `panic("message")` affiche `panic: message` et sort avec le code 101 ;
+`exit(code)` termine le processus ; `panic("message")` affiche `panic at main.ki:12: message` (le fichier et la ligne de l'appel) et sort avec le code 101 ;
 `assert(condition, "pourquoi")` déclenche un panic quand la condition est fausse.

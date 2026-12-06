@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cibles, OS et freestanding — Kite</title>
-<meta name="description" content="[build] target = &quot;...&quot; in kite.toml sets a default.">
+<meta name="description" content="[build] target = &quot;...&quot; dans kite.toml fixe une valeur par défaut.">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/reference/targets/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/targets/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.8.0</span>
+  <span class="ver">v0.9.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/targets/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/targets/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/targets/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -66,65 +66,62 @@
 </aside>
 <main id="content">
 <div class="crumbs">Référence › Cibles, OS et freestanding</div>
-<div class="callout note notice">Cette page n'est pas encore traduite ; la version anglaise est affichée.</div>
 <article>
-<h1 id="targets">Targets</h1>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite target list                      # known targets <span class="k">and</span> which are installed
-kite target add x86_64-unknown-none   # install a target (checks clang <span class="k">and</span> LLD, writes its linker script)
+<h1 id="cibles">Cibles</h1>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite target list                      # cibles connues et lesquelles sont installées
+kite target add x86_64-unknown-none   # installe une cible (vérifie clang et LLD, écrit son script d&#x27;édition de liens)
 kite target show x86_64-unknown-none
 kite target remove x86_64-unknown-none
 kite build --target x86_64-unknown-none [--release]
 </code></pre></div>
-<p><code>[build] target = "..."</code> in <code>kite.toml</code> sets a default.</p>
-<p><strong>Hosted targets</strong> (<code>x86_64-unknown-linux-gnu</code>, <code>aarch64-unknown-linux-gnu</code>, <code>x86_64-pc-windows-msvc</code>,
-<code>aarch64-apple-darwin</code>, <code>x86_64-apple-darwin</code>) are passed to clang as they are (cross-linking needs a toolchain for
-them). Any other triple is also forwarded to clang.</p>
-<p><strong>Bare-metal targets</strong> (<code>x86_64-unknown-none</code>, <code>aarch64-unknown-none</code>, <code>riscv64-unknown-none</code>) are for writing an
-operating system. <code>kite target add</code> installs <code>~/.kite/targets/&lt;name&gt;/{target.toml,link.ld}</code> (<code>$KITE_HOME</code> overrides
-<code>~/.kite</code>); it needs a clang with that backend and <code>ld.lld</code>. The build is freestanding (no libc, no <code>main</code> special
-case), links with the target's linker script (entry <code>_start</code>, base address 0x100000 / 0x40080000 / 0x80000000)
-and writes <code>target/&lt;name&gt;/&lt;profile&gt;/&lt;package&gt;.elf</code>:</p>
+<p><code>[build] target = "..."</code> dans <code>kite.toml</code> fixe une valeur par défaut.</p>
+<p><strong>Cibles hébergées</strong> (<code>x86_64-unknown-linux-gnu</code>, <code>aarch64-unknown-linux-gnu</code>, <code>x86_64-pc-windows-msvc</code>,
+<code>aarch64-apple-darwin</code>, <code>x86_64-apple-darwin</code>) : elles sont transmises telles quelles à clang (l'édition de liens croisée demande une chaîne d'outils pour
+elles). Tout autre triplet est aussi transmis à clang.</p>
+<p><strong>Cibles bare-metal</strong> (<code>x86_64-unknown-none</code>, <code>aarch64-unknown-none</code>, <code>riscv64-unknown-none</code>) servent à écrire un
+système d'exploitation. <code>kite target add</code> installe <code>~/.kite/targets/&lt;nom&gt;/{target.toml,link.ld}</code> (<code>$KITE_HOME</code> remplace
+<code>~/.kite</code>) ; il faut un clang avec ce backend et <code>ld.lld</code>. La compilation est freestanding (pas de libc, pas de cas spécial pour <code>main</code>),
+lie avec le script de la cible (entrée <code>_start</code>, adresse de base 0x100000 / 0x40080000 / 0x80000000)
+et écrit <code>target/&lt;nom&gt;/&lt;profil&gt;/&lt;paquet&gt;.elf</code> :</p>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> _start():
-    ...        # your kernel entry point
+    ...        # le point d&#x27;entrée de votre noyau
 </code></pre></div>
-<p>Memory primitives (<code>alloc</code>, strings, lists) need a libc: in a kernel provide <code>malloc</code>, <code>free</code>, <code>memcpy</code>, <code>memmove</code>,
-<code>strlen</code>, <code>strcmp</code>, <code>snprintf</code>, <code>realloc</code> yourself (extern C or Kite), or stay with integers and pointer arithmetic.</p>
-<h2 id="freestanding-builds-and-the-built-in-runtime-044">Freestanding builds and the built-in runtime (0.4.4)</h2>
-<p><code>kite build --freestanding</code> (an object file) and every bare-metal target produce a module that declares and defines
-<strong>only what the program uses</strong>: no <code>argc</code>/<code>argv</code>, no format strings, no libc declarations.</p>
-<p>Generated code still needs <code>malloc</code>, <code>memcpy</code>, <code>strlen</code>... for lists, strings and structs. For code with no libc at all,
-add the <strong>core runtime</strong>: <code>--runtime core</code> (the default for bare-metal targets) or <code>[build] runtime = "core"</code>:</p>
+<h2 id="compilations-freestanding-et-runtime-integre">Compilations freestanding et runtime intégré</h2>
+<p><code>kite build --freestanding</code> (un fichier objet) et chaque cible bare-metal produisent un module qui déclare et définit
+<strong>seulement ce que le programme utilise</strong> : pas de <code>argc</code>/<code>argv</code>, pas de chaînes de format, pas de déclarations libc.</p>
+<p>Le code généré a encore besoin de <code>malloc</code>, <code>memcpy</code>, <code>strlen</code>... pour les listes, chaînes et structs. Pour du code sans aucune libc,
+ajoutez le <strong>runtime core</strong> : <code>--runtime core</code> (le défaut des cibles bare-metal) ou <code>[build] runtime = "core"</code> :</p>
 <table>
 <thead>
 <tr>
-<th>function</th>
-<th>behaviour</th>
+<th>fonction</th>
+<th>comportement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>malloc</code>, <code>realloc</code></td>
-<td>bump allocator over a static heap (<code>--heap-size</code>, default 1 MiB); returns <code>null</code> when full</td>
+<td>allocateur « bump » sur un tas statique (<code>--heap-size</code>, 1 Mio par défaut) ; retourne <code>null</code> quand il est plein</td>
 </tr>
 <tr>
 <td><code>free</code></td>
-<td>does nothing (the heap is never reused)</td>
+<td>ne fait rien (le tas n'est jamais réutilisé)</td>
 </tr>
 <tr>
 <td><code>memcpy</code>, <code>memmove</code>, <code>memset</code>, <code>memcmp</code>, <code>strlen</code>, <code>strcmp</code></td>
-<td>plain loops</td>
+<td>simples boucles</td>
 </tr>
 <tr>
 <td><code>printf</code></td>
-<td>does nothing (a kernel prints through its own device code)</td>
+<td>ne fait rien (un noyau affiche par son propre code de périphérique)</td>
 </tr>
 <tr>
 <td><code>exit</code></td>
-<td>halts in a loop (also what a failed list bounds check ends in)</td>
+<td>s'arrête dans une boucle (c'est aussi là que finit un contrôle de bornes de liste raté)</td>
 </tr>
 </tbody>
 </table>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="c">// kernel: no libc, entry point _start, writes &quot;kite-boot&quot; to the VGA text buffer</span>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="c">// noyau : pas de libc, point d&#x27;entrée _start, écrit « kite-boot » dans le tampon texte VGA</span>
 <span class="k">make</span> _start():
     vga = int_to_ptr(<span class="n">753664</span>)                 <span class="c">// 0xB8000</span>
     names = [<span class="s">&quot;kite&quot;</span>, <span class="s">&quot;os&quot;</span>]
@@ -137,18 +134,18 @@ add the <strong>core runtime</strong>: <code>--runtime core</code> (the default 
         i.incr()
 </code></pre></div>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite target add x86_64-unknown-none
-kite build --target x86_64-unknown-none      # target/x86_64-unknown-none/debug/&lt;name&gt;.elf, no undefined symbols
+kite build --target x86_64-unknown-none      # target/x86_64-unknown-none/debug/&lt;nom&gt;.elf, aucun symbole non défini
 </code></pre></div>
-<p>To provide your own allocator instead, build with <code>--runtime none</code> and define <code>malloc</code>, <code>free</code>, ... as C functions.</p>
-<h2 id="smaller-executables-051">Smaller executables (0.5.1)</h2>
-<p><code>kite build --storage</code> (or <code>[build] storage = true</code>) removes every function the program cannot reach from <code>main</code> / <code>_start</code>, including the unused
-functions of imported pieces, then compiles for size and lets the linker drop unused sections and symbols. Freestanding objects and libraries without
-an entry point are kept whole. See the <a href="/fr/reference/cli/">kite command</a>.</p>
+<p>Pour fournir votre propre allocateur, compilez avec <code>--runtime none</code> et définissez <code>malloc</code>, <code>free</code>, ... en fonctions C.</p>
+<h2 id="executables-plus-petits">Exécutables plus petits</h2>
+<p><code>kite build --storage</code> (ou <code>[build] storage = true</code>) supprime toute fonction que le programme ne peut pas atteindre depuis <code>main</code> / <code>_start</code>, y compris les fonctions inutilisées des pièces
+importées, puis compile pour la taille et laisse l'éditeur de liens retirer les sections et symboles inutilisés. Les objets freestanding et les bibliothèques sans
+point d'entrée restent entiers. Voir la <a href="/fr/reference/cli/">commande kite</a>.</p>
 </article>
 <footer class="pager"><a class="prev" href="/fr/reference/pieces-registry/"><small>Précédent</small>← Pièces et registre</a><a class="next" href="/fr/reference/c-interop/"><small>Suivant</small>Appeler du C →</a></footer>
-<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/targets.md">Modifier cette page sur GitHub</a></p>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/targets.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#freestanding-builds-and-the-built-in-runtime-044">Freestanding builds and the built-in runtime (0.4.4)</a></li><li class="l2"><a href="#smaller-executables-051">Smaller executables (0.5.1)</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#compilations-freestanding-et-runtime-integre">Compilations freestanding et runtime intégré</a></li><li class="l2"><a href="#executables-plus-petits">Exécutables plus petits</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>
