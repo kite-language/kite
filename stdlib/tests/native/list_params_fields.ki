@@ -1,0 +1,31 @@
+class Diags:
+    msgs: [string]
+    n: int
+
+class Loader:
+    root: string
+    items: [string]
+    names: [string]
+    roots: [string]
+    diags: Diags
+    flag: bool
+
+make build(root: string, names: [string], roots: [string]) -> Loader:
+    lo = Loader()
+    lo.root = root
+    lo.diags = Diags()
+    lo.names = names
+    lo.roots = roots
+    append(lo.items, "x")
+    append(lo.diags.msgs, "m")
+    return lo
+
+make main():
+    a = ["p", "q"]
+    b = ["r"]
+    l = build("root", a, b)
+    print(l.root)
+    print(len(l.names))
+    print(l.roots[0])
+    print(l.items[0])
+    print(l.diags.msgs[0])

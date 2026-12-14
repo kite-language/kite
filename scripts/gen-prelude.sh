@@ -21,5 +21,6 @@ emit() { # emit <function name> <file>
   emit prelude_core "$ROOT/stdlib/prelude/core.ki"
   emit prelude_map_tpl "$ROOT/stdlib/prelude/map.tpl"
   emit prelude_num "$ROOT/stdlib/prelude/num.ki"
+  emit prelude_option "$ROOT/stdlib/prelude/option.ki"
 } > "$OUT"
 echo "wrote $OUT"

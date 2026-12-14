@@ -1215,13 +1215,19 @@ impl FunctionLowerer {
                 if !self.local_declared(name) {
                     self.body.push(IrInstr::Alloca {
                         name: name.clone(),
-                        ty,
+                        ty: ty.clone(),
                     });
                 }
                 self.body.push(IrInstr::Store {
                     name: name.clone(),
                     value: val,
                 });
+                if let Some(layout) = Self::layout_of_ir_type(&ty) {
+                    self.body.push(IrInstr::NoteLayout {
+                        name: name.clone(),
+                        layout,
+                    });
+                }
             }
             ast::LValue::Field { base, field, .. } => {
                 let base_name = self.require_named_base(base);

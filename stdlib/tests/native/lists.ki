@@ -1,0 +1,29 @@
+make fill(xs: [int], n: int):
+    i = 0
+    while i < n:
+        append(xs, i * i)
+        i = i + 1
+
+make total(xs: [int]) -> int:
+    t = 0
+    i = 0
+    while i < len(xs):
+        t = t + xs[i]
+        i = i + 1
+    return t
+
+make relay(xs: [int], n: int):
+    fill(xs, n)
+
+make main():
+    xs: [int] = []
+    relay(xs, 1000)
+    print(len(xs))
+    print(total(xs))
+    xs[1 + 1] = 77
+    print(xs[2])
+    print(xs[999])
+    ys = [5, 6, 7]
+    ys[len(ys) - 1] = 100
+    print(total(ys))
+    print(char_at("abc", 1 + 1))

@@ -1,0 +1,34 @@
+make greet(name: string) -> string:
+    return "hello, " + name + "!"
+
+make shout(s: string, times: int) -> string:
+    out = ""
+    i = 0
+    while i < times:
+        out = out + s
+        i = i + 1
+    return out
+
+make main():
+    print(greet("kite"))
+    print(shout("ab", 3))
+    n = 12345
+    print("n = " + str(n))
+    print(str(0 - 7))
+    print(str(true) + "/" + str(1 == 2))
+    print(f"{n} and {n + 1} and {true}")
+    s = "hello world"
+    print(substr(s, 6, 11))
+    print(substr(s, 0, 1 + 1))
+    print("abc" == "abc")
+    print("abc" != "abc")
+    print("abc" < "abd")
+    print("b" > "abc")
+    print("abc" <= "abc")
+    print("a" >= "b")
+    words = ["x", "yy", "zzz"]
+    total = ""
+    for w in words:
+        total = total + w + ","
+    print(total)
+    print(len(total))

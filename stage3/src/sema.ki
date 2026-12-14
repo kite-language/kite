@@ -215,6 +215,7 @@ class Sema:
     ret_blocked: bool
     loop_depth: int
     lambda_count: int
+    checks: bool
     structs_l: int
     gstruct_idx: StrMap_int
     gstruct_nodes: [int]
@@ -512,8 +513,7 @@ class Sema:
             fspan = tn.span
             bty = self.check_expr(tkids[0])
             exp_field = ""
-            if self.ast.nodes[value].kind == "Null":
-                exp_field = self.resolve_field_quiet(bty, field)
+            exp_field = self.resolve_field_quiet(bty, field)
             vty2 = self.check_expr_expecting(value, exp_field)
             if self.is_deref(tkids[0]):
                 self.err("E0099", "assigning a field through a dereferenced pointer isn't supported yet -- write `s = *p` first, then assign `s.field = ...` (this copies the struct rather than mutating through `p`, see docs/pointers.md)", fspan)
@@ -556,11 +556,23 @@ class Sema:
             return ""
         return self.field_ty(si, field)
 
+    // `T` when `ty` is an instance of the generic record `Option<T>` (a nullable type), else "".
+    make option_inner(self, ty: string) -> string:
+        gi = index_of_str(self.ginst_names, ty)
+        if gi >= 0 and self.ginst_base[gi] == "Option":
+            return split(self.ginst_args[gi], "|")[0]
+        return ""
+
     make check_expr_expecting(self, e: int, expected: string) -> string:
         if self.ast.nodes[e].kind == "Null":
             span = self.ast.nodes[e].span
             if len(expected) > 0:
                 if ty_is_ptr(expected):
+                    return expected
+                if len(self.option_inner(expected)) > 0:
+                    // `null` where an `int?` is expected: an empty Option
+                    self.ast.nodes[e].kind = "Call"
+                    self.ast.nodes[e].text = expected
                     return expected
                 self.err("E0091", f"`null` is not a valid `{ty_disp(expected)}`", span)
                 return "int"
@@ -572,6 +584,11 @@ class Sema:
         if expected == "num" and (ety == "int" or ety == "float"):
             self.wrap_num(e, ety)
             return "num"
+        oi = self.option_inner(expected)
+        if len(oi) > 0 and ety == oi:
+            // a plain value where an `int?` is expected: wrap it
+            self.wrap_in_call(e, "Option__some")
+            return self.check_expr(e)
         return ety
 
     // Replaces node `e` by a call of `fname` on a copy of the original node (the parent keeps pointing at `e`).
@@ -690,7 +707,8 @@ class Sema:
                 // a function used as a value
                 fvt = self.fn_value_type(n.text, span)
                 if len(fvt) > 0:
-                    self.ast.nodes[e].text = self.ensure_fv_wrapper(n.text, span)
+                    wrapper = self.ensure_fv_wrapper(n.text, span)
+                    self.ast.nodes[e].text = wrapper
                     self.ast.nodes[e].kind = "FnRef"
                     return fvt
                 return "int"
@@ -770,6 +788,40 @@ class Sema:
                             ra = "@" + ra
                         append(targs, ra)
                     return self.check_generic_call(e, gname, kids, span, targs)
+            if (n.text == "panic" and len(kids) == 1) or (n.text == "assert" and len(kids) == 2):
+                // user code: report where the panic happened
+                if self.org_idx.has(self.cur_fn):
+                    ofile = self.org_files[self.org_idx.get(self.cur_fn) - 1]
+                    slash = 0 - 1
+                    oi = 0
+                    while oi < len(ofile):
+                        if char_at(ofile, oi) == 47 or char_at(ofile, oi) == 92:
+                            slash = oi
+                        oi += 1
+                    where = substr(ofile, slash + 1, len(ofile)) + ":" + str(span.line)
+                    lit = self.ast.add0("Str", where, span)
+                    okids: [int] = []
+                    for ok in kids:
+                        append(okids, ok)
+                    append(okids, lit)
+                    self.ast.nodes[e].kids = okids
+                    if n.text == "panic":
+                        self.ast.nodes[e].text = "panic__at"
+                    else:
+                        self.ast.nodes[e].text = "assert__at"
+                    return self.check_call(self.ast.nodes[e].text, okids, span)
+            if n.text == "spawn" and len(kids) == 1:
+                // `spawn(f)`: run a function value (a closure, for instance) on a new thread
+                sty = self.check_expr_expecting(kids[0], "fn()->()")
+                if sty != "fn()->()":
+                    self.err("E0145", f"`spawn(f)` needs a function value that takes nothing and returns nothing (`fn()`), found `{ty_disp(sty)}`", span)
+                runner = self.ensure_spawn_run(span)
+                rid = self.ast.add0("Ident", runner, span)
+                al: [int] = [kids[0]]
+                pa = self.ast.addl("Call", "ptr_to_int", span, al)
+                nkids: [int] = [rid, pa]
+                self.ast.nodes[e].kids = nkids
+                return self.check_call("spawn", nkids, span)
             if len(kids) == 1 and (n.text == "print" or n.text == "str"):
                 // a `num` is shown through `num__str`
                 if self.check_expr(kids[0]) == "num":
@@ -917,10 +969,31 @@ class Sema:
         self.err("E0089", f"cannot dereference `{ty_disp(ty)}`: not a pointer", span)
         return "int"
 
+    // The type of the operand of `x == null` that is not the `null` literal.
+    make peek_expr_type(self, lhs: int, rhs: int) -> string:
+        if self.ast.nodes[rhs].kind == "Null":
+            return self.check_expr(lhs)
+        return self.check_expr(rhs)
+
     make check_binary(self, e: int, op: string, lhs: int, rhs: int, span: Span) -> string:
         if op == "Eq" or op == "NotEq":
             lty = ""
             rty = ""
+            if (self.ast.nodes[lhs].kind == "Null" or self.ast.nodes[rhs].kind == "Null") and (len(self.option_inner(self.peek_expr_type(lhs, rhs))) > 0):
+                // `x == null` / `x != null` on a nullable value
+                other = rhs
+                if self.ast.nodes[rhs].kind == "Null":
+                    other = lhs
+                oty = self.check_expr(other)
+                kl2: [int] = [other]
+                self.ast.nodes[e].kind = "Call"
+                if op == "Eq":
+                    self.ast.nodes[e].text = "Option__is_none"
+                else:
+                    self.ast.nodes[e].text = "Option__is_some"
+                self.ast.nodes[e].kids = kl2
+                no_targs: [string] = []
+                return self.check_generic_call(e, self.ast.nodes[e].text, kl2, span, no_targs)
             if self.ast.nodes[lhs].kind == "Null":
                 rty = self.check_expr(rhs)
                 lty = self.check_expr_expecting(lhs, rty)
@@ -936,6 +1009,20 @@ class Sema:
         rt = self.check_expr(rhs)
         if lt == "num" or rt == "num":
             return self.num_binary(e, op, lhs, rhs, lt, rt, span)
+        if lt == "int" and rt == "int" and self.checks and (op == "Add" or op == "Sub" or op == "Mul" or op == "Div" or op == "Mod") and not starts_with(self.cur_fn, "kchk__") and not starts_with(self.cur_fn, "wrapping_"):
+            // debug builds: overflow-checked arithmetic through the prelude functions `kchk__*`
+            self.ast.nodes[e].kind = "Call"
+            if op == "Add":
+                self.ast.nodes[e].text = "kchk__add"
+            orif op == "Sub":
+                self.ast.nodes[e].text = "kchk__sub"
+            orif op == "Mul":
+                self.ast.nodes[e].text = "kchk__mul"
+            orif op == "Div":
+                self.ast.nodes[e].text = "kchk__div"
+            else:
+                self.ast.nodes[e].text = "kchk__mod"
+            return "int"
         if op == "Add" or op == "Sub":
             if op == "Add" and lt == "string" and rt == "string":
                 return "string"
@@ -1067,10 +1154,39 @@ class Sema:
         if k == "Type" or k == "Call":
             tx = self.ast.nodes[id].text
             if contains_str(tx, "<"):
-                self.ast.nodes[id].text = self.resolve_type_text(tx, self.ast.nodes[id].span)
+                // (the right side may grow the node arena, so it is computed before the target is addressed)
+                resolved = self.resolve_type_text(tx, self.ast.nodes[id].span)
+                self.ast.nodes[id].text = resolved
         kl = self.ast.nodes[id].kids
         for c in kl:
             self.walk_resolve(c)
+
+    // `__spawn_run(arg: int)`: the thread entry that `spawn(f)` uses; it turns the address back into the function value and calls it.
+    make ensure_spawn_run(self, span: Span) -> string:
+        rname = "__spawn_run"
+        if self.sig_idx.has(rname):
+            return rname
+        at = self.ast.add0("Type", "int", span)
+        af = self.ast.add0("Flags", "", span)
+        params: [int] = [self.ast.add3("Param", "arg", span, at, -1, af)]
+        cargs: [int] = [self.ast.add0("Ident", "arg", span)]
+        conv = self.ast.addl("Call", "int_to_fn", span, cargs)
+        s1 = self.ast.add3("Assign", "", span, self.ast.add0("LIdent", "f", span), -1, conv)
+        noargs: [int] = []
+        s2 = self.ast.add1("ExprStmt", "", span, self.ast.addl("Call", "f", span, noargs))
+        sl: [int] = [s1, s2]
+        blk = self.ast.addl("Block", "", span, sl)
+        plist = self.ast.addl("List", "", span, params)
+        flg = self.ast.add0("Flags", "", span)
+        fnode = self.ast.add4("Function", rname, span, plist, -1, flg, blk)
+        sig = SigT()
+        append(sig.params, "int")
+        sig.ret = "()"
+        sig.has_ret = true
+        append(self.sigs, sig)
+        self.sig_idx.set(rname, len(self.sigs))
+        append(self.pending, fnode)
+        return rname
 
     // A named function used as a value is reached through `name__fv`, a function that takes the (unused) closure block first.
     make ensure_fv_wrapper(self, name: string, span: Span) -> string:
@@ -1242,6 +1358,9 @@ class Sema:
         self.var_types = saved_types
         self.marks = saved_marks
         ret = bt
+        if exp_ret == "()":
+            // a function type that returns nothing: whatever the body evaluates to is dropped
+            ret = "()"
         if len(exp_ret) > 0 and exp_ret != "?" and exp_ret != "()" and bt != exp_ret and not self.is_subtype(bt, exp_ret):
             self.err("E0134", f"this lambda returns `{ty_disp(bt)}` but a `{ty_disp(exp_ret)}` is expected", self.ast.nodes[body].span)
             ret = exp_ret
@@ -1569,9 +1688,13 @@ class Sema:
                 self.err("E0140", "`ptr_to_int` takes exactly 1 argument, found " + str(na), span)
             if na > 0:
                 pit = self.check_expr(args[0])
-                if not ty_is_ptr(pit):
+                if not ty_is_ptr(pit) and not ty_is_fn(pit):
                     self.err("E0141", f"`ptr_to_int` expects a `ptr<T>`, found `{ty_disp(pit)}`", self.ast.nodes[args[0]].span)
             return "int"
+        if name == "int_to_fn":
+            // internal: the function value that `ptr_to_int` turned into an address (used by `spawn(f)`)
+            self.arg_is(args, 0, "int", "E0143", "`int_to_fn` expects an `int` address, found `", "`")
+            return "fn()->()"
         if name == "int_to_ptr":
             if na != 1:
                 self.err("E0142", "`int_to_ptr` takes exactly 1 argument, found " + str(na), span)
@@ -1811,8 +1934,10 @@ make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_nam
         for st in struct_nodes:
             s.walk_resolve(st)
         for f in fn_nodes:
-            if not is_generic_fn(ast, f):
+            if not is_generic_fn(s.ast, f):
                 s.walk_resolve(f)
+        // instantiating grew the node arena: `ast` (a copy of the header) must see the moved, rewritten nodes
+        ast.nodes = s.ast.nodes
 
     // structs
     for st in struct_nodes:
@@ -1881,8 +2006,9 @@ make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_nam
     if require_main and not s.sig_idx.has("main"):
         s.pre.add("E0037", "no `main` function found", span_dummy(), "", "every Kite program needs a `make main():` entry point")
 
+    s.checks = s.sig_idx.has("kchk__add")
     for f in fn_nodes:
-        if is_generic_fn(ast, f):
+        if is_generic_fn(s.ast, f):
             continue
         before4 = len(s.diags.items)
         s.check_function(f)

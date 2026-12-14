@@ -432,7 +432,15 @@ class Parser:
         vl = self.ast.addl("List", "", start, variants)
         return self.ast.add1("Enum", name, span, vl)
 
+    // A type, optionally followed by `?`: `int?` is `Option<int>` (a value that may be missing).
     make parse_type(self) -> int:
+        bt = self.parse_type_base()
+        if bt >= 0 and self.at("Question"):
+            qt = self.advance()
+            return self.ast.add0("Type", "Option<" + self.ast.text_of(bt) + ">", span_to(self.ast.span_of(bt), self.tspan(qt)))
+        return bt
+
+    make parse_type_base(self) -> int:
         span = self.peek_span()
         k = self.peek()
         if k == "KwInt":
@@ -1262,8 +1270,20 @@ class Parser:
         return acc
 
     // ---- expressions ---------------------------------------------------------------
+    // `a ?? b`: `a` unless it is null, then `b` (lowest precedence)
     make parse_expr(self) -> int:
-        return self.parse_or()
+        lhs = self.parse_or()
+        if lhs < 0:
+            return -1
+        while self.at("Question") and self.peek_at(1) == "Question":
+            self.advance()
+            self.advance()
+            rhs = self.parse_or()
+            if rhs < 0:
+                return -1
+            ca: [int] = [lhs, rhs]
+            lhs = self.ast.addl("Call", "unwrap_or", span_to(self.ast.span_of(lhs), self.ast.span_of(rhs)), ca)
+        return lhs
 
     // Left-associative binary level: `kinds`/`ops` are parallel lists.
     make parse_or(self) -> int:
@@ -1474,6 +1494,8 @@ class Parser:
                     e = self.ast.addl("MethodCall", self.member_text(ft), span_to(self.ast.span_of(e), self.tspan(et)), kids)
                 else:
                     e = self.ast.add1("Field", self.member_text(ft), span_to(self.ast.span_of(e), self.tspan(ft)), e)
+            orif k == "Question" and self.peek_at(1) == "Question":
+                break
             orif k == "Question":
                 // `expr?`: on an error / empty value, return it from the function (expanded by the desugar pass)
                 qt = self.advance()

@@ -184,9 +184,16 @@ class Loader:
                 recv = fa.nodes[mk[0]].text
                 pi = index_of_name(names, recv)
                 if pi >= 0:
-                    target = self.pick_piece_fn(recv, fa.nodes[id].text, roots[pi])
+                    // `piece.function<int>(...)`: the explicit type arguments stay on the resolved name
+                    mtext = fa.nodes[id].text
+                    msuffix = ""
+                    mbase = mtext
+                    if contains_str(mtext, "<"):
+                        mbase = substr(mtext, 0, find(mtext, "<"))
+                        msuffix = substr(mtext, find(mtext, "<"), len(mtext))
+                    target = self.pick_piece_fn(recv, mbase, roots[pi])
                     if len(target) == 0:
-                        method = fa.nodes[id].text
+                        method = mbase
                         prefixed = replace_all(recv, "-", "_") + "_" + method
                         self.error("E0072", f"piece `{recv}` has no function `{method}` (looked for `{prefixed}` and `{method}`)", fa.nodes[id].span, display, source, help_piece_calls())
                         ok = false
@@ -197,7 +204,7 @@ class Loader:
                             append(args, mk[j])
                             j += 1
                         fa.nodes[id].kind = "Call"
-                        fa.nodes[id].text = target
+                        fa.nodes[id].text = target + msuffix
                         fa.nodes[id].kids = args
         kl = fa.nodes[id].kids
         for c in kl:

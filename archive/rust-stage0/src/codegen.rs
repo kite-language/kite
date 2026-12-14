@@ -97,7 +97,7 @@ pub fn emit_module(program: &IrProgram, options: &CodegenOptions) -> String {
     }
 
     out.push_str(&global_string("@.fmt.int", "%lld\\0A\\00"));
-    out.push_str(&global_string("@.fmt.float", "%f\\0A\\00"));
+    out.push_str(&global_string("@.fmt.float", "%g\\0A\\00"));
     out.push_str(&global_string("@.fmt.str", "%s\\0A\\00"));
     out.push_str(&global_string("@.fmt.int.raw", "%lld\\00"));
     out.push_str(&global_string("@.fmt.float.raw", "%g\\00"));

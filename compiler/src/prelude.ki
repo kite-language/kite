@@ -198,6 +198,25 @@ make inject_prelude_extra(ast: Ast, root: int, extra: string):
         load_source(extra, ast, pool, false)
     for inst in map_instances(ss.order):
         load_source(map_source(inst), ast, pool, true)
+    // debug builds (the driver appends the marker `kite-checks` to the extra source): overflow-checked arithmetic
+    if contains_str(extra, "kite-checks"):
+        // (the needle is built, not written, so that compiling the compiler itself does not pull the functions in)
+        ss.set.set(substr("xkchk", 1, 5), 1)
+    // native back end: float formatting (`print(x)`, `str(x)`) is a prelude function; pull it in when the program has floats
+    if contains_str(extra, "kite-native"):
+        has_float = ss.set.has("float")
+        fk = 0
+        while fk < len(ast.nodes) and not has_float:
+            if ast.nodes[fk].kind == "Float":
+                has_float = true
+            fk += 1
+        if has_float:
+            ss.set.set(substr("xfmt_g_bits", 1, 11), 1)
+    // `Option<T>` (nullable types `T?`, `std.option`), only for programs that mention it
+    if mentions_type(ast, "Option"):
+        load_source(prelude_option(), ast, pool, true)
+        for on in ["unwrap", "unwrap_or", "is_some", "is_none"]:
+            ss.set.set(on, 1)
     // the `num` type (int or float) and its operations, only for programs that use it
     if mentions_type(ast, "num"):
         load_source(prelude_num(), ast, pool, true)

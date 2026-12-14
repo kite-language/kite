@@ -1,0 +1,31 @@
+class V:
+    k: string
+    s: string
+    i: int
+
+class RR:
+    v: V
+    ty: string
+
+make v_int(i: int) -> V:
+    x = V()
+    x.k = "I"
+    x.i = i
+    return x
+
+make rr(v: V, ty: string) -> RR:
+    r = RR()
+    r.v = v
+    r.ty = ty
+    return r
+
+make total(r: RR) -> int:
+    return r.v.i + len(r.ty)
+
+make main():
+    a = rr(v_int(5), "int")
+    print(total(a))
+    print(a.v.k)
+    b = rr(v_int(0), "void")
+    print(total(b))
+    print(b.ty)

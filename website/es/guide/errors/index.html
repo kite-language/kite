@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.7.0</span>
+  <span class="ver">v1.0.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/guide/errors/" hreflang="en" lang="en">EN</a><a href="/fr/guide/errors/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/guide/errors/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -38,6 +38,7 @@
 <li><a href="/es/guide/function-values/">Valores de función y lambdas</a></li>
 <li><a href="/es/guide/generics/">Genéricos</a></li>
 <li><a class="cur" aria-current="page" href="/es/guide/errors/">Errores: Result, Option y ?</a></li>
+<li><a href="/es/guide/threads/">Hilos y canales</a></li>
 <li><a href="/es/guide/pieces/">Piezas (paquetes)</a></li>
 <li><a href="/es/guide/conditional/">Compilación condicional</a></li>
 <li><a href="/es/guide/memory/">Memoria, punteros e hilos</a></li>
@@ -104,11 +105,31 @@ función actual devuelve ese fallo de inmediato; cuando tiene éxito, obtienes e
   (podría no ejecutarse), ni dentro de una lambda (<code>E0141</code>, <code>E0142</code>); en cualquier otro sitio es el error <code>E0143</code>.</li>
 <li>Es solo un atajo para un <code>if</code>: sigues pudiendo mirar <code>r.is_ok</code>, <code>r.value</code> y <code>r.error</code> tú mismo.</li>
 </ul>
+<h2 id="tipos-nulables-int">Tipos nulables: <code>int?</code></h2>
+<p>Cuando un valor puede simplemente faltar (sin error que explicar), escribe <code>?</code> después de su tipo. <code>int?</code> es un <code>Option&lt;int&gt;</code>:</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> find(xs: [<span class="t">int</span>], v: <span class="t">int</span>) -&gt; <span class="t">int</span>?:
+    i = <span class="n">0</span>
+    <span class="k">for</span> x <span class="k">in</span> xs:
+        <span class="k">if</span> x == v:
+            <span class="k">return</span> i                  <span class="c">// un valor simple se envuelve</span>
+        i.incr()
+    <span class="k">return</span> <span class="k">null</span>                       <span class="c">// no se encontró nada</span>
+
+<span class="k">make</span> main():
+    a = find([<span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>], <span class="n">6</span>)
+    b = find([<span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>], <span class="n">9</span>)
+    print(a ?? <span class="n">0</span>)                     <span class="c">// 1: `a ?? 0` es a salvo que sea nulo</span>
+    print(b ?? <span class="n">99</span>)                    <span class="c">// 99</span>
+    <span class="k">if</span> b == <span class="k">null</span>:
+        print(<span class="s">&quot;not found&quot;</span>)
+    print(a.unwrap_or(<span class="n">1</span>))             <span class="c">// también: a.unwrap(), a.is_some(), a.is_none(), a.value, a.has</span>
+</code></pre></div>
+<p>Un <code>T?</code> puede ser un parámetro, un resultado, un campo de registro (<code>age: int?</code>) o una variable local; el <code>null</code> simple de los punteros (<code>ptr&lt;int&gt;</code>) no cambia.</p>
 </article>
-<footer class="pager"><a class="prev" href="/es/guide/generics/"><small>Anterior</small>← Genéricos</a><a class="next" href="/es/guide/pieces/"><small>Siguiente</small>Piezas (paquetes) →</a></footer>
+<footer class="pager"><a class="prev" href="/es/guide/generics/"><small>Anterior</small>← Genéricos</a><a class="next" href="/es/guide/threads/"><small>Siguiente</small>Hilos y canales →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/book/16-errors.md">Editar esta página en GitHub</a></p>
 </main>
-<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#el-operador">El operador ?</a></li></ul></nav>
+<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#el-operador">El operador ?</a></li><li class="l2"><a href="#tipos-nulables-int">Tipos nulables: int?</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copiar", copied: "Copiado"};</script>
 <script src="/docs.js"></script>

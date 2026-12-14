@@ -1,0 +1,71 @@
+use std.threads
+
+make worker(arg: int):
+    blk = int_to_ptr(arg)
+    m = *blk
+    counter = blk + 1
+    i = 0
+    while i < 2000:
+        mutex_lock(m)
+        *counter = *counter + 1
+        mutex_unlock(m)
+        i += 1
+
+make bump(arg: int):
+    a = *int_to_ptr(arg)
+    i = 0
+    while i < 500:
+        atomic_add(a, 2)
+        i += 1
+
+make waiter(arg: int):
+    blk = int_to_ptr(arg)
+    m = *blk
+    c = *(blk + 1)
+    ready = blk + 2
+    mutex_lock(m)
+    while *ready == 0:
+        cond_wait(c, m)
+    *(blk + 3) = 42
+    mutex_unlock(m)
+
+make main():
+    blk = alloc_n(int, 4)
+    m = mutex_new()
+    *blk = m
+    counter = blk + 1
+    *counter = 0
+    hs: [int] = []
+    t = 0
+    while t < 4:
+        append(hs, spawn(worker, ptr_to_int(blk)))
+        t += 1
+    for h in hs:
+        thread_join(h)
+    print(*counter)
+    at = atomic_new(0)
+    box = alloc_n(int, 1)
+    *box = at
+    h2: [int] = []
+    t = 0
+    while t < 3:
+        append(h2, spawn(bump, ptr_to_int(box)))
+        t += 1
+    for h in h2:
+        thread_join(h)
+    print(atomic_get(at))
+    blk2 = alloc_n(int, 4)
+    m2 = mutex_new()
+    c2 = cond_new()
+    *blk2 = m2
+    *(blk2 + 1) = c2
+    *(blk2 + 2) = 0
+    *(blk2 + 3) = 0
+    w = spawn(waiter, ptr_to_int(blk2))
+    usleep(20000)
+    mutex_lock(m2)
+    *(blk2 + 2) = 1
+    cond_broadcast(c2)
+    mutex_unlock(m2)
+    thread_join(w)
+    print(*(blk2 + 3))

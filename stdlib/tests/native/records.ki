@@ -1,0 +1,48 @@
+class Point:
+    x: int
+    y: int
+    name: string
+
+class Counter:
+    n: int
+    on: bool
+
+make shift(p: Point, d: int):
+    p.x = p.x + d
+    p.y = p.y - d
+
+make dist(p: Point) -> int:
+    return p.x * p.x + p.y * p.y
+
+make relay(p: Point):
+    shift(p, 10)
+    print(dist(p))
+
+make bump(c: Counter):
+    c.n = c.n + 1
+    c.on = not c.on
+
+make main():
+    p = Point()
+    p.x = 3
+    p.y = 4
+    p.name = "pt"
+    print(dist(p))
+    shift(p, 1)
+    print(p.x)
+    print(p.y)
+    print(p.name)
+    relay(p)
+    print(p.x + p.y)
+    c = Counter()
+    i = 0
+    while i < 5:
+        bump(c)
+        i = i + 1
+    print(c.n)
+    print(c.on)
+    q = Point()
+    q.x = 1 + 2
+    print(q.x)
+    print(q.name == "")
+    print(len(q.name))

@@ -1,0 +1,24 @@
+make main():
+    path = "/tmp/kite_native_io_test.txt"
+    ok = write_file(path, "alpha\nbeta\ngamma\n")
+    print(ok)
+    text = read_file(path)
+    print(len(text))
+    print(text)
+    lines = split(text, "\n")
+    print(len(lines))
+    print(lines[1])
+    print(write_file("/tmp/no_such_dir_kite/x.txt", "x"))
+    missing = read_file("/tmp/no_such_dir_kite/none.txt")
+    print(len(missing))
+    big = ""
+    i = 0
+    while i < 2000:
+        big = big + "line " + str(i) + "\n"
+        i += 1
+    print(write_file(path, big))
+    back = read_file(path)
+    print(len(back))
+    print(back == big)
+    print(write_file(path, ""))
+    print(len(read_file(path)))

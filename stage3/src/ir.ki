@@ -350,6 +350,8 @@ class Lower:
             si.name = name
             si.v1 = rv.v
             self.emit(si)
+            if has_layout_of_ir_type(rv.ty):
+                self.note_layout(name, layout_of_ir_type(rv.ty))
             return
         if tk == "LField":
             field = tn.text
@@ -1550,7 +1552,7 @@ class Lower:
             qi.ty = irt_ptr_inner(qa.ty)
             self.emit(qi)
             return rr(v_temp(qd), "i64")
-        if name == "int_to_ptr":
+        if name == "int_to_ptr" or name == "int_to_fn":
             na2 = self.lower_expr(args[0])
             nd = self.fresh_temp()
             ni2 = mk_ins("IntToPtr")

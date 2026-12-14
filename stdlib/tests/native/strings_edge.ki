@@ -1,0 +1,23 @@
+make main():
+    a = ""
+    print(a + "x")
+    print("" + "")
+    print(len("" + ""))
+    big = 9223372036854775807
+    print(str(big))
+    print(str(0 - big - 1))
+    print(str(0))
+    print("" < "a")
+    print("a" == "")
+    z = 5
+    print(substr("abcdef", z - 3, z))
+    print(substr("abc", 1, 1))
+    print("é" + "é")
+    print("é" > "a")
+    count = 0
+    s = ""
+    while count < 300:
+        s = s + str(count % 10)
+        count = count + 1
+    print(len(s))
+    print(substr(s, 290, 300))

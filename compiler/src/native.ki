@@ -1,9 +1,11 @@
 // The native back end (experimental): Kite's own x86-64 code generator. It turns the IR into machine code and
 // writes a static Linux ELF executable directly: no LLVM, no clang, no linker. Version 0 handles integer, boolean
-// and string-literal programs (arithmetic, comparisons, if / while / for, functions and recursion, print, exit).
+// string and list programs (strings: +, comparisons, str(), f-strings, substr, len, char_at; lists of ints, bools or strings: append, index, len, passed to functions; records and classes with int / bool / float / string fields; floats (SSE2); arithmetic, comparisons, if / while / for, functions and recursion, print, exit).
 // Anything else is reported by `native_supported` and builds with the default (LLVM) back end instead.
 //
 // Own optimisation pass: `native_fold` evaluates operations on constants before code generation.
+//
+// Memory: a 1 GiB arena mapped at start-up (only when the program builds a list) with a bump allocator (`free` does nothing).
 //
 // Calling convention: arguments are pushed right to left, the caller pops them, the result is in rax.
 // Every local and temporary lives in a stack slot (rbp-relative); the code is a straightforward stack machine.
@@ -96,6 +98,15 @@ class Asm:
         append(self.data_fix_off, data_off)
         self.u32(0)
 
+    // lea rcx, [rip + data]
+    make lea_data_rcx(self, data_off: int):
+        self.b(72)
+        self.b(141)
+        self.b(13)
+        append(self.data_fix_pos, self.here())
+        append(self.data_fix_off, data_off)
+        self.u32(0)
+
     make jmp(self, name: string):
         self.b(233)
         append(self.jump_pos, self.here())
@@ -109,8 +120,47 @@ class Asm:
         append(self.jump_name, name)
         self.u32(0)
 
+    // jcc rel32: cc = the second opcode byte (132 je, 133 jne, 140 jl, 141 jge, 142 jle, 143 jg)
+    make jcc(self, cc: int, name: string):
+        self.b(15)
+        self.b(cc)
+        append(self.jump_pos, self.here())
+        append(self.jump_name, name)
+        self.u32(0)
+
+    make jz(self, name: string):
+        self.b(15)
+        self.b(132)
+        append(self.jump_pos, self.here())
+        append(self.jump_name, name)
+        self.u32(0)
+
+    make jbe(self, name: string):
+        self.b(15)
+        self.b(134)
+        append(self.jump_pos, self.here())
+        append(self.jump_name, name)
+        self.u32(0)
+
+    // jb (unsigned below)
+    make jb(self, name: string):
+        self.b(15)
+        self.b(130)
+        append(self.jump_pos, self.here())
+        append(self.jump_name, name)
+        self.u32(0)
+
     make call(self, name: string):
         self.b(232)
+        append(self.call_pos, self.here())
+        append(self.call_name, name)
+        self.u32(0)
+
+    // lea rcx, [rip + function]
+    make lea_fn_rcx(self, name: string):
+        self.b(72)
+        self.b(141)
+        self.b(13)
         append(self.call_pos, self.here())
         append(self.call_name, name)
         self.u32(0)
@@ -132,56 +182,632 @@ make rt_print_int() -> [int]:
 make rt_print_str() -> [int]:
     return [72, 137, 198, 72, 49, 210, 128, 60, 22, 0, 116, 5, 72, 255, 194, 235, 245, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 106, 10, 72, 137, 230, 186, 1, 0, 0, 0, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 88, 195]
 
+// start_heap: maps a 1 GiB arena (lazily backed by the kernel); r15 = next free byte, r14 = end of the arena minus 1 KiB (the
+// table of free lists, one per size class, lives at r14). Exits with 1 if mmap fails.
+make rt_start_heap() -> [int]:
+    return [184, 9, 0, 0, 0, 49, 255, 190, 0, 0, 0, 64, 186, 3, 0, 0, 0, 65, 186, 34, 64, 0, 0, 73, 199, 192, 255, 255, 255, 255, 69, 49, 201, 15, 5, 72, 133, 192, 121, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 73, 137, 199, 76, 141, 176, 0, 252, 255, 63]
+
+// alloc: rax = size in bytes -> rax = address of a zeroed, 16-byte aligned block: a block of the free list of its size class (a
+// power of two, at least 32 bytes with the header) or a fresh one bumped from the arena. The requested size is kept in the 16
+// bytes before the block (used by realloc and free); exits with 1 when the arena is full. Clobbers rax, rcx, rdx, rsi, rdi and r8.
+make rt_alloc() -> [int]:
+    return [73, 137, 192, 72, 141, 80, 16, 72, 131, 250, 32, 115, 5, 186, 32, 0, 0, 0, 72, 255, 202, 72, 15, 189, 210, 255, 194, 73, 139, 52, 214, 72, 133, 246, 116, 40, 72, 139, 62, 73, 137, 60, 214, 72, 137, 209, 186, 1, 0, 0, 0, 72, 211, 226, 72, 131, 234, 16, 72, 137, 209, 72, 137, 247, 49, 192, 243, 170, 76, 137, 70, 240, 72, 137, 240, 195, 137, 209, 186, 1, 0, 0, 0, 72, 211, 226, 76, 137, 248, 73, 1, 215, 77, 57, 247, 119, 8, 76, 137, 0, 72, 131, 192, 16, 195, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5]
+
+// free: rax = a block returned by alloc (or 0) -> the block goes to the free list of its size class. Clobbers rax, rcx, rdx.
+make rt_free() -> [int]:
+    return [72, 133, 192, 116, 39, 72, 139, 72, 240, 72, 141, 81, 16, 72, 131, 250, 32, 115, 5, 186, 32, 0, 0, 0, 72, 255, 202, 72, 15, 189, 210, 255, 194, 73, 139, 12, 214, 72, 137, 8, 73, 137, 4, 214, 195]
+
+// bounds_fail: rax = index, rcx = length. Prints the same message as the LLVM back end and exits with 1.
+make rt_bounds_fail() -> [int]:
+    return [85, 72, 137, 229, 72, 131, 236, 64, 73, 137, 196, 73, 137, 205, 72, 141, 53, 164, 0, 0, 0, 186, 12, 0, 0, 0, 232, 62, 0, 0, 0, 76, 137, 224, 232, 67, 0, 0, 0, 72, 141, 53, 151, 0, 0, 0, 186, 35, 0, 0, 0, 232, 37, 0, 0, 0, 76, 137, 232, 232, 42, 0, 0, 0, 72, 141, 53, 161, 0, 0, 0, 186, 23, 0, 0, 0, 232, 12, 0, 0, 0, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 195, 72, 141, 117, 255, 69, 49, 192, 72, 133, 192, 121, 9, 72, 247, 216, 65, 184, 1, 0, 0, 0, 72, 199, 193, 10, 0, 0, 0, 49, 210, 72, 247, 241, 128, 194, 48, 136, 22, 72, 255, 206, 72, 133, 192, 117, 238, 77, 133, 192, 116, 6, 198, 6, 45, 72, 255, 206, 72, 255, 198, 72, 137, 234, 72, 41, 242, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 195, 107, 105, 116, 101, 58, 32, 105, 110, 100, 101, 120, 32, 32, 111, 117, 116, 32, 111, 102, 32, 114, 97, 110, 103, 101, 32, 102, 111, 114, 32, 97, 32, 108, 105, 115, 116, 32, 111, 102, 32, 108, 101, 110, 103, 116, 104, 32, 32, 40, 108, 105, 115, 116, 115, 32, 97, 114, 101, 32, 48, 45, 105, 110, 100, 101, 120, 101, 100, 41, 10]
+
+// arg_fail: rax = index, rcx = number of arguments. Prints the same message as the LLVM back end and exits with 1.
+make rt_arg_fail() -> [int]:
+    return [85, 72, 137, 229, 72, 131, 236, 64, 73, 137, 196, 73, 137, 205, 72, 141, 53, 164, 0, 0, 0, 186, 12, 0, 0, 0, 232, 62, 0, 0, 0, 76, 137, 224, 232, 67, 0, 0, 0, 72, 141, 53, 151, 0, 0, 0, 186, 18, 0, 0, 0, 232, 37, 0, 0, 0, 76, 137, 232, 232, 42, 0, 0, 0, 72, 141, 53, 144, 0, 0, 0, 186, 47, 0, 0, 0, 232, 12, 0, 0, 0, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 195, 72, 141, 117, 255, 69, 49, 192, 72, 133, 192, 121, 9, 72, 247, 216, 65, 184, 1, 0, 0, 0, 72, 199, 193, 10, 0, 0, 0, 49, 210, 72, 247, 241, 128, 194, 48, 136, 22, 72, 255, 206, 72, 133, 192, 117, 238, 77, 133, 192, 116, 6, 198, 6, 45, 72, 255, 206, 72, 255, 198, 72, 137, 234, 72, 41, 242, 184, 1, 0, 0, 0, 191, 1, 0, 0, 0, 15, 5, 195, 107, 105, 116, 101, 58, 32, 105, 110, 100, 101, 120, 32, 32, 111, 117, 116, 32, 111, 102, 32, 114, 97, 110, 103, 101, 32, 102, 111, 114, 32, 32, 99, 111, 109, 109, 97, 110, 100, 45, 108, 105, 110, 101, 32, 97, 114, 103, 117, 109, 101, 110, 116, 40, 115, 41, 32, 40, 97, 114, 103, 40, 41, 32, 105, 115, 32, 48, 45, 105, 110, 100, 101, 120, 101, 100, 41, 10]
+
+// read_file: rax = path -> rax = the whole file as a string ("" when it cannot be opened). Uses open / lseek / read / close.
+make rt_read_file() -> [int]:
+    return [73, 137, 192, 184, 2, 0, 0, 0, 76, 137, 199, 49, 246, 49, 210, 15, 5, 72, 133, 192, 15, 136, 144, 0, 0, 0, 73, 137, 193, 184, 8, 0, 0, 0, 76, 137, 207, 49, 246, 186, 2, 0, 0, 0, 15, 5, 73, 137, 194, 77, 133, 210, 120, 106, 184, 8, 0, 0, 0, 76, 137, 207, 49, 246, 49, 210, 15, 5, 73, 141, 66, 1, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 137, 211, 69, 49, 192, 77, 57, 208, 125, 27, 49, 192, 76, 137, 207, 74, 141, 52, 3, 76, 137, 210, 76, 41, 194, 15, 5, 72, 133, 192, 126, 5, 73, 1, 192, 235, 224, 66, 198, 4, 19, 0, 184, 3, 0, 0, 0, 76, 137, 207, 15, 5, 72, 137, 216, 195, 184, 3, 0, 0, 0, 76, 137, 207, 15, 5, 72, 141, 5, 1, 0, 0, 0, 195, 0]
+
+// write_file: rax = path, rcx = text -> rax = 1 when everything was written, else 0 (creates / truncates, mode 0666).
+make rt_write_file() -> [int]:
+    return [73, 137, 192, 73, 137, 202, 184, 2, 0, 0, 0, 76, 137, 199, 190, 65, 2, 0, 0, 186, 182, 1, 0, 0, 15, 5, 72, 133, 192, 120, 79, 73, 137, 193, 76, 137, 214, 128, 62, 0, 116, 5, 72, 255, 198, 235, 246, 76, 41, 214, 72, 137, 243, 69, 49, 192, 73, 57, 216, 125, 30, 184, 1, 0, 0, 0, 76, 137, 207, 75, 141, 52, 2, 72, 137, 218, 76, 41, 194, 15, 5, 72, 133, 192, 126, 5, 73, 1, 192, 235, 221, 184, 3, 0, 0, 0, 76, 137, 207, 15, 5, 49, 192, 73, 57, 216, 15, 148, 192, 195, 49, 192, 195]
+
+// concat: rax = a, rcx = b (C strings) -> rax = a new string a + b.
+make rt_concat() -> [int]:
+    return [73, 137, 192, 73, 137, 201, 76, 137, 198, 128, 62, 0, 116, 5, 72, 255, 198, 235, 246, 76, 41, 198, 73, 137, 242, 76, 137, 207, 128, 63, 0, 116, 5, 72, 255, 199, 235, 246, 76, 41, 207, 73, 137, 251, 75, 141, 68, 26, 1, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 137, 215, 76, 137, 198, 76, 137, 209, 243, 164, 76, 137, 206, 76, 137, 217, 243, 164, 198, 7, 0, 72, 137, 208, 195]
+
+// strcmp: rax = a, rcx = b -> rax < 0, 0 or > 0 (bytes compared as unsigned, like C's strcmp).
+make rt_strcmp() -> [int]:
+    return [15, 182, 16, 15, 182, 49, 57, 242, 117, 12, 133, 210, 116, 15, 72, 255, 192, 72, 255, 193, 235, 234, 72, 41, 242, 72, 137, 208, 195, 49, 192, 195]
+
+// tostr_int: rax = value -> rax = its decimal text (a new string).
+make rt_tostr_int() -> [int]:
+    return [73, 137, 192, 184, 32, 0, 0, 0, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 141, 114, 31, 198, 6, 0, 76, 137, 192, 69, 49, 201, 72, 133, 192, 121, 9, 72, 247, 216, 65, 185, 1, 0, 0, 0, 72, 199, 193, 10, 0, 0, 0, 49, 210, 72, 247, 241, 128, 194, 48, 72, 255, 206, 136, 22, 72, 133, 192, 117, 238, 77, 133, 201, 116, 6, 72, 255, 206, 198, 6, 45, 72, 137, 240, 195]
+
+// substr: rax = string, rcx = start, rdx = end -> rax = a new string with the bytes [start, end).
+make rt_substr() -> [int]:
+    return [73, 137, 192, 73, 137, 201, 73, 137, 210, 77, 41, 202, 73, 141, 66, 1, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 75, 141, 52, 8, 72, 137, 215, 76, 137, 209, 243, 164, 198, 7, 0, 72, 137, 208, 195]
+
+// native versions of the C library functions the standard library declares with `extern` (Linux system calls, SSE and
+// x87). Arguments are read from the stack like those of any other function; floats travel as their bits.
+make rt_extern(name: string) -> [int]:
+    if name == "access":
+        return [72, 139, 124, 36, 8, 72, 139, 116, 36, 16, 184, 21, 0, 0, 0, 15, 5, 72, 133, 192, 121, 7, 72, 199, 192, 255, 255, 255, 255, 195]
+    if name == "getcwd":
+        return [72, 139, 124, 36, 8, 72, 139, 116, 36, 16, 184, 79, 0, 0, 0, 15, 5, 72, 133, 192, 121, 3, 49, 192, 195, 72, 139, 68, 36, 8, 195]
+    if name == "getpid":
+        return [184, 39, 0, 0, 0, 15, 5, 195]
+    if name == "isatty":
+        return [72, 131, 236, 64, 72, 139, 124, 36, 72, 190, 1, 84, 0, 0, 72, 137, 226, 184, 16, 0, 0, 0, 15, 5, 72, 131, 196, 64, 72, 133, 192, 117, 6, 184, 1, 0, 0, 0, 195, 49, 192, 195]
+    if name == "mkdir":
+        return [72, 139, 124, 36, 8, 72, 139, 116, 36, 16, 184, 83, 0, 0, 0, 15, 5, 72, 133, 192, 121, 7, 72, 199, 192, 255, 255, 255, 255, 195]
+    if name == "sched_yield":
+        return [184, 24, 0, 0, 0, 15, 5, 195]
+    if name == "usleep":
+        return [72, 139, 68, 36, 8, 49, 210, 72, 199, 193, 64, 66, 15, 0, 72, 247, 241, 72, 131, 236, 16, 72, 137, 4, 36, 72, 105, 210, 232, 3, 0, 0, 72, 137, 84, 36, 8, 72, 137, 231, 49, 246, 184, 35, 0, 0, 0, 15, 5, 72, 131, 196, 16, 49, 192, 195]
+    if name == "write":
+        return [72, 139, 124, 36, 8, 72, 139, 116, 36, 16, 72, 139, 84, 36, 24, 184, 1, 0, 0, 0, 15, 5, 72, 133, 192, 121, 7, 72, 199, 192, 255, 255, 255, 255, 195]
+    if name == "timespec_get":
+        return [72, 139, 116, 36, 8, 49, 255, 184, 228, 0, 0, 0, 15, 5, 72, 133, 192, 117, 6, 184, 1, 0, 0, 0, 195, 49, 192, 195]
+    if name == "system":
+        return [76, 139, 68, 36, 8, 184, 57, 0, 0, 0, 15, 5, 72, 133, 192, 120, 107, 117, 75, 72, 131, 236, 32, 72, 141, 5, 110, 0, 0, 0, 72, 137, 4, 36, 72, 141, 5, 102, 0, 0, 0, 72, 137, 68, 36, 8, 76, 137, 68, 36, 16, 72, 199, 68, 36, 24, 0, 0, 0, 0, 72, 141, 61, 65, 0, 0, 0, 72, 137, 230, 75, 141, 84, 229, 8, 184, 59, 0, 0, 0, 15, 5, 191, 127, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 137, 199, 72, 131, 236, 16, 72, 137, 230, 49, 210, 69, 49, 210, 184, 61, 0, 0, 0, 15, 5, 139, 4, 36, 72, 131, 196, 16, 195, 72, 199, 192, 255, 255, 255, 255, 195, 47, 98, 105, 110, 47, 115, 104, 0, 115, 104, 0, 45, 99, 0]
+    if name == "getenv":
+        return [72, 139, 116, 36, 8, 79, 141, 68, 229, 8, 73, 139, 16, 72, 133, 210, 116, 37, 72, 137, 241, 138, 1, 132, 192, 116, 12, 58, 2, 117, 18, 72, 255, 193, 72, 255, 194, 235, 238, 128, 58, 61, 117, 5, 72, 141, 66, 1, 195, 73, 131, 192, 8, 235, 211, 49, 192, 195]
+    if name == "calloc":
+        return [72, 139, 68, 36, 8, 72, 15, 175, 68, 36, 16, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 137, 208, 195]
+    if name == "strdup":
+        return [76, 139, 68, 36, 8, 76, 137, 198, 128, 62, 0, 116, 5, 72, 255, 198, 235, 246, 76, 41, 198, 73, 137, 241, 72, 141, 70, 1, 72, 131, 192, 15, 72, 131, 224, 240, 76, 137, 250, 73, 1, 199, 77, 57, 247, 118, 12, 191, 1, 0, 0, 0, 184, 60, 0, 0, 0, 15, 5, 72, 137, 215, 76, 137, 198, 76, 137, 201, 243, 164, 198, 7, 0, 72, 137, 208, 195]
+    if name == "memset":
+        return [72, 139, 124, 36, 8, 72, 139, 68, 36, 16, 72, 139, 76, 36, 24, 243, 170, 72, 139, 68, 36, 8, 195]
+    if name == "fabs":
+        return [72, 139, 68, 36, 8, 72, 15, 186, 240, 63, 195]
+    if name == "sqrt":
+        return [243, 15, 126, 68, 36, 8, 242, 15, 81, 192, 102, 72, 15, 126, 192, 195]
+    if name == "floor":
+        return [243, 15, 126, 68, 36, 8, 102, 15, 58, 11, 192, 9, 102, 72, 15, 126, 192, 195]
+    if name == "ceil":
+        return [243, 15, 126, 68, 36, 8, 102, 15, 58, 11, 192, 10, 102, 72, 15, 126, 192, 195]
+    if name == "sin":
+        return [221, 68, 36, 8, 217, 254, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "cos":
+        return [221, 68, 36, 8, 217, 255, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "tan":
+        return [221, 68, 36, 8, 217, 242, 221, 216, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "atan2":
+        return [221, 68, 36, 8, 221, 68, 36, 16, 217, 243, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "log":
+        return [217, 237, 221, 68, 36, 8, 217, 241, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "exp":
+        return [221, 68, 36, 8, 217, 234, 222, 201, 217, 192, 217, 252, 220, 233, 217, 201, 217, 240, 217, 232, 222, 193, 217, 253, 221, 217, 221, 92, 36, 248, 72, 139, 68, 36, 248, 195]
+    if name == "pow":
+        return [69, 49, 201, 243, 15, 126, 68, 36, 8, 243, 15, 126, 76, 36, 16, 102, 15, 87, 210, 72, 184, 0, 0, 0, 0, 0, 0, 240, 63, 102, 72, 15, 110, 216, 102, 15, 46, 195, 122, 2, 116, 118, 102, 15, 46, 202, 122, 123, 116, 110, 102, 15, 46, 194, 122, 115, 116, 124, 115, 40, 242, 72, 15, 44, 193, 242, 72, 15, 42, 216, 102, 15, 46, 217, 122, 95, 117, 93, 73, 137, 193, 65, 131, 225, 1, 102, 72, 15, 126, 192, 72, 15, 186, 240, 63, 102, 72, 15, 110, 192, 102, 15, 214, 76, 36, 248, 102, 15, 214, 68, 36, 240, 221, 68, 36, 248, 221, 68, 36, 240, 217, 241, 217, 192, 217, 252, 220, 233, 217, 201, 217, 240, 217, 232, 222, 193, 217, 253, 221, 217, 221, 92, 36, 248, 72, 139, 68, 36, 248, 77, 133, 201, 116, 5, 72, 15, 186, 248, 63, 195, 72, 184, 0, 0, 0, 0, 0, 0, 240, 63, 195, 72, 184, 0, 0, 0, 0, 0, 0, 248, 127, 195, 102, 15, 46, 202, 119, 11, 72, 184, 0, 0, 0, 0, 0, 0, 240, 127, 195, 49, 192, 195]
+    if name == "pthread_mutex_init":
+        return [72, 139, 68, 36, 8, 72, 199, 0, 0, 0, 0, 0, 49, 192, 195]
+    if name == "pthread_mutex_lock":
+        return [72, 139, 84, 36, 8, 49, 192, 185, 1, 0, 0, 0, 240, 15, 177, 10, 116, 9, 184, 24, 0, 0, 0, 15, 5, 235, 234, 49, 192, 195]
+    if name == "pthread_mutex_unlock":
+        return [72, 139, 84, 36, 8, 49, 192, 135, 2, 49, 192, 195]
+    if name == "pthread_mutex_destroy":
+        return [49, 192, 195]
+    if name == "pthread_cond_init":
+        return [72, 139, 68, 36, 8, 72, 199, 0, 0, 0, 0, 0, 49, 192, 195]
+    if name == "pthread_cond_wait":
+        return [76, 139, 68, 36, 8, 76, 139, 76, 36, 16, 69, 139, 16, 49, 192, 65, 135, 1, 69, 59, 16, 117, 9, 184, 24, 0, 0, 0, 15, 5, 235, 242, 49, 192, 185, 1, 0, 0, 0, 240, 65, 15, 177, 9, 116, 9, 184, 24, 0, 0, 0, 15, 5, 235, 233, 49, 192, 195]
+    if name == "pthread_cond_signal":
+        return [72, 139, 68, 36, 8, 240, 255, 0, 49, 192, 195]
+    if name == "pthread_cond_broadcast":
+        return [72, 139, 68, 36, 8, 240, 255, 0, 49, 192, 195]
+    if name == "pthread_cond_destroy":
+        return [49, 192, 195]
+    none: [int] = []
+    return none
+
+// The values an instruction reads (the operands it really has: the others are not set).
+make ins_values(i: Ins) -> [V]:
+    out: [V] = []
+    op = i.op
+    if op == "BinOp" or op == "CharAt" or op == "ListIndexSet" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "ListInsert" or op == "Realloc" or op == "ZeroN" or op == "WriteFile":
+        append(out, i.v1)
+        append(out, i.v2)
+    orif op == "Substr" or op == "CopyN":
+        append(out, i.v1)
+        append(out, i.v2)
+        append(out, i.v3)
+    orif op == "Store" or op == "Print" or op == "Neg" or op == "Not" or op == "Branch" or op == "Exit" or op == "ToStr" or op == "StrLen" or op == "ListAppend" or op == "ListIndexGet" or op == "ListElemAlias" or op == "FieldSet" or op == "IntToFloat" or op == "FloatToInt" or op == "Arg" or op == "EnvLoad" or op == "Spawn" or op == "ThreadJoin" or op == "AllocN" or op == "Free" or op == "PtrLoad" or op == "PtrToInt" or op == "IntToPtr" or op == "ReadFile" or op == "PtrCast":
+        append(out, i.v1)
+    orif (op == "Return" or op == "ListRemove") and i.flag:
+        append(out, i.v1)
+    orif op == "CallInd":
+        append(out, i.v1)
+        for cv in i.vals:
+            append(out, cv)
+    orif op == "Call" or op == "CallAgg" or op == "ListInit" or op == "InitAggregate" or op == "MkClosure":
+        for cv2 in i.vals:
+            append(out, cv2)
+    return out
+
+// how many times each temporary is read in a function body (keyed by the temporary's number)
+make count_uses(body: [Ins], keys: [string]) -> StrMap_int:
+    m = StrMap_int()
+    for i in body:
+        for v in ins_values(i):
+            if v.k == "T":
+                k = str(v.i)
+                if m.has(k):
+                    m.set(k, m.get(k) + 1)
+                else:
+                    m.set(k, 1)
+                    append(keys, k)
+    return m
+
 // ---- the supported subset ----------------------------------------------------------------------
 
 make native_scalar(t: string) -> bool:
-    return t == "i64" or t == "bool" or t == "str"
+    return t == "i64" or t == "bool" or t == "str" or t == "f64" or (len(t) > 5 and starts_with(t, "ptr<") and ends_with(t, ">"))
 
-make native_binop_ok(op: string) -> bool:
-    return op == "AddI" or op == "SubI" or op == "MulI" or op == "DivI" or op == "RemI" or op == "EqI" or op == "NeI" or op == "LtI" or op == "GtI" or op == "LeI" or op == "GeI" or op == "AndI" or op == "OrI" or op == "XorI" or op == "ShlI" or op == "ShrI" or op == "EqB" or op == "NeB"
+// the name of the prelude function that formats a float (built, not written, so that compiling the compiler does not pull it in)
+make fmt_name() -> string:
+    return substr("xfmt_g_bits", 1, 11)
 
-// "" when the native back end can compile the program, else the reason it cannot.
-make native_supported(prog: IrProg) -> string:
-    if len(prog.ex_names) > 0:
-        return "extern functions"
-    if len(prog.st_names) > 0:
-        return "records and classes"
-    has_main = false
-    for f in prog.fns:
-        if f.name == "main":
-            has_main = true
-        if f.has_sret:
-            return f"function `{f.name}` returns an aggregate"
-        for pt in f.ptys:
-            if not native_scalar(pt):
-                return f"function `{f.name}` takes a `{pt}`"
-        for i in f.body:
-            op = i.op
-            if op == "BinOp":
-                if not native_binop_ok(i.name):
-                    return f"operator `{i.name}` in `{f.name}`"
-            orif op == "Alloca":
-                if not native_scalar(i.ty):
-                    return f"a `{i.ty}` variable in `{f.name}`"
-            orif op == "Print":
-                if not native_scalar(i.ty):
-                    return f"print of a `{i.ty}` in `{f.name}`"
-            orif op == "Call":
-                for at in i.argtys:
-                    if not native_scalar(at):
-                        return f"a call with a `{at}` argument in `{f.name}`"
-                if not (native_scalar(i.ty) or i.ty == "void"):
-                    return f"a call returning `{i.ty}` in `{f.name}`"
-            orif op == "Store" or op == "Load" or op == "Neg" or op == "Not" or op == "Label" or op == "Jump" or op == "Branch" or op == "Return" or op == "Unreachable" or op == "Exit":
-                if op == "Neg" and i.ty != "i64":
-                    return f"negation of a `{i.ty}`"
-            else:
-                return f"the `{op}` operation in `{f.name}`"
-    if not has_main:
-        return "no main function"
+// ---- float literals ----------------------------------------------------------------------------
+// A float is its IEEE-754 bit pattern in a 64-bit register. The bits of a literal are computed here, exactly, for the
+// common case: at most 15 significant digits and a decimal exponent of at most 22 (the operands are then exact doubles
+// and one correctly-rounded multiplication or division gives the right result).
+
+// fills out = [digits, exponent10, negative]; false when the text is not understood
+make float_lit_parse(text: string, out: [int]) -> bool:
+    n = len(text)
+    i = 0
+    neg = 0
+    if i < n and char_at(text, i) == 45:
+        neg = 1
+        i += 1
+    d = 0
+    fd = 0
+    seen_dot = false
+    any = false
+    while i < n:
+        c = char_at(text, i)
+        if c >= 48 and c <= 57:
+            if d > 900719925474098:
+                return false
+            d = d * 10 + (c - 48)
+            any = true
+            if seen_dot:
+                fd += 1
+        orif c == 46 and not seen_dot:
+            seen_dot = true
+        orif c == 101 or c == 69:
+            break
+        else:
+            return false
+        i += 1
+    if not any:
+        return false
+    ex = 0
+    if i < n:
+        i += 1
+        eneg = false
+        if i < n and (char_at(text, i) == 45 or char_at(text, i) == 43):
+            eneg = char_at(text, i) == 45
+            i += 1
+        if i >= n:
+            return false
+        while i < n:
+            c2 = char_at(text, i)
+            if c2 < 48 or c2 > 57 or ex > 1000:
+                return false
+            ex = ex * 10 + (c2 - 48)
+            i += 1
+        if eneg:
+            ex = 0 - ex
+    append(out, d)
+    append(out, ex - fd)
+    append(out, neg)
+    return true
+
+// ---- exact conversion with big integers (little-endian, base 256) ---------------------------------
+make fbig_mul(limbs: [int], m: int):
+    carry = 0
+    i = 0
+    while i < len(limbs):
+        cur = limbs[i] * m + carry
+        limbs[i] = cur & 255
+        carry = cur >> 8
+        i += 1
+    while carry > 0:
+        append(limbs, carry & 255)
+        carry = carry >> 8
+
+// limbs /= q (in place, q < 2^52); returns the remainder
+make fbig_div(limbs: [int], q: int) -> int:
+    rem = 0
+    i = len(limbs) - 1
+    while i >= 0:
+        cur = rem * 256 + limbs[i]
+        limbs[i] = cur / q
+        rem = cur % q
+        i -= 1
+    return rem
+
+make fbig_bitlen(limbs: [int]) -> int:
+    i = len(limbs) - 1
+    while i >= 0 and limbs[i] == 0:
+        i -= 1
+    if i < 0:
+        return 0
+    b = 0
+    t = limbs[i]
+    while t > 0:
+        b += 1
+        t = t >> 1
+    return i * 8 + b
+
+make fbig_bit(limbs: [int], n: int) -> int:
+    if n < 0 or n / 8 >= len(limbs):
+        return 0
+    return (limbs[n / 8] >> (n % 8)) & 1
+
+// the bits of the literal, or -1 when it is not supported (more than 15 digits, or a decimal exponent beyond +-22)
+make float_lit_bits(text: string) -> int:
+    parts: [int] = []
+    if not float_lit_parse(text, parts):
+        return 0 - 1
+    d = parts[0]
+    e10 = parts[1]
+    negbit = 0
+    if parts[2] == 1:
+        negbit = 1 << 63
+    if d == 0:
+        return negbit
+    if e10 > 22 or e10 < 0 - 22:
+        return 0 - 1
+    big: [int] = []
+    t = d
+    while t > 0:
+        append(big, t & 255)
+        t = t >> 8
+    ex = 0
+    inexact = false
+    if e10 >= 0:
+        pw = 1
+        j = 0
+        while j < e10:
+            pw = pw * 5
+            j += 1
+        fbig_mul(big, pw)
+        ex = e10
+    else:
+        k = 0 - e10
+        q = 1
+        j2 = 0
+        while j2 < k:
+            q = q * 5
+            j2 += 1
+        ql = 0
+        tq = q
+        while tq > 0:
+            ql += 1
+            tq = tq >> 1
+        sh = 53 + ql + 2
+        ex = 0 - (sh + k)
+        while sh >= 8:
+            nb: [int] = [0]
+            for x in big:
+                append(nb, x)
+            big = nb
+            sh -= 8
+        if sh > 0:
+            fbig_mul(big, 1 << sh)
+        inexact = fbig_div(big, q) != 0
+    // round the integer in `big` to 53 bits, half to even
+    bl = fbig_bitlen(big)
+    drop = bl - 53
+    m = 0
+    if drop <= 0:
+        i = bl - 1
+        while i >= 0:
+            m = (m << 1) | fbig_bit(big, i)
+            i -= 1
+        m = m << (0 - drop)
+    else:
+        i = bl - 1
+        while i >= drop:
+            m = (m << 1) | fbig_bit(big, i)
+            i -= 1
+        roundbit = fbig_bit(big, drop - 1)
+        sticky = inexact
+        i = drop - 2
+        while i >= 0 and not sticky:
+            if fbig_bit(big, i) == 1:
+                sticky = true
+            i -= 1
+        if roundbit == 1 and (sticky or (m & 1) == 1):
+            m += 1
+            if m == 9007199254740992:
+                m = 4503599627370496
+                drop += 1
+    // value = m * 2^(drop + ex), m has 53 bits
+    e2 = drop + ex + 52
+    return negbit | ((e2 + 1023) << 52) | (m - 4503599627370496)
+
+// is every float literal of the instruction understood? (only the operands the operation really has are looked at)
+make flit_bad(v: V) -> bool:
+    return v.k == "F" and float_lit_bits(v.s) < 0
+
+make native_float_lits_ok(i: Ins) -> bool:
+    op = i.op
+    if op == "BinOp" or op == "CharAt" or op == "ListIndexSet" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "ListInsert" or op == "Realloc" or op == "ZeroN":
+        return not (flit_bad(i.v1) or flit_bad(i.v2))
+    if op == "Substr" or op == "CopyN":
+        return not (flit_bad(i.v1) or flit_bad(i.v2) or flit_bad(i.v3))
+    if op == "Arg" or op == "Spawn" or op == "Store" or op == "Print" or op == "Neg" or op == "Not" or op == "Branch" or op == "Exit" or op == "ToStr" or op == "StrLen" or op == "ListAppend" or op == "ListIndexGet" or op == "ListElemAlias" or op == "FieldSet" or op == "IntToFloat" or op == "FloatToInt":
+        return not flit_bad(i.v1)
+    if op == "Return" and i.flag:
+        return not flit_bad(i.v1)
+    if op == "Call" or op == "CallInd" or op == "MkClosure" or op == "ListInit" or op == "InitAggregate":
+        for fv in i.vals:
+            if flit_bad(fv):
+                return false
+    return true
+
+// a list type: `[int]`, `[Point]`, `[[string]]` (the element type is checked by native_ty_ok)
+make native_list(t: string) -> bool:
+    return len(t) > 2 and starts_with(t, "[") and ends_with(t, "]")
+
+// a list passed by address (a parameter): `ptr<[int]>`
+make native_list_ptr(t: string) -> bool:
+    if len(t) >= 6 and starts_with(t, "ptr<") and ends_with(t, ">"):
+        return native_list(substr(t, 4, len(t) - 1))
+    return false
+
+// a record (struct or class), by name or by address (`ptr<Name>`)
+make native_struct_ty(t: string, sts: StrMap_int) -> bool:
+    if sts.has(t):
+        return true
+    if len(t) >= 6 and starts_with(t, "ptr<") and ends_with(t, ">"):
+        return sts.has(substr(t, 4, len(t) - 1))
+    return false
+
+// a type the native back end can hold: a scalar, a record, or a list of those
+make native_ty_ok(t: string, sts: StrMap_int) -> bool:
+    if native_scalar(t) or sts.has(t):
+        return true
+    if native_list(t):
+        return native_ty_ok(substr(t, 1, len(t) - 1), sts)
+    return false
+
+make native_value_ty(t: string, sts: StrMap_int) -> bool:
+    if native_ty_ok(t, sts):
+        return true
+    if len(t) >= 6 and starts_with(t, "ptr<") and ends_with(t, ">"):
+        return native_ty_ok(substr(t, 4, len(t) - 1), sts)
+    return false
+
+// Memory layout of records: every scalar is one 8-byte word, a list header is three words ({len, cap, data}) and a
+// record is the words of its fields in order, inline. w[name] = size in words; off["Name.k"] = word offset of field k,
+// off["Name.kw"] = its size in words, off["Name.ks"] = 1 when it is a scalar. "" when fine, else the reason.
+make native_struct_tables(prog: IrProg, w: StrMap_int, off: StrMap_int) -> string:
+    names = prog.st_names
+    known = StrMap_int()
+    for kn in names:
+        known.set(kn, 1)
+    si = 0
+    while si < len(names):
+        for ft in prog.st_ftys[si].items:
+            if not native_ty_ok(ft, known):
+                return f"the field of type `{ft}` in `{names[si]}`"
+        si += 1
+    done = 0
+    progress = true
+    while progress and done < len(names):
+        progress = false
+        si = 0
+        while si < len(names):
+            nm = names[si]
+            if not w.has(nm):
+                tys = prog.st_ftys[si].items
+                ready = true
+                fi = 0
+                while fi < len(tys):
+                    t = tys[fi]
+                    if not native_scalar(t) and not native_list(t) and not w.has(t):
+                        ready = false
+                    fi += 1
+                if ready:
+                    o = 0
+                    fi = 0
+                    while fi < len(tys):
+                        t = tys[fi]
+                        fw = 1
+                        sc = 1
+                        if native_list(t):
+                            fw = 3
+                            sc = 0
+                        orif not native_scalar(t):
+                            fw = w.get(t)
+                            sc = 0
+                        key = nm + "." + str(fi)
+                        off.set(key, o)
+                        off.set(key + "w", fw)
+                        off.set(key + "s", sc)
+                        o += fw
+                        fi += 1
+                    w.set(nm, o)
+                    progress = true
+                    done += 1
+            si += 1
+    if done < len(names):
+        return "a record that contains itself"
     return ""
 
-// ---- the optimisation pass: constant folding ---------------------------------------------------
+make native_binop_ok(op: string) -> bool:
+    return op == "AddI" or op == "SubI" or op == "MulI" or op == "DivI" or op == "RemI" or op == "EqI" or op == "NeI" or op == "LtI" or op == "GtI" or op == "LeI" or op == "GeI" or op == "AndI" or op == "OrI" or op == "XorI" or op == "ShlI" or op == "ShrI" or op == "EqB" or op == "NeB" or op == "AddF" or op == "SubF" or op == "MulF" or op == "DivF" or op == "EqF" or op == "NeF" or op == "LtF" or op == "GtF" or op == "LeF" or op == "GeF" or op == "ConcatStr" or op == "EqStr" or op == "NeStr" or op == "LtStr" or op == "GtStr" or op == "LeStr" or op == "GeStr"
+
+// remember a reason once (all the reasons are reported together)
+make note_reason(reasons: [string], why: string):
+    for r in reasons:
+        if r == why:
+            return
+    append(reasons, why)
+
+// "" when the native back end can compile the program, else the reasons it cannot (separated by `; `).
+make native_supported(prog: IrProg) -> string:
+    reasons: [string] = []
+    for xn in prog.ex_names:
+        if len(rt_extern(xn)) == 0:
+            note_reason(reasons, f"the extern function `{xn}`")
+    sts = StrMap_int()
+    for sn0 in prog.st_names:
+        sts.set(sn0, 1)
+    tw = StrMap_int()
+    toff = StrMap_int()
+    terr = native_struct_tables(prog, tw, toff)
+    if terr != "":
+        return terr
+    has_main = false
+    has_fmt = false
+    for ff in prog.fns:
+        if ff.name == fmt_name():
+            has_fmt = true
+    for f in prog.fns:
+        list_names = StrMap_int()
+        pi = 0
+        while pi < len(f.pnames):
+            if native_list_ptr(f.ptys[pi]) or native_struct_ty(f.ptys[pi], sts):
+                list_names.set(f.pnames[pi], 1)
+            pi += 1
+        for ai in f.body:
+            if ai.op == "Alloca" and (native_list(ai.ty) or sts.has(ai.ty)):
+                list_names.set(ai.name, 1)
+        if f.name == "main":
+            has_main = true
+        if f.has_sret and not native_ty_ok(f.sret, sts):
+            note_reason(reasons, f"function `{f.name}` returns a `{f.sret}`")
+        for pt in f.ptys:
+            if not native_value_ty(pt, sts):
+                note_reason(reasons, f"function `{f.name}` takes a `{pt}`")
+        for i in f.body:
+            op = i.op
+            if not native_float_lits_ok(i):
+                note_reason(reasons, f"a float literal that the native back end cannot convert exactly in `{f.name}`")
+            if op == "BinOp":
+                if not native_binop_ok(i.name):
+                    note_reason(reasons, f"operator `{i.name}` in `{f.name}`")
+            orif op == "Alloca":
+                if not native_value_ty(i.ty, sts):
+                    note_reason(reasons, f"a `{i.ty}` variable in `{f.name}`")
+            orif op == "Print":
+                if not native_scalar(i.ty):
+                    note_reason(reasons, f"print of a `{i.ty}` in `{f.name}`")
+                if i.ty == "f64" and not has_fmt:
+                    note_reason(reasons, f"printing a float in `{f.name}` (float formatting is not linked in)")
+            orif op == "Call":
+                for at in i.argtys:
+                    if not native_value_ty(at, sts):
+                        note_reason(reasons, f"a call with a `{at}` argument in `{f.name}`")
+                if not (native_scalar(i.ty) or i.ty == "void"):
+                    note_reason(reasons, f"a call returning `{i.ty}` in `{f.name}`")
+            orif op == "IntToFloat" or op == "FloatToInt":
+                if false:
+                    return ""
+            orif op == "Neg":
+                if false:
+                    return ""
+            orif op == "ToStr":
+                if i.ty == "f64" and not has_fmt:
+                    note_reason(reasons, f"converting a float to text in `{f.name}`")
+                if i.ty != "i64" and i.ty != "bool" and i.ty != "f64":
+                    note_reason(reasons, f"converting a `{i.ty}` to text in `{f.name}`")
+            orif op == "Substr":
+                if false:
+                    return ""
+            orif op == "RetAgg":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"returning a `{i.ty}` from `{f.name}`")
+            orif op == "CallAgg":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a call returning a `{i.ty}` in `{f.name}`")
+                for cat in i.argtys:
+                    if not native_value_ty(cat, sts):
+                        note_reason(reasons, f"a call taking a `{cat}` in `{f.name}`")
+            orif op == "Alloc" or op == "AllocN" or op == "Free" or op == "Realloc" or op == "CopyN" or op == "ZeroN" or op == "PtrLoad" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "PtrToInt" or op == "ListClear":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a `{i.ty}` pointer operation in `{f.name}`")
+            orif op == "IntToPtr":
+                if false:
+                    return ""
+            orif op == "PtrAlias":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a pointer alias on a `{i.ty}` in `{f.name}`")
+                if not native_scalar(i.ty):
+                    list_names.set(i.name, 1)
+            orif op == "ListInsert" or op == "ListRemove":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"inserting into or removing from a list of `{i.ty}` in `{f.name}`")
+            orif op == "FnAddr" or op == "Spawn" or op == "ThreadJoin" or op == "EnvLoad":
+                if op == "EnvLoad" and not native_scalar(i.ty):
+                    note_reason(reasons, f"a captured `{i.ty}` in `{f.name}`")
+            orif op == "MkClosure":
+                for mt in i.argtys:
+                    if not native_scalar(mt):
+                        note_reason(reasons, f"a captured `{mt}` in `{f.name}`")
+            orif op == "CallInd":
+                if i.ty != "void" and not native_scalar(i.ty):
+                    note_reason(reasons, f"a function value returning `{i.ty}` in `{f.name}`")
+                for cit in i.argtys:
+                    if not native_scalar(cit):
+                        note_reason(reasons, f"a function value taking a `{cit}` in `{f.name}`")
+            orif op == "Arg" or op == "ArgCount" or op == "ReadFile" or op == "WriteFile":
+                if false:
+                    return ""
+            orif op == "FieldAlias":
+                if not i.fb.is_struct or not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a field alias on a `{i.ty}` in `{f.name}`")
+                if not native_scalar(i.ty):
+                    list_names.set(i.name, 1)
+            orif op == "ListElemAlias":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"an element alias on a `{i.ty}` in `{f.name}`")
+                if not native_scalar(i.ty):
+                    list_names.set(i.name, 1)
+            orif op == "AddrOf":
+                if false:
+                    return ""
+            orif op == "FieldGet" or op == "FieldSet":
+                if not i.fb.is_struct or not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a field access on a `{i.ty}` in `{f.name}`")
+            orif op == "InitAggregate":
+                if not sts.has(i.lay.name):
+                    note_reason(reasons, f"a `{i.lay.name}` value in `{f.name}`")
+            orif op == "PtrCast":
+                if i.ty != i.ty2 or not native_struct_ty(i.ty, sts):
+                    note_reason(reasons, f"a pointer cast in `{f.name}`")
+            orif op == "NoteLayout":
+                // a layout note for the LLVM back end: no code
+                if false:
+                    return ""
+            orif op == "BindParam":
+                if not native_value_ty(i.ty, sts):
+                    note_reason(reasons, f"a `{i.ty}` parameter in `{f.name}`")
+            orif op == "ListInit" or op == "ListAppend" or op == "ListIndexSet":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"a list of `{i.ty}` in `{f.name}`")
+            orif op == "ListIndexGet":
+                if not native_ty_ok(i.ty, sts):
+                    note_reason(reasons, f"reading a `{i.ty}` list element in `{f.name}`")
+            orif op == "ListLen":
+                if i.name == "":
+                    note_reason(reasons, f"a list length in `{f.name}`")
+            orif op == "Store" or op == "Load" or op == "StrLen" or op == "CharAt" or op == "Neg" or op == "Not" or op == "Label" or op == "Jump" or op == "Branch" or op == "Return" or op == "Unreachable" or op == "Exit":
+                if op == "Neg" and i.ty != "i64":
+                    note_reason(reasons, f"negation of a `{i.ty}`")
+            else:
+                note_reason(reasons, f"the `{op}` operation in `{f.name}`")
+    if not has_main:
+        note_reason(reasons, "no main function")
+    return join(reasons, "; ")
 
 make is_const(v: V) -> bool:
     return v.k == "I" or v.k == "B"
@@ -245,12 +871,40 @@ make native_fold(body: [Ins]) -> [Ins]:
         if op == "BinOp":
             i.v1 = fold_value(i.v1, cm, cvals)
             i.v2 = fold_value(i.v2, cm, cvals)
-        orif op == "Neg" or op == "Not" or op == "Store" or op == "Print" or op == "Branch" or op == "Exit":
+        orif op == "Neg" or op == "Not" or op == "Store" or op == "Print" or op == "Branch" or op == "Exit" or op == "IntToFloat" or op == "FloatToInt":
             i.v1 = fold_value(i.v1, cm, cvals)
         orif op == "Return":
             if i.flag:
                 i.v1 = fold_value(i.v1, cm, cvals)
-        orif op == "Call":
+        orif op == "CharAt" or op == "ListIndexSet":
+            i.v1 = fold_value(i.v1, cm, cvals)
+            i.v2 = fold_value(i.v2, cm, cvals)
+        orif op == "StrLen" or op == "ListIndexGet" or op == "ListElemAlias" or op == "ListAppend" or op == "ToStr":
+            i.v1 = fold_value(i.v1, cm, cvals)
+        orif op == "Substr":
+            i.v1 = fold_value(i.v1, cm, cvals)
+            i.v2 = fold_value(i.v2, cm, cvals)
+            i.v3 = fold_value(i.v3, cm, cvals)
+        orif op == "FieldSet" or op == "Arg" or op == "EnvLoad" or op == "Spawn" or op == "ThreadJoin" or op == "AllocN" or op == "Free" or op == "PtrLoad" or op == "PtrToInt" or op == "IntToPtr":
+            i.v1 = fold_value(i.v1, cm, cvals)
+        orif op == "Realloc" or op == "ZeroN" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "ListInsert":
+            i.v1 = fold_value(i.v1, cm, cvals)
+            i.v2 = fold_value(i.v2, cm, cvals)
+        orif op == "CopyN":
+            i.v1 = fold_value(i.v1, cm, cvals)
+            i.v2 = fold_value(i.v2, cm, cvals)
+            i.v3 = fold_value(i.v3, cm, cvals)
+        orif op == "ListRemove":
+            if i.flag:
+                i.v1 = fold_value(i.v1, cm, cvals)
+        orif op == "ListInit" or op == "InitAggregate":
+            nv2: [V] = []
+            for x2 in i.vals:
+                append(nv2, fold_value(x2, cm, cvals))
+            i.vals = nv2
+        orif op == "Call" or op == "CallInd" or op == "MkClosure":
+            if op == "CallInd":
+                i.v1 = fold_value(i.v1, cm, cvals)
             nv: [V] = []
             for x in i.vals:
                 append(nv, fold_value(x, cm, cvals))
@@ -289,12 +943,103 @@ class Gen:
     strs: StrMap_int
     fname: string
     uniq: int
+    lists: StrMap_int
+    agg_n: StrMap_int
+    alias: StrMap_int
+    acc: string
+    acc_next: string
+    uses: StrMap_int
+    loads: StrMap_int
+    fwd: string
+    pending: string
+    consumed: bool
+    next_ins: Ins
+    have_next: bool
+    next_label: string
+    next2_label: string
+    st_w: StrMap_int
+    st_off: StrMap_int
 
     make slot_off(self, key: string) -> int:
         if not self.slots.has(key):
             self.nslots += 1
             self.slots.set(key, self.nslots)
         return 0 - 8 * self.slots.get(key)
+
+    // a list local is a 24-byte header {len, cap, data} in the frame; its address is the lowest of three slots
+    // a frame area of `n` words for a copy of an aggregate (a value read out of a list); returns its lowest offset
+    make agg_tmp(self, n: int) -> int:
+        cnt = n
+        if cnt < 1:
+            cnt = 1
+        self.nslots += cnt
+        return 0 - 8 * self.nslots
+
+    // size in 8-byte words of a value of type `ty`
+    make words(self, ty: string) -> int:
+        if native_scalar(ty):
+            return 1
+        if native_list(ty):
+            return 3
+        return self.st_w.get(ty)
+
+    // copy `n` words from the address in rax to the address in rdx (clobbers rcx)
+    make copy_agg(self, n: int):
+        w = 0
+        while w < n:
+            self.a.bytes([72, 139, 136])
+            self.a.u32(8 * w)
+            self.a.bytes([72, 137, 138])
+            self.a.u32(8 * w)
+            w += 1
+
+    // zero `n` words at the address in rdx
+    make zero_agg(self, n: int):
+        w = 0
+        while w < n:
+            self.a.bytes([72, 199, 130])
+            self.a.u32(8 * w)
+            self.a.u32(0)
+            w += 1
+
+    // is v the zero value that stands for "an empty aggregate"?
+    make is_zero(self, v: V) -> bool:
+        return v.k == "I" and v.i == 0
+
+    make list_off(self, name: string) -> int:
+        return self.agg_off(name, 3)
+
+    // a record local is one 8-byte slot per field (fields at base + 8 * index); same addressing as a list header
+    make agg_off(self, name: string, n: int) -> int:
+        key = "l:" + name
+        if not self.slots.has(key):
+            cnt = n
+            if cnt < 1:
+                cnt = 1
+            self.nslots += cnt
+            self.slots.set(key, self.nslots)
+            self.lists.set(name, 1)
+            self.agg_n.set(name, cnt)
+        return 0 - 8 * self.slots.get(key)
+
+    // rbx = address of the header of list `name` (a parameter holds a pointer to the caller's header)
+    make hdr(self, name: string):
+        if self.alias.has(name):
+            self.a.bytes([72, 139, 157])
+            self.a.u32(self.slot_off("a:" + name))
+            return
+        idx = -1
+        j = 0
+        while j < len(self.pnames):
+            if self.pnames[j] == name:
+                idx = j
+            j += 1
+        if idx >= 0:
+            self.a.bytes([72, 139, 157])
+            self.a.u32(16 + 8 * idx)
+        else:
+            self.a.bytes([72, 141, 157])
+            self.a.u32(self.list_off(name))
 
     make str_off(self, text: string) -> int:
         if not self.strs.has(text):
@@ -309,15 +1054,48 @@ class Gen:
 
     make load(self, v: V, reg: int):
         k = v.k
+        if k == "T":
+            self.count_load(v.i)
         if k == "I" or k == "B" or k == "N":
             if reg == 0:
                 self.a.mov_rax_imm(v.i)
             else:
                 self.a.mov_rcx_imm(v.i)
+        orif k == "F":
+            if reg == 0:
+                self.a.mov_rax_imm(float_lit_bits(v.s))
+            else:
+                self.a.mov_rcx_imm(float_lit_bits(v.s))
         orif k == "S":
-            self.a.lea_data(self.str_off(v.s))
             if reg == 1:
-                self.a.bytes([72, 137, 193])
+                self.a.lea_data_rcx(self.str_off(v.s))
+            else:
+                self.a.lea_data(self.str_off(v.s))
+        orif k == "L" and self.agg_n.has(v.s) and not self.lists.has(v.s) and not self.alias.has(v.s):
+            // an aggregate parameter: the caller passed its address
+            idx4 = 0
+            j4 = 0
+            while j4 < len(self.pnames):
+                if self.pnames[j4] == v.s:
+                    idx4 = j4
+                j4 += 1
+            if reg == 0:
+                self.a.load_rax(16 + 8 * idx4)
+            else:
+                self.a.load_rcx(16 + 8 * idx4)
+        orif k == "L" and self.alias.has(v.s):
+            // an alias holds the address
+            if reg == 0:
+                self.a.load_rax(self.slot_off("a:" + v.s))
+            else:
+                self.a.load_rcx(self.slot_off("a:" + v.s))
+        orif k == "L" and self.lists.has(v.s):
+            // a list passed by address
+            if reg == 0:
+                self.a.bytes([72, 141, 133])
+            else:
+                self.a.bytes([72, 141, 141])
+            self.a.u32(self.list_off(v.s))
         orif k == "L":
             if reg == 0:
                 self.a.load_rax(self.slot_off("v:" + v.s))
@@ -340,6 +1118,117 @@ class Gen:
                 self.a.load_rax(16 + 8 * idx)
             else:
                 self.a.load_rcx(16 + 8 * idx)
+
+    // what `rax` holds after loading v: "t:N" for a temporary, "v:name" for a scalar variable, "" when it is not a plain value
+    make vkey(self, v: V) -> string:
+        if v.k == "T":
+            return "t:" + str(v.i)
+        if v.k == "L" and not self.lists.has(v.s) and not self.alias.has(v.s) and not self.agg_n.has(v.s):
+            return "v:" + v.s
+        return ""
+
+    // load v into rax unless rax already holds it (the previous instruction left it there)
+    make load0(self, v: V):
+        kk = self.vkey(v)
+        if kk != "" and kk == self.acc:
+            if v.k == "T":
+                self.count_load(v.i)
+            if kk == self.pending:
+                self.consumed = true
+            return
+        self.load(v, 0)
+
+    make count_load(self, t: int):
+        k = str(t)
+        if self.loads.has(k):
+            self.loads.set(k, self.loads.get(k) + 1)
+        else:
+            self.loads.set(k, 1)
+
+    // does `nx` read the temporary `dest` as the first thing it loads into rax?
+    make consumes_first(self, nx: Ins, dest: int) -> bool:
+        ok = false
+        if nx.op == "BinOp" or nx.op == "Branch":
+            ok = true
+        orif nx.op == "Call":
+            // the first thing a call does is to push its last argument
+            if len(nx.vals) > 0:
+                lv = nx.vals[len(nx.vals) - 1]
+                return lv.k == "T" and lv.i == dest
+            return false
+        orif nx.op == "Return":
+            ok = nx.flag
+        orif nx.op == "Store":
+            ok = not self.agg_n.has(nx.name) and not self.alias.has(nx.name)
+        if not ok:
+            return false
+        return nx.v1.k == "T" and nx.v1.i == dest
+
+    // a temporary just computed in rax: store it, unless its only reader is the next instruction, which takes it from rax
+    make put_temp_fwd(self, dest: int):
+        if dest < 0:
+            return
+        k = str(dest)
+        if self.have_next and self.uses.has(k) and self.uses.get(k) == 1 and self.consumes_first(self.next_ins, dest):
+            self.fwd = "t:" + k
+        else:
+            self.a.store_rax(self.slot_off("t:" + k))
+        self.acc_next = "t:" + k
+
+    // a comparison of two integers whose only reader is the branch that follows it
+    make fuse_ok(self, c: Ins, br: Ins) -> bool:
+        if c.op != "BinOp" or br.op != "Branch":
+            return false
+        o = c.name
+        if not (o == "EqI" or o == "NeI" or o == "LtI" or o == "GtI" or o == "LeI" or o == "GeI" or o == "EqB" or o == "NeB"):
+            return false
+        if br.v1.k != "T" or br.v1.i != c.dest:
+            return false
+        k = str(c.dest)
+        return self.uses.has(k) and self.uses.get(k) == 1
+
+    make emit_fused(self, c: Ins, br: Ins, nl: string):
+        self.acc = self.acc_next
+        self.acc_next = ""
+        self.pending = self.fwd
+        self.fwd = ""
+        self.consumed = false
+        self.count_load(c.dest)
+        self.load0(c.v1)
+        if c.v2.k == "I" and c.v2.i >= -2147483648 and c.v2.i <= 2147483647:
+            self.a.bytes([72, 61])
+            self.a.u32(c.v2.i)
+        else:
+            self.load(c.v2, 1)
+            self.a.bytes([72, 57, 200])
+        o = c.name
+        cc = 132
+        inv = 133
+        if o == "NeI" or o == "NeB":
+            cc = 133
+            inv = 132
+        orif o == "LtI":
+            cc = 140
+            inv = 141
+        orif o == "GeI":
+            cc = 141
+            inv = 140
+        orif o == "LeI":
+            cc = 142
+            inv = 143
+        orif o == "GtI":
+            cc = 143
+            inv = 142
+        if nl == br.name:
+            self.a.jcc(inv, self.key(br.n2))
+        orif nl == br.n2:
+            self.a.jcc(cc, self.key(br.name))
+        else:
+            self.a.jcc(cc, self.key(br.name))
+            self.a.jmp(self.key(br.n2))
+        if len(self.pending) > 0 and not self.consumed:
+            print("native back end: internal error (a forwarded value was not used) in " + self.fname)
+            exit(1)
 
     make put_temp(self, dest: int):
         if dest >= 0:
@@ -369,6 +1258,47 @@ class Gen:
             self.a.bytes([72, 211, 224])
         orif op == "ShrI":
             self.a.bytes([72, 211, 248])
+        orif op == "AddF" or op == "SubF" or op == "MulF" or op == "DivF":
+            // rax, rcx hold the bits of the two doubles
+            fop = 88
+            if op == "SubF":
+                fop = 92
+            orif op == "MulF":
+                fop = 89
+            orif op == "DivF":
+                fop = 94
+            self.a.bytes([102, 72, 15, 110, 192, 102, 72, 15, 110, 201, 242, 15, fop, 193, 102, 72, 15, 126, 192])
+        orif op == "EqF" or op == "NeF" or op == "LtF" or op == "GtF" or op == "LeF" or op == "GeF":
+            self.a.bytes([102, 72, 15, 110, 192, 102, 72, 15, 110, 201])
+            if op == "EqF":
+                self.a.bytes([102, 15, 46, 193, 15, 148, 192, 15, 155, 193, 32, 200])
+            orif op == "NeF":
+                self.a.bytes([102, 15, 46, 193, 15, 149, 192, 15, 155, 193, 32, 200])
+            orif op == "LtF":
+                self.a.bytes([102, 15, 46, 200, 15, 151, 192])
+            orif op == "GtF":
+                self.a.bytes([102, 15, 46, 193, 15, 151, 192])
+            orif op == "LeF":
+                self.a.bytes([102, 15, 46, 200, 15, 147, 192])
+            else:
+                self.a.bytes([102, 15, 46, 193, 15, 147, 192])
+            self.a.bytes([72, 15, 182, 192])
+        orif op == "ConcatStr":
+            self.a.call("__concat")
+        orif op == "EqStr" or op == "NeStr" or op == "LtStr" or op == "GtStr" or op == "LeStr" or op == "GeStr":
+            self.a.call("__strcmp")
+            cs = 148
+            if op == "NeStr":
+                cs = 149
+            orif op == "LtStr":
+                cs = 156
+            orif op == "GtStr":
+                cs = 159
+            orif op == "LeStr":
+                cs = 158
+            orif op == "GeStr":
+                cs = 157
+            self.a.bytes([72, 133, 192, 15, cs, 192, 72, 15, 182, 192])
         else:
             cc = 148
             if op == "NeI" or op == "NeB":
@@ -383,24 +1313,150 @@ class Gen:
                 cc = 157
             self.a.bytes([72, 57, 200, 15, cc, 192, 72, 15, 182, 192])
 
+    // append the value v (or the address of an aggregate) to the list `name` of elements of type `ty`
+    make emit_append(self, name: string, v: V, ty: string):
+        ew = self.words(ty)
+        self.uniq += 1
+        la = self.key("ap.a." + str(self.uniq))
+        ld = self.key("ap.d." + str(self.uniq))
+        lh = self.key("ap.h." + str(self.uniq))
+        self.hdr(name)
+        // grow when len >= cap: new capacity = 1 or 2 * cap, copy the elements, keep the new block
+        self.a.bytes([72, 139, 3, 72, 139, 75, 8, 72, 57, 200])
+        self.a.jb(la)
+        self.a.bytes([72, 139, 67, 8, 72, 133, 192])
+        self.a.jnz(ld)
+        self.a.mov_rax_imm(1)
+        self.a.jmp(lh)
+        self.a.label(ld)
+        self.a.bytes([72, 1, 192])
+        self.a.label(lh)
+        self.a.bytes([72, 137, 67, 8])
+        if ew == 1:
+            self.a.bytes([72, 193, 224, 3])
+        else:
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * ew)
+        self.a.call("__alloc")
+        self.a.bytes([72, 137, 194, 72, 137, 199, 72, 139, 115, 16, 72, 139, 11])
+        if ew == 1:
+            self.a.bytes([72, 193, 225, 3])
+        else:
+            self.a.bytes([72, 105, 201])
+            self.a.u32(8 * ew)
+        self.a.bytes([243, 164, 72, 139, 67, 16, 73, 137, 208])
+        self.a.call("__free")
+        self.a.bytes([76, 137, 67, 16])
+        self.a.label(la)
+        if native_scalar(ty):
+            self.load(v, 0)
+            self.a.bytes([72, 139, 75, 16, 72, 139, 19, 72, 137, 4, 209, 72, 131, 3, 1])
+        else:
+            // rdx = data + len * size, then copy (or zero) one element
+            self.a.bytes([72, 139, 19, 72, 105, 210])
+            self.a.u32(8 * ew)
+            self.a.bytes([72, 139, 75, 16, 72, 1, 202])
+            if self.is_zero(v):
+                self.zero_agg(ew)
+            else:
+                self.load(v, 0)
+                self.copy_agg(ew)
+            self.a.bytes([72, 131, 3, 1])
+
     make instr(self, i: Ins):
+        self.acc = self.acc_next
+        self.acc_next = ""
+        self.pending = self.fwd
+        self.fwd = ""
+        self.consumed = false
+        self.instr_body(i)
+        if len(self.pending) > 0 and not self.consumed:
+            print("native back end: internal error (a forwarded value was not used) in " + self.fname)
+            exit(1)
+
+    make instr_body(self, i: Ins):
         op = i.op
         if op == "Alloca":
-            self.slot_off("v:" + i.name)
-        orif op == "Store":
+            if native_list(i.ty):
+                self.list_off(i.name)
+            orif self.st_w.has(i.ty):
+                self.agg_off(i.name, self.st_w.get(i.ty))
+            else:
+                self.slot_off("v:" + i.name)
+        orif op == "Store" and self.agg_n.has(i.name):
+            // copy the words of an aggregate (a list header or a record) from the address in v1
             self.load(i.v1, 0)
+            self.hdr(i.name)
+            w = 0
+            while w < self.agg_n.get(i.name):
+                self.a.bytes([72, 139, 136])
+                self.a.u32(8 * w)
+                self.a.bytes([72, 137, 139])
+                self.a.u32(8 * w)
+                w += 1
+        orif op == "Store" and self.alias.has(i.name) and not self.agg_n.has(i.name):
+            self.load(i.v1, 0)
+            self.hdr(i.name)
+            self.a.bytes([72, 137, 3])
+        orif op == "Store":
+            self.load0(i.v1)
             self.a.store_rax(self.slot_off("v:" + i.name))
+            self.acc_next = "v:" + i.name
+        orif op == "Load" and self.alias.has(i.name) and not self.agg_n.has(i.name):
+            self.hdr(i.name)
+            self.a.bytes([72, 139, 3])
+            self.put_temp(i.dest)
+        orif op == "Load" and self.agg_n.has(i.name):
+            // an aggregate value is carried as the address of its words
+            self.hdr(i.name)
+            self.a.bytes([72, 137, 216])
+            self.put_temp(i.dest)
         orif op == "Load":
             self.a.load_rax(self.slot_off("v:" + i.name))
-            self.put_temp(i.dest)
+            self.put_temp_fwd(i.dest)
         orif op == "BinOp":
-            self.load(i.v1, 0)
-            self.load(i.v2, 1)
-            self.binop(i.name)
-            self.put_temp(i.dest)
+            self.load0(i.v1)
+            done = false
+            if i.v2.k == "I" and i.v2.i >= -2147483648 and i.v2.i <= 2147483647:
+                o2 = i.name
+                opb = 0
+                if o2 == "AddI":
+                    opb = 5
+                orif o2 == "SubI":
+                    opb = 45
+                orif o2 == "AndI":
+                    opb = 37
+                orif o2 == "OrI":
+                    opb = 13
+                orif o2 == "XorI":
+                    opb = 53
+                if opb > 0:
+                    self.a.bytes([72, opb])
+                    self.a.u32(i.v2.i)
+                    done = true
+                orif o2 == "MulI":
+                    self.a.bytes([72, 105, 192])
+                    self.a.u32(i.v2.i)
+                    done = true
+            if not done:
+                self.load(i.v2, 1)
+                self.binop(i.name)
+            self.put_temp_fwd(i.dest)
         orif op == "Neg":
             self.load(i.v1, 0)
-            self.a.bytes([72, 247, 216])
+            if i.ty == "f64":
+                self.a.mov_rcx_imm(0 - 9223372036854775807 - 1)
+                self.a.bytes([72, 49, 200])
+            else:
+                self.a.bytes([72, 247, 216])
+            self.put_temp(i.dest)
+        orif op == "IntToFloat":
+            self.load(i.v1, 0)
+            self.a.bytes([242, 72, 15, 42, 192, 102, 72, 15, 126, 192])
+            self.put_temp(i.dest)
+        orif op == "FloatToInt":
+            self.load(i.v1, 0)
+            self.a.bytes([102, 72, 15, 110, 192, 242, 72, 15, 44, 192])
             self.put_temp(i.dest)
         orif op == "Not":
             self.load(i.v1, 0)
@@ -409,18 +1465,117 @@ class Gen:
         orif op == "Call":
             k = len(i.vals) - 1
             while k >= 0:
-                self.load(i.vals[k], 0)
+                if k == len(i.vals) - 1:
+                    self.load0(i.vals[k])
+                else:
+                    self.load(i.vals[k], 0)
                 self.a.push_rax()
                 k -= 1
             self.a.call(i.name)
             if len(i.vals) > 0:
                 self.a.bytes([72, 129, 196])
                 self.a.u32(8 * len(i.vals))
+            self.put_temp_fwd(i.dest)
+        orif op == "FnAddr":
+            // a closure block that holds only the code address of the wrapper function
+            self.a.mov_rax_imm(8)
+            self.a.call("__alloc")
+            self.a.lea_fn_rcx(i.name)
+            self.a.bytes([72, 137, 8])
             self.put_temp(i.dest)
+        orif op == "MkClosure":
+            // [code address, captured values...] on the heap
+            self.a.mov_rax_imm(8 * (len(i.vals) + 1))
+            self.a.call("__alloc")
+            self.a.bytes([72, 137, 195])
+            self.a.lea_fn_rcx(i.name)
+            self.a.bytes([72, 137, 11])
+            k = 0
+            while k < len(i.vals):
+                self.load(i.vals[k], 0)
+                self.a.bytes([72, 137, 131])
+                self.a.u32(8 * (k + 1))
+                k += 1
+            self.a.bytes([72, 137, 216])
+            self.put_temp(i.dest)
+        orif op == "EnvLoad":
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 128])
+            self.a.u32(8 * (i.pos + 1))
+            self.put_temp(i.dest)
+        orif op == "CallInd":
+            k = len(i.vals) - 1
+            while k >= 0:
+                self.load(i.vals[k], 0)
+                self.a.push_rax()
+                k -= 1
+            self.load(i.v1, 0)
+            self.a.push_rax()
+            self.a.bytes([72, 139, 0, 255, 208, 72, 129, 196])
+            self.a.u32(8 * (len(i.vals) + 1))
+            self.put_temp(i.dest)
+        orif op == "Spawn":
+            // clone a thread: its own 16 MiB slice of the arena (stack at the top, heap below), a cell for its id that
+            // the kernel clears at exit (CLONE_CHILD_CLEARTID) so that ThreadJoin can wait on it with a futex
+            self.uniq += 1
+            lp = self.key("sp.p." + str(self.uniq))
+            self.load(i.v1, 0)
+            self.a.bytes([72, 137, 195])
+            self.a.mov_rax_imm(16777216)
+            self.a.call("__alloc")
+            self.a.bytes([73, 137, 193])
+            self.a.mov_rax_imm(8)
+            self.a.call("__alloc")
+            self.a.bytes([72, 137, 194, 73, 137, 194, 191, 0, 15, 53, 0, 73, 141, 177])
+            self.a.u32(16777200)
+            self.a.bytes([69, 49, 192, 184, 56, 0, 0, 0, 15, 5, 72, 133, 192])
+            self.a.jnz(lp)
+            self.a.bytes([77, 137, 207, 77, 141, 177])
+            self.a.u32(14680064)
+            self.a.bytes([83])
+            self.a.call(i.name)
+            self.a.bytes([72, 131, 196, 8, 49, 255, 184, 60, 0, 0, 0, 15, 5])
+            self.a.label(lp)
+            self.a.bytes([72, 137, 208])
+            self.put_temp(i.dest)
+        orif op == "ThreadJoin":
+            self.uniq += 1
+            lj = self.key("tj.l." + str(self.uniq))
+            ldn = self.key("tj.d." + str(self.uniq))
+            self.load(i.v1, 0)
+            self.a.bytes([72, 137, 195])
+            self.a.label(lj)
+            self.a.bytes([139, 19, 133, 210])
+            self.a.jz(ldn)
+            self.a.bytes([72, 137, 223, 49, 246, 69, 49, 210, 184, 202, 0, 0, 0, 15, 5])
+            self.a.jmp(lj)
+            self.a.label(ldn)
+        orif op == "CallAgg":
+            k = len(i.vals) - 1
+            while k >= 0:
+                self.load(i.vals[k], 0)
+                self.a.push_rax()
+                k -= 1
+            self.hdr(i.name)
+            self.a.bytes([83])
+            self.a.call(i.n2)
+            self.a.bytes([72, 129, 196])
+            self.a.u32(8 * (len(i.vals) + 1))
+        orif op == "RetAgg":
+            self.hdr(i.name)
+            self.a.bytes([72, 137, 216, 72, 139, 149])
+            self.a.u32(16)
+            self.copy_agg(self.words(i.ty))
+            self.a.bytes([201, 195])
         orif op == "Print":
             self.load(i.v1, 0)
             if i.ty == "i64":
                 self.a.call("__print_int")
+            orif i.ty == "f64":
+                self.a.bytes([80])
+                self.a.call(fmt_name())
+                self.a.bytes([72, 131, 196, 8])
+                self.a.call("__print_str")
             orif i.ty == "str":
                 self.a.call("__print_str")
             else:
@@ -435,18 +1590,452 @@ class Gen:
                 self.a.lea_data(self.str_off("true"))
                 self.a.label(le)
                 self.a.call("__print_str")
+        orif op == "ListInit":
+            ew = self.words(i.ty)
+            n = len(i.vals)
+            cnt = n
+            if cnt < 1:
+                cnt = 1
+            self.a.mov_rax_imm(8 * ew * cnt)
+            self.a.call("__alloc")
+            self.hdr(i.name)
+            self.a.bytes([72, 137, 67, 16])
+            k = 0
+            while k < n:
+                if native_scalar(i.ty):
+                    self.load(i.vals[k], 0)
+                    self.a.bytes([72, 139, 75, 16, 72, 137, 129])
+                    self.a.u32(8 * k)
+                else:
+                    // an aggregate element: lea rdx, [data + k * size]
+                    self.a.bytes([72, 139, 83, 16, 72, 141, 146])
+                    self.a.u32(8 * ew * k)
+                    if self.is_zero(i.vals[k]):
+                        self.zero_agg(ew)
+                    else:
+                        self.load(i.vals[k], 0)
+                        self.copy_agg(ew)
+                k += 1
+            self.a.mov_rax_imm(n)
+            self.a.bytes([72, 137, 3, 72, 137, 67, 8])
+        orif op == "AddrOf":
+            if self.lists.has(i.name) or self.alias.has(i.name) or self.agg_n.has(i.name):
+                self.hdr(i.name)
+                self.a.bytes([72, 137, 216])
+            else:
+                idx3 = -1
+                j3 = 0
+                while j3 < len(self.pnames):
+                    if self.pnames[j3] == i.name:
+                        idx3 = j3
+                    j3 += 1
+                if idx3 >= 0:
+                    self.a.bytes([72, 141, 133])
+                    self.a.u32(16 + 8 * idx3)
+                else:
+                    self.a.bytes([72, 141, 133])
+                    self.a.u32(self.slot_off("v:" + i.name))
+            self.put_temp(i.dest)
+        orif op == "InitAggregate":
+            self.hdr(i.name)
+            k3 = 0
+            while k3 < len(i.vals):
+                fkey = i.lay.name + "." + str(k3)
+                fo = self.st_off.get(fkey)
+                fw = self.st_off.get(fkey + "w")
+                if self.st_off.get(fkey + "s") == 1:
+                    self.load(i.vals[k3], 0)
+                    self.a.bytes([72, 137, 131])
+                    self.a.u32(8 * fo)
+                else:
+                    self.a.bytes([72, 141, 147])
+                    self.a.u32(8 * fo)
+                    if self.is_zero(i.vals[k3]):
+                        self.zero_agg(fw)
+                    else:
+                        self.load(i.vals[k3], 0)
+                        self.copy_agg(fw)
+                k3 += 1
+        orif op == "FieldGet":
+            self.hdr(i.name)
+            if native_scalar(i.ty):
+                self.a.bytes([72, 139, 131])
+            else:
+                // an aggregate field is carried as its address
+                self.a.bytes([72, 141, 131])
+            self.a.u32(8 * self.st_off.get(i.fb.name + "." + str(i.pos)))
+            self.put_temp(i.dest)
+        orif op == "FieldSet":
+            if native_scalar(i.ty):
+                self.load(i.v1, 0)
+                self.hdr(i.name)
+                self.a.bytes([72, 137, 131])
+                self.a.u32(8 * self.st_off.get(i.fb.name + "." + str(i.pos)))
+            else:
+                fw2 = self.words(i.ty)
+                if self.is_zero(i.v1):
+                    self.hdr(i.name)
+                else:
+                    self.load(i.v1, 0)
+                    self.hdr(i.name)
+                self.a.bytes([72, 141, 147])
+                self.a.u32(8 * self.st_off.get(i.fb.name + "." + str(i.pos)))
+                if self.is_zero(i.v1):
+                    self.zero_agg(fw2)
+                else:
+                    self.copy_agg(fw2)
+        orif op == "FieldAlias":
+            // the address of a field (a nested list or record, or a scalar to read / write through the alias)
+            self.hdr(i.n2)
+            self.a.bytes([72, 141, 131])
+            self.a.u32(8 * self.st_off.get(i.fb.name + "." + str(i.pos)))
+            self.a.store_rax(self.slot_off("a:" + i.name))
+            self.alias.set(i.name, 1)
+            if not native_scalar(i.ty):
+                self.agg_n.set(i.name, self.words(i.ty))
+        orif op == "PtrCast":
+            self.load(i.v1, 0)
+            self.put_temp(i.dest)
+        orif op == "ToStr":
+            self.load(i.v1, 0)
+            if i.ty == "f64":
+                self.a.bytes([80])
+                self.a.call(fmt_name())
+                self.a.bytes([72, 131, 196, 8])
+            orif i.ty == "bool":
+                self.uniq += 1
+                lt = self.key("ts.t." + str(self.uniq))
+                ls = self.key("ts.d." + str(self.uniq))
+                self.a.bytes([72, 133, 192])
+                self.a.jnz(lt)
+                self.a.lea_data(self.str_off("false"))
+                self.a.jmp(ls)
+                self.a.label(lt)
+                self.a.lea_data(self.str_off("true"))
+                self.a.label(ls)
+            else:
+                self.a.call("__tostr_int")
+            self.put_temp(i.dest)
+        orif op == "Substr":
+            self.load(i.v3, 0)
+            self.a.bytes([72, 137, 194])
+            self.load(i.v2, 0)
+            self.a.bytes([72, 137, 193])
+            self.load(i.v1, 0)
+            self.a.call("__substr")
+            self.put_temp(i.dest)
+        orif op == "ListLen":
+            self.hdr(i.name)
+            self.a.bytes([72, 139, 3])
+            self.put_temp(i.dest)
+        orif op == "ListAppend":
+            self.emit_append(i.name, i.v1, i.ty)
+        orif op == "ListInsert" and not native_scalar(i.ty):
+            ew = self.words(i.ty)
+            tmp = self.agg_tmp(ew)
+            self.emit_append(i.name, i.v2, i.ty)
+            // tmp := the new last element; shift [index, last) up by one element; element[index] := tmp
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 255, 201, 72, 139, 83, 16, 73, 137, 192, 73, 137, 209, 73, 137, 202, 72, 137, 200, 72, 105, 192])
+            self.a.u32(8 * ew)
+            self.a.bytes([72, 1, 208, 72, 141, 149])
+            self.a.u32(tmp)
+            self.copy_agg(ew)
+            self.a.bytes([76, 137, 209, 76, 41, 193, 72, 105, 201])
+            self.a.u32(8 * ew)
+            self.a.bytes([76, 137, 192, 72, 105, 192])
+            self.a.u32(8 * ew)
+            self.a.bytes([76, 1, 200, 72, 141, 116, 8, 255, 72, 141, 190])
+            self.a.u32(8 * ew)
+            self.a.bytes([253, 243, 164, 252, 72, 137, 194, 72, 141, 133])
+            self.a.u32(tmp)
+            self.copy_agg(ew)
+        orif op == "ListRemove" and not native_scalar(i.ty):
+            ew = self.words(i.ty)
+            tmp = self.agg_tmp(ew)
+            self.uniq += 1
+            lr = self.key("rm.ok." + str(self.uniq))
+            self.hdr(i.name)
+            if i.flag:
+                self.load(i.v1, 0)
+            else:
+                self.a.bytes([72, 139, 3, 72, 255, 200])
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lr)
+            self.a.call("__bounds_fail")
+            self.a.label(lr)
+            // tmp := element[index]; shift the following elements down by one; len -= 1; the result is tmp
+            self.a.bytes([73, 137, 192, 72, 139, 83, 16, 73, 137, 209, 72, 105, 192])
+            self.a.u32(8 * ew)
+            self.a.bytes([76, 1, 200, 73, 137, 194, 72, 141, 149])
+            self.a.u32(tmp)
+            self.copy_agg(ew)
+            self.a.bytes([72, 139, 11, 76, 41, 193, 72, 255, 201, 72, 105, 201])
+            self.a.u32(8 * ew)
+            self.a.bytes([76, 137, 215, 72, 141, 183])
+            self.a.u32(8 * ew)
+            self.a.bytes([243, 164, 72, 255, 11, 72, 141, 133])
+            self.a.u32(tmp)
+            self.put_temp(i.dest)
+        orif op == "ListIndexGet" and not native_scalar(i.ty):
+            // an aggregate element is read as a copy in the frame (its address is the value)
+            ew = self.words(i.ty)
+            tmp = self.agg_tmp(ew)
+            self.uniq += 1
+            lo4 = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo4)
+            self.a.call("__bounds_fail")
+            self.a.label(lo4)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * ew)
+            self.a.bytes([72, 139, 75, 16, 72, 1, 200, 72, 141, 149])
+            self.a.u32(tmp)
+            self.copy_agg(ew)
+            self.a.bytes([72, 141, 133])
+            self.a.u32(tmp)
+            self.put_temp(i.dest)
+        orif op == "ListInsert":
+            self.emit_append(i.name, i.v2, i.ty)
+            // move the new last element to the index, shifting the others up by one (a backward move)
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 255, 201, 72, 139, 83, 16, 76, 139, 4, 202, 72, 141, 60, 194, 72, 41, 193, 72, 193, 225, 3])
+            self.a.bytes([72, 141, 116, 15, 255, 72, 141, 126, 8, 253, 243, 164, 252])
+            self.a.bytes([72, 141, 60, 194, 76, 137, 7])
+        orif op == "ListRemove":
+            self.uniq += 1
+            lr = self.key("rm.ok." + str(self.uniq))
+            self.hdr(i.name)
+            if i.flag:
+                self.load(i.v1, 0)
+            else:
+                self.a.bytes([72, 139, 3, 72, 255, 200])
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lr)
+            self.a.call("__bounds_fail")
+            self.a.label(lr)
+            self.a.bytes([72, 139, 83, 16, 72, 141, 60, 194, 76, 139, 7, 72, 141, 119, 8, 72, 139, 11, 72, 41, 193, 72, 255, 201, 72, 193, 225, 3, 243, 164, 72, 255, 11, 76, 137, 192])
+            self.put_temp(i.dest)
+        orif op == "ReadFile":
+            self.load(i.v1, 0)
+            self.a.call("__read_file")
+            self.put_temp(i.dest)
+        orif op == "WriteFile":
+            self.load(i.v1, 0)
+            self.load(i.v2, 1)
+            self.a.call("__write_file")
+            self.put_temp(i.dest)
+        orif op == "ArgCount":
+            self.a.bytes([76, 137, 224, 72, 255, 200])
+            self.put_temp(i.dest)
+        orif op == "Arg":
+            self.uniq += 1
+            la2 = self.key("arg.ok." + str(self.uniq))
+            self.load(i.v1, 0)
+            self.a.bytes([76, 137, 225, 72, 255, 201, 72, 57, 200])
+            self.a.jb(la2)
+            self.a.call("__arg_fail")
+            self.a.label(la2)
+            self.a.bytes([73, 139, 68, 197, 8])
+            self.put_temp(i.dest)
+        orif op == "ListClear":
+            self.hdr(i.name)
+            self.a.bytes([72, 199, 3, 0, 0, 0, 0])
+        orif op == "Alloc":
+            self.a.mov_rax_imm(8 * self.words(i.ty))
+            self.a.call("__alloc")
+            self.put_temp(i.dest)
+        orif op == "AllocN":
+            self.load(i.v1, 0)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * self.words(i.ty))
+            self.a.call("__alloc")
+            self.put_temp(i.dest)
+        orif op == "Free":
+            self.load(i.v1, 0)
+            self.a.call("__free")
+        orif op == "Realloc":
+            // the old block stays in r10 (the allocator clobbers r8), the new size in bytes in r9
+            self.uniq += 1
+            ld2 = self.key("ra.d." + str(self.uniq))
+            lm = self.key("ra.m." + str(self.uniq))
+            self.load(i.v1, 0)
+            self.a.bytes([73, 137, 194])
+            self.load(i.v2, 0)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * self.words(i.ty))
+            self.a.bytes([73, 137, 193])
+            self.a.call("__alloc")
+            self.a.bytes([77, 133, 210])
+            self.a.jz(ld2)
+            self.a.bytes([73, 139, 74, 240, 76, 57, 201])
+            self.a.jbe(lm)
+            self.a.bytes([76, 137, 201])
+            self.a.label(lm)
+            self.a.bytes([72, 137, 199, 76, 137, 214, 243, 164, 73, 137, 193, 76, 137, 208])
+            self.a.call("__free")
+            self.a.bytes([76, 137, 200])
+            self.a.label(ld2)
+            self.put_temp(i.dest)
+        orif op == "CopyN":
+            self.uniq += 1
+            lf = self.key("cp.f." + str(self.uniq))
+            le = self.key("cp.e." + str(self.uniq))
+            self.load(i.v3, 0)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * self.words(i.ty))
+            self.a.bytes([72, 137, 193])
+            self.load(i.v2, 0)
+            self.a.bytes([72, 137, 198])
+            self.load(i.v1, 0)
+            self.a.bytes([72, 137, 199, 72, 57, 247])
+            self.a.jbe(lf)
+            self.a.bytes([72, 141, 116, 14, 255, 72, 141, 124, 15, 255, 253, 243, 164, 252])
+            self.a.jmp(le)
+            self.a.label(lf)
+            self.a.bytes([243, 164])
+            self.a.label(le)
+        orif op == "ZeroN":
+            self.load(i.v2, 0)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * self.words(i.ty))
+            self.a.bytes([72, 137, 193])
+            self.load(i.v1, 0)
+            self.a.bytes([72, 137, 199, 49, 192, 243, 170])
+        orif op == "PtrLoad":
+            self.load(i.v1, 0)
+            if native_scalar(i.ty):
+                self.a.bytes([72, 139, 0])
+            self.put_temp(i.dest)
+        orif op == "PtrStore":
+            if native_scalar(i.ty):
+                self.load(i.v1, 0)
+                self.load(i.v2, 1)
+                self.a.bytes([72, 137, 8])
+            else:
+                self.load(i.v2, 0)
+                self.load(i.v1, 1)
+                self.a.bytes([72, 137, 202])
+                self.copy_agg(self.words(i.ty))
+        orif op == "PtrOffset":
+            self.load(i.v1, 0)
+            self.load(i.v2, 1)
+            if i.flag:
+                self.a.bytes([72, 247, 217])
+            self.a.bytes([72, 105, 201])
+            self.a.u32(8 * self.words(i.ty))
+            self.a.bytes([72, 1, 200])
+            self.put_temp(i.dest)
+        orif op == "PtrEq":
+            self.load(i.v1, 0)
+            self.load(i.v2, 1)
+            cc = 148
+            if i.flag:
+                cc = 149
+            self.a.bytes([72, 57, 200, 15, cc, 192, 72, 15, 182, 192])
+            self.put_temp(i.dest)
+        orif op == "PtrToInt" or op == "IntToPtr":
+            self.load(i.v1, 0)
+            self.put_temp(i.dest)
+        orif op == "PtrAlias":
+            idx2 = -1
+            j2 = 0
+            while j2 < len(self.pnames):
+                if self.pnames[j2] == i.n2:
+                    idx2 = j2
+                j2 += 1
+            if idx2 >= 0:
+                self.a.load_rax(16 + 8 * idx2)
+            else:
+                self.a.load_rax(self.slot_off("v:" + i.n2))
+            self.a.store_rax(self.slot_off("a:" + i.name))
+            self.alias.set(i.name, 1)
+            if not native_scalar(i.ty):
+                self.agg_n.set(i.name, self.words(i.ty))
+        orif op == "ListIndexGet":
+            self.uniq += 1
+            lo = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo)
+            self.a.call("__bounds_fail")
+            self.a.label(lo)
+            self.a.bytes([72, 139, 75, 16, 72, 139, 4, 193])
+            self.put_temp(i.dest)
+        orif op == "ListIndexSet":
+            ew = self.words(i.ty)
+            self.uniq += 1
+            lo2 = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo2)
+            self.a.call("__bounds_fail")
+            self.a.label(lo2)
+            if native_scalar(i.ty):
+                self.a.bytes([72, 137, 194])
+                self.load(i.v2, 0)
+                self.a.bytes([72, 139, 75, 16, 72, 137, 4, 209])
+            else:
+                // rdx = data + index * size, then copy (or zero) the element
+                self.a.bytes([72, 105, 192])
+                self.a.u32(8 * ew)
+                self.a.bytes([72, 139, 75, 16, 72, 1, 200, 72, 137, 194])
+                if self.is_zero(i.v2):
+                    self.zero_agg(ew)
+                else:
+                    self.load(i.v2, 0)
+                    self.copy_agg(ew)
+        orif op == "ListElemAlias":
+            ew = self.words(i.ty)
+            self.uniq += 1
+            lo3 = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.n2)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo3)
+            self.a.call("__bounds_fail")
+            self.a.label(lo3)
+            self.a.bytes([72, 105, 192])
+            self.a.u32(8 * ew)
+            self.a.bytes([72, 139, 75, 16, 72, 1, 200])
+            self.a.store_rax(self.slot_off("a:" + i.name))
+            self.alias.set(i.name, 1)
+            if not native_scalar(i.ty):
+                self.agg_n.set(i.name, ew)
+        orif op == "CharAt":
+            self.load(i.v1, 0)
+            self.load(i.v2, 1)
+            self.a.bytes([15, 182, 4, 8])
+            self.put_temp(i.dest)
+        orif op == "StrLen":
+            // rcx walks to the NUL byte; the length is rcx - start
+            self.load(i.v1, 0)
+            self.a.bytes([72, 137, 193, 128, 57, 0, 116, 5, 72, 255, 193, 235, 246, 72, 41, 193, 72, 137, 200])
+            self.put_temp(i.dest)
         orif op == "Label":
             self.a.label(self.key(i.name))
         orif op == "Jump":
-            self.a.jmp(self.key(i.name))
+            if self.next_label != i.name:
+                self.a.jmp(self.key(i.name))
         orif op == "Branch":
-            self.load(i.v1, 0)
+            self.load0(i.v1)
             self.a.bytes([72, 133, 192])
-            self.a.jnz(self.key(i.name))
-            self.a.jmp(self.key(i.n2))
+            if self.next_label == i.name:
+                self.a.jz(self.key(i.n2))
+            orif self.next_label == i.n2:
+                self.a.jnz(self.key(i.name))
+            else:
+                self.a.jnz(self.key(i.name))
+                self.a.jmp(self.key(i.n2))
         orif op == "Return":
             if i.flag:
-                self.load(i.v1, 0)
+                self.load0(i.v1)
             else:
                 self.a.bytes([49, 192])
             self.a.bytes([201, 195])
@@ -458,8 +2047,27 @@ class Gen:
 
 make native_emit_fn(g: Gen, f: IrFn):
     g.slots = StrMap_int()
+    g.lists = StrMap_int()
+    g.agg_n = StrMap_int()
+    g.alias = StrMap_int()
     g.nslots = 0
     g.pnames = f.pnames
+    if f.has_sret:
+        // the caller passes the address of the destination as the first (hidden) argument
+        g.pnames = ["__ret"]
+        for pn in f.pnames:
+            append(g.pnames, pn)
+    // aggregate parameters arrive as the address of the caller's list header / record: how many words it has
+    pk = 0
+    while pk < len(f.pnames):
+        pt = f.ptys[pk]
+        if native_list_ptr(pt):
+            g.agg_n.set(f.pnames[pk], 3)
+        orif g.st_w.has(pt):
+            g.agg_n.set(f.pnames[pk], g.st_w.get(pt))
+        orif len(pt) >= 6 and starts_with(pt, "ptr<") and g.st_w.has(substr(pt, 4, len(pt) - 1)):
+            g.agg_n.set(f.pnames[pk], g.st_w.get(substr(pt, 4, len(pt) - 1)))
+        pk += 1
     g.fname = f.name
     append(g.a.fn_names, f.name)
     append(g.a.fn_starts, g.a.here())
@@ -468,8 +2076,39 @@ make native_emit_fn(g: Gen, f: IrFn):
     frame_pos = g.a.here()
     g.a.u32(0)
     body = native_fold(f.body)
-    for i in body:
-        g.instr(i)
+    ukeys: [string] = []
+    g.uses = count_uses(body, ukeys)
+    g.loads = StrMap_int()
+    g.acc = ""
+    g.acc_next = ""
+    g.fwd = ""
+    g.pending = ""
+    g.consumed = false
+    g.next_ins = mk_ins("Label")
+    bi = 0
+    bn = len(body)
+    while bi < bn:
+        g.next_label = ""
+        g.next2_label = ""
+        g.have_next = false
+        if bi + 1 < bn:
+            g.next_ins = body[bi + 1]
+            g.have_next = true
+            if body[bi + 1].op == "Label":
+                g.next_label = body[bi + 1].name
+        if bi + 2 < bn and body[bi + 2].op == "Label":
+            g.next2_label = body[bi + 2].name
+        if bi + 1 < bn and g.fuse_ok(body[bi], body[bi + 1]):
+            g.emit_fused(body[bi], body[bi + 1], g.next2_label)
+            bi += 2
+        else:
+            g.instr(body[bi])
+            bi += 1
+    // the use counts decide which stores are skipped: they must equal what the emitter really read
+    for uk in ukeys:
+        if g.loads.get(uk) != g.uses.get(uk):
+            print("native back end: internal error (operand count mismatch for t" + uk + ") in " + f.name)
+            exit(1)
     g.a.bytes([49, 192, 201, 195])
     size = 8 * g.nslots
     size = (size + 15) / 16 * 16
@@ -575,11 +2214,34 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
     g.a = Asm()
     g.a.labels = StrMap_int()
     g.strs = StrMap_int()
+    g.st_w = StrMap_int()
+    g.st_off = StrMap_int()
+    native_struct_tables(prog, g.st_w, g.st_off)
     main_returns = false
     for f in prog.fns:
         if f.name == "main" and f.ret != "void":
             main_returns = true
-    // entry point: _start
+    uses_heap = false
+    uses_rt = false
+    for hf in prog.fns:
+        for hi in hf.body:
+            if hi.op == "ListInit" or hi.op == "ListAppend" or hi.op == "ToStr" or hi.op == "Substr" or hi.op == "Alloc" or hi.op == "AllocN" or hi.op == "Realloc" or hi.op == "ListInsert" or hi.op == "FnAddr" or hi.op == "MkClosure" or hi.op == "Spawn":
+                uses_heap = true
+            if hi.op == "BinOp" and hi.name == "ConcatStr":
+                uses_heap = true
+            if hi.op == "BinOp" and ends_with(hi.name, "Str"):
+                uses_rt = true
+            if hi.op == "Arg" or hi.op == "WriteFile":
+                uses_rt = true
+            if hi.op == "Call" and (hi.name == "calloc" or hi.name == "strdup"):
+                uses_heap = true
+            if hi.op == "ReadFile":
+                uses_heap = true
+    uses_rt = uses_rt or uses_heap
+    // entry point: _start. r12 = argc, r13 = &argv[0] (kept for the whole run)
+    g.a.bytes([76, 139, 36, 36, 76, 141, 108, 36, 8])
+    if uses_heap:
+        g.a.bytes(rt_start_heap())
     g.a.call("main")
     if main_returns:
         g.a.bytes([72, 137, 199])
@@ -592,6 +2254,48 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
     append(g.a.fn_names, "__print_str")
     append(g.a.fn_starts, g.a.here())
     g.a.bytes(rt_print_str())
+    if uses_rt:
+        append(g.a.fn_names, "__alloc")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_alloc())
+        append(g.a.fn_names, "__free")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_free())
+        append(g.a.fn_names, "__bounds_fail")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_bounds_fail())
+        append(g.a.fn_names, "__arg_fail")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_arg_fail())
+        append(g.a.fn_names, "__read_file")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_read_file())
+        append(g.a.fn_names, "__write_file")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_write_file())
+        append(g.a.fn_names, "__concat")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_concat())
+        append(g.a.fn_names, "__strcmp")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_strcmp())
+        append(g.a.fn_names, "__tostr_int")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_tostr_int())
+        append(g.a.fn_names, "__substr")
+        append(g.a.fn_starts, g.a.here())
+        g.a.bytes(rt_substr())
+    exs = StrMap_int()
+    for en in prog.ex_names:
+        exs.set(en, 1)
+    used_ex = StrMap_int()
+    for xf in prog.fns:
+        for xi in xf.body:
+            if xi.op == "Call" and exs.has(xi.name) and not used_ex.has(xi.name):
+                used_ex.set(xi.name, 1)
+                append(g.a.fn_names, xi.name)
+                append(g.a.fn_starts, g.a.here())
+                g.a.bytes(rt_extern(xi.name))
     for f2 in prog.fns:
         native_emit_fn(g, f2)
     // resolve jumps, calls and data references
@@ -618,6 +2322,20 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
     while k < len(g.a.data_fix_pos):
         g.a.patch32(g.a.data_fix_pos[k], len(g.a.code) + g.a.data_fix_off[k] - g.a.data_fix_pos[k] - 4)
         k += 1
+    // debugging aid: with KITE_NATIVE_MAP set, a `<output>.map` file lists "function address" for every function
+    if len(sys.getenv("KITE_NATIVE_MAP")) > 0:
+        ml: [string] = []
+        mk = 0
+        while mk < len(g.a.fn_names):
+            append(ml, g.a.fn_names[mk] + " " + str(4194304 + 120 + g.a.fn_starts[mk]))
+            mk += 1
+        write_file(out_path + ".map", join(ml, "\n") + "\n")
+        il: [string] = []
+        for df in prog.fns:
+            append(il, "fn " + df.name + " pnames=" + join(df.pnames, ",") + " ptys=" + join(df.ptys, ",") + " sret=" + df.sret)
+            for di in df.body:
+                append(il, "  " + di.op + " name=" + di.name + " n2=" + di.n2 + " ty=" + di.ty + " dest=" + str(di.dest) + " pos=" + str(di.pos))
+        write_file(out_path + ".ir", join(il, "\n") + "\n")
     image = elf_image(g.a, meta)
     tmp = out_path + ".b64"
     if not write_file(tmp, b64_of_bytes(image)):

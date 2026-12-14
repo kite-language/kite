@@ -1,0 +1,24 @@
+make main():
+    limbs: [int] = []
+    append(limbs, 7)
+    append(limbs, 3)
+    fmt_big_mul(limbs, 1220703125)
+    print(len(limbs))
+    print(limbs[0])
+    print(limbs[1])
+    print(fmt_big_digits(limbs))
+    parts: [string] = []
+    append(parts, "ab")
+    append(parts, "cd")
+    print(join(parts, ""))
+    nd: [int] = []
+    i = 0
+    while i < 6:
+        append(nd, 0)
+        i += 1
+    nd[5] = 9
+    print(nd[5])
+    out: [string] = []
+    append(out, "")
+    append(out, str(nd[0]))
+    print(join(out, "|"))

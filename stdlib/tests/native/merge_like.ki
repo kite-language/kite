@@ -1,0 +1,42 @@
+class Ast:
+    kinds: [string]
+    n: int
+
+class Loader:
+    ast: Ast
+    names: [string]
+    files: [string]
+    loaded: int
+
+class Merged:
+    ok: bool
+    root: int
+    ast: Ast
+    names: [string]
+    files: [string]
+    loaded: int
+
+make merge(a: string) -> Merged:
+    lo = Loader()
+    lo.ast = Ast()
+    append(lo.ast.kinds, "Program")
+    append(lo.names, a)
+    append(lo.files, a + ".ki")
+    lo.loaded = 2
+    out = Merged()
+    out.ast = lo.ast
+    out.root = 7
+    out.ok = true
+    out.names = lo.names
+    out.files = lo.files
+    out.loaded = lo.loaded
+    return out
+
+make main():
+    m = merge("demo")
+    print(m.ok)
+    print(m.root)
+    print(len(m.ast.kinds))
+    print(m.names[0])
+    print(m.files[0])
+    print(m.loaded)

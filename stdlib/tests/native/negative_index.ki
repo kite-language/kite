@@ -1,0 +1,4 @@
+make main():
+    xs = [1, 2, 3]
+    k = 0 - 2
+    print(xs[k])

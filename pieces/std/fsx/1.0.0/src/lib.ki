@@ -1,0 +1,21 @@
+// std.fsx -- file reading that reports failure (`Result<string, string>`), on top of std.fs.
+//
+//   use std.fsx
+//   r = fs_read_checked("notes.txt")
+//   if result_is_ok(r):
+//       print(result_unwrap(r))
+//   else:
+//       print(result_error(r))
+
+use std.sys
+use std.fs
+use std.result
+
+// Like fs_read, but a missing path or a directory is an error instead of an empty string.
+make fs_read_checked(path: string) -> Result<string, string>:
+    r = Result<string, string>()
+    if not sys_path_exists(path):
+        return result_err(r, f"cannot read {path}: no such file or directory")
+    if fs_is_dir(path):
+        return result_err(r, f"cannot read {path}: is a directory")
+    return result_ok(r, read_file(path))

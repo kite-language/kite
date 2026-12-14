@@ -1,0 +1,58 @@
+class Vec:
+    x: float
+    y: float
+
+make area(w: float, h: float) -> float:
+    return w * h
+
+make norm2(v: Vec) -> float:
+    return v.x * v.x + v.y * v.y
+
+make main():
+    print(3.5)
+    print(1.0 / 3.0)
+    print(area(2.5, 4.0))
+    print(0.1 + 0.2)
+    print(100000.0)
+    print(1234567.0)
+    print(0.0001)
+    print(0.00001234)
+    print(15000000000.0)
+    print(0.0025)
+    print(0.0 - 2.5)
+    a = 7
+    b = float_of(a) / 2.0
+    print(b)
+    print(int_of(b * 3.0))
+    print(int_of(0.0 - 2.9))
+    v = Vec()
+    v.x = 3.0
+    v.y = 4.0
+    print(norm2(v))
+    print(str(2.25) + "!")
+    print(f"{b} and {a}")
+    print(1.0 < 2.0)
+    print(2.0 < 1.0)
+    print(2.0 == 2.0)
+    print(2.0 != 2.0)
+    print(2.0 <= 2.0)
+    print(1.0 >= 2.0)
+    print(3.0 > 2.5)
+    xs = [1.5, 2.5, 3.5]
+    append(xs, 4.5)
+    t = 0.0
+    i = 0
+    while i < len(xs):
+        t = t + xs[i]
+        i = i + 1
+    print(t)
+    z = 0.0
+    print(1.0 / z)
+    print(0.0 - 1.0 / z)
+    nan = z / z
+    print(nan == nan)
+    print(nan != nan)
+    print(nan < 1.0)
+    print(-v.x)
+    print(123456789.0)
+    print(0.1)

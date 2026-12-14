@@ -44,3 +44,28 @@ Rules:
 - `?` can appear in an assignment, a call statement, a `return` or an `if` condition. It cannot be used in a loop condition, on the right of `and` / `or`
   (it might not run), or inside a lambda (`E0141`, `E0142`); anywhere else it is error `E0143`.
 - It is only a shortcut for an `if`: you can still look at `r.is_ok`, `r.value` and `r.error` yourself.
+
+## Nullable types: `int?`
+
+When a value may simply be missing (no error to explain), write `?` after its type. `int?` is an `Option<int>`:
+
+```kite
+make find(xs: [int], v: int) -> int?:
+    i = 0
+    for x in xs:
+        if x == v:
+            return i                  // a plain value is wrapped
+        i.incr()
+    return null                       // nothing found
+
+make main():
+    a = find([5, 6, 7], 6)
+    b = find([5, 6, 7], 9)
+    print(a ?? 0)                     // 1: `a ?? 0` is a unless it is null
+    print(b ?? 99)                    // 99
+    if b == null:
+        print("not found")
+    print(a.unwrap_or(1))             // also: a.unwrap(), a.is_some(), a.is_none(), a.value, a.has
+```
+
+A `T?` can be a parameter, a result, a record field (`age: int?`) or a local variable; plain `null` for pointers (`ptr<int>`) is unchanged.

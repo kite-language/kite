@@ -1,0 +1,9 @@
+make main():
+    n = arg_count()
+    print(n)
+    i = 0
+    while i < n:
+        print(arg(i))
+        print(len(arg(i)))
+        i += 1
+    print(arg(n))

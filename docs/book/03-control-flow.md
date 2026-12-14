@@ -47,5 +47,5 @@ work on the [roadmap](/project/roadmap/)). Report problems with return values (`
 
 ## Stopping the program
 
-`exit(code)` ends the process; `panic("message")` prints `panic: message` and exits with code 101;
+`exit(code)` ends the process; `panic("message")` prints `panic at main.ki:12: message` (the file and line of the call) and exits with code 101;
 `assert(condition, "why")` panics when the condition is false.

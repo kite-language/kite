@@ -1,0 +1,48 @@
+use std.iter
+
+make double(x: int) -> int:
+    return x * 2
+
+make apply(f: fn(int) -> int, v: int) -> int:
+    return f(v)
+
+make twice(f: fn(int) -> int, v: int) -> int:
+    return f(f(v))
+
+make adder(n: int) -> fn(int) -> int:
+    return |x: int| x + n
+
+make compose(f: fn(int) -> int, g: fn(int) -> int) -> fn(int) -> int:
+    return |x: int| g(f(x))
+
+make main():
+    k = 10
+    add_k = |x: int| x + k
+    print(apply(double, 4))
+    print(apply(add_k, 4))
+    print(add_k(1))
+    k = 99
+    print(add_k(1))
+    f = double
+    print(f(21))
+    print(twice(double, 5))
+    a5 = adder(5)
+    print(a5(1))
+    print(twice(a5, 1))
+    h = compose(double, a5)
+    print(h(10))
+    scale = 2.5
+    half = |x: float| x * scale
+    print(half(4.0))
+    msg = "hi "
+    greet = |s: string| msg + s
+    print(greet("kite"))
+    nums = [1, 2, 3, 4, 5]
+    print(len(iter.map(nums, |n| n * 10 + k)))
+    ys = iter.map(nums, |n| n * 10 + k)
+    print(ys[4])
+    zs = iter.filter(nums, |n| n % 2 == 1)
+    print(len(zs))
+    print(iter.reduce(nums, 0, |acc, n| acc + n))
+    say: fn(string) = |s| print(s)
+    say("done")

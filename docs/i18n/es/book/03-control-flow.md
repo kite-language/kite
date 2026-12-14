@@ -47,5 +47,5 @@ errores de la [hoja de ruta](/project/roadmap/)). Comunica los problemas con val
 
 ## Detener el programa
 
-`exit(code)` termina el proceso; `panic("mensaje")` imprime `panic: mensaje` y sale con el código 101;
+`exit(code)` termina el proceso; `panic("mensaje")` imprime `panic at main.ki:12: mensaje` (el archivo y la línea de la llamada) y sale con el código 101;
 `assert(condition, "por qué")` hace panic cuando la condición es falsa.

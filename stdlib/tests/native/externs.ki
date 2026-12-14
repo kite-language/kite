@@ -1,0 +1,47 @@
+use std.math
+use std.sys
+use std.fs
+
+make main():
+    xs = [0.1, 0.5, 1.0, 2.0, 3.14159, 10.0, 100.5, 0.0001, 1234.5678, 0.7071]
+    for x in xs:
+        print(math_sin(x))
+        print(math_cos(x))
+        print(math_tan(x))
+        print(math_exp(x))
+        print(math_log(x))
+        print(math_sqrt(x))
+        print(math_atan2(x, 2.0))
+        print(math_pow(x, 2.5))
+        print(math_floor(x))
+        print(math_ceil(x))
+        print(math_abs(0.0 - x))
+        print(math_round(x))
+    print(math_pow(0.0 - 2.0, 3.0))
+    print(math_pow(0.0 - 2.0, 4.0))
+    print(math_pow(0.0 - 8.0, 0.5))
+    print(math_pow(0.0, 2.0))
+    print(math_pow(2.0, 0.0 - 2.0))
+    print(math_pow(5.0, 0.0))
+    print(math_sqrt(0.0 - 1.0))
+    print(math_log(0.0 - 1.0))
+    print(math_log(0.0))
+    print(math_exp(1000.0))
+    print(math_exp(0.0 - 1000.0))
+    print(math_pi())
+    print(math_e())
+    print(sys_sh("exit 3"))
+    print(sys_sh("true"))
+    print(sys_path_exists("/tmp"))
+    print(sys_path_exists("/definitely/not/here"))
+    print(len(sys_getenv("HOME")) > 0)
+    print(len(sys_getenv("KITE_SURELY_NOT_SET_VAR")))
+    print(sys_pid() > 0)
+    print(sys_capture("echo hello"))
+    print(fs_exists("/tmp"))
+    d = "/tmp/kite_native_dir_test"
+    sys_sh("rm -rf " + d)
+    print(fs_exists(d))
+    sys_sh("mkdir " + d)
+    print(fs_exists(d))
+    print(sys_is_tty(99))

@@ -915,7 +915,8 @@ class Desugarer:
                 self.ast.nodes[e].text = name
             if self.sig_idx.has(name):
                 taken = self.ast.nodes[e].kids
-                self.ast.nodes[e].kids = self.normalize_call(name, self.sig_idx.get(name) - 1, taken, self.ast.nodes[e].span)
+                norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, taken, self.ast.nodes[e].span)
+                self.ast.nodes[e].kids = norm_kids
 
     // enum a variant belongs to ("" if `v` is not a data-enum variant)
     make variant_enum(self, v: string) -> string:
@@ -962,7 +963,8 @@ class Desugarer:
             self.become_call(e, name, ufcs)
             if self.sig_idx.has(name):
                 utaken = self.ast.nodes[e].kids
-                self.ast.nodes[e].kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken, span)
+                norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken, span)
+                self.ast.nodes[e].kids = norm_kids
             return
         owner = self.owner_of(cls, name)
         if len(owner) == 0 and self.sig_idx.has(name):
@@ -972,7 +974,8 @@ class Desugarer:
                 append(ufcs2, ua2)
             self.become_call(e, name, ufcs2)
             utaken2 = self.ast.nodes[e].kids
-            self.ast.nodes[e].kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken2, span)
+            norm_kids = self.normalize_call(name, self.sig_idx.get(name) - 1, utaken2, span)
+            self.ast.nodes[e].kids = norm_kids
             return
         if len(owner) == 0:
             self.err("E0106", f"class `{cls}` has no method `{name}`", span)
@@ -991,7 +994,8 @@ class Desugarer:
         self.become_call(e, target, full)
         if self.sig_idx.has(target):
             taken = self.ast.nodes[e].kids
-            self.ast.nodes[e].kids = self.normalize_call(target, self.sig_idx.get(target) - 1, taken, span)
+            norm_kids = self.normalize_call(target, self.sig_idx.get(target) - 1, taken, span)
+            self.ast.nodes[e].kids = norm_kids
 
     // positional + named arguments -> one value per parameter (defaults filled in, `*args` packed)
     make normalize_call(self, fname: string, sig: int, args: [int], span: Span) -> [int]:

@@ -1,0 +1,15 @@
+make main():
+    names = ["kite", "os"]
+    append(names, "boot")
+    i = 0
+    while i < len(names):
+        print(names[i])
+        i = i + 1
+    flags = [true, false]
+    append(flags, true)
+    j = 0
+    while j < len(flags):
+        print(flags[j])
+        j = j + 1
+    for n in names:
+        print(len(n))

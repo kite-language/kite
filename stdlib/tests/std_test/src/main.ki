@@ -6,6 +6,9 @@ use std.sha256
 use std.toml
 use std.json
 use std.fs
+use std.fsx
+use std.strings
+use std.result
 use std.process
 use std.args
 use std.time
@@ -57,6 +60,16 @@ make main():
     test_true(t, "write", fs_write(path_join(d, "f.txt"), "hello"))
     test_true(t, "append", fs_append(path_join(d, "f.txt"), " world"))
     test_eq_str(t, "read", fs_read(path_join(d, "f.txt")), "hello world")
+    rc = fs_read_checked(path_join(d, "f.txt"))
+    test_true(t, "read_checked ok", result_is_ok(rc))
+    test_eq_str(t, "read_checked value", result_unwrap(rc), "hello world")
+    sb = sb_new()
+    sb_add(sb, "ab")
+    sb_add(sb, "cde")
+    test_eq_str(t, "strbuf text", sb_str(sb), "abcde")
+    test_eq_int(t, "strbuf length", sb_len(sb), 5)
+    rm = fs_read_checked(path_join(d, "missing.txt"))
+    test_true(t, "read_checked missing is an error", result_is_err(rm))
     test_eq_int(t, "list", len(fs_list(d)), 1)
     fs_remove_all(d)
     test_false(t, "removed", fs_exists(d))

@@ -1,0 +1,20 @@
+use std.math
+
+make main():
+    seed = 987654321
+    i = 0
+    while i < 800:
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        a = float_of(seed % 2000000) / 1000.0 - 1000.0
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        b = float_of(seed % 20000) / 1000.0 + 0.001
+        print(math_sin(a))
+        print(math_cos(a))
+        print(math_tan(b))
+        print(math_exp(b - 10.0))
+        print(math_log(b))
+        print(math_sqrt(b))
+        print(math_atan2(a, b))
+        print(math_pow(b, a / 500.0))
+        print(a * math_sin(b) + math_cos(a) / b)
+        i += 1

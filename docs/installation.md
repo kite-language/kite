@@ -1,6 +1,23 @@
 # Installation
 
-Kite ships as one `kite` command. It needs a C toolchain (`clang`) to turn the generated LLVM IR into a program.
+Kite ships as one `kite` command. On Linux x86-64 it compiles with its own code generator (`--backend native`, the default): **no clang, no LLVM, no linker and no libc are needed**. Other targets (Windows, macOS, AArch64, RISC-V, WebAssembly) and programs linked with C libraries still use clang and LLVM.
+
+## From the release archive (Linux x86-64)
+
+```sh
+tar xzf kite-1.0.0-linux-x64.tar.gz && cd kite-1.0.0-linux-x64
+./install.sh
+```
+
+The installer shows the license and installs nothing until you type `yes`. It then asks what to install (compiler, standard library, community pieces, documentation, examples), where (default `~/.local`), whether to add `<prefix>/bin` to your `PATH`, and shows a summary to confirm. Before it writes anything it checks every file against `SHA256SUMS`.
+
+```sh
+./install.sh --list                                        # the components
+./install.sh --accept-license --yes --components compiler,std --prefix /opt/kite   # no questions (the flag is your acceptance)
+./install.sh --uninstall --prefix ~/.local                 # remove exactly what was installed (install-manifest.txt)
+```
+
+`scripts/make-installer.sh` builds the archive from a checkout (the shipped compiler is built natively, twice, and both binaries must be identical).
 
 ## Linux
 
@@ -41,7 +58,7 @@ kite run
 ## Pin a version or uninstall
 
 ```sh
-curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 0.7.0
+curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.0.0
 curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 ```
 

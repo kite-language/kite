@@ -23,7 +23,7 @@ use std.fmt
 use std.types
 
 make version_text() -> string:
-    return "0.7.0"
+    return "1.0.0"
 
 make usage() -> string:
     out = "The Kite programming language compiler and project manager\n\n"
@@ -183,6 +183,16 @@ make profile_label(release: bool) -> string:
         return "release [optimized]"
     return "dev [unoptimized]"
 
+
+// The native back end (no LLVM, no clang) is the default for ordinary executables built for the machine we run on (Linux x86-64);
+// every other target, and every program linked with C libraries, goes through LLVM.
+make native_by_default(mode: string, target: string, links: [string]) -> bool:
+    if mode != "exe" or len(links) > 0:
+        return false
+    if len(target) > 0:
+        return target == "x86_64-unknown-linux-gnu"
+    return trim(sys.capture("uname -s 2>/dev/null")) == "Linux" and trim(sys.capture("uname -m 2>/dev/null")) == "x86_64"
+
 make build_run(o: BuildOpts) -> string:
     p = project_discover(fs.cwd())
     r = prepare_deps(p, true)
@@ -232,10 +242,17 @@ make build_run(o: BuildOpts) -> string:
     cx.triple = triple
     shrink = o.storage or p.manifest.storage
     cx.storage = shrink
+    backend = o.backend
+    if backend == "":
+        backend = "llvm"
+        if native_by_default(mode, target, o.links):
+            backend = "native"
+    cx.checks = not o.release
+    cx.nativefmt = backend == "native"
     if mode == "exe":
         cx.fp_file = path.join(path.join(profile_dir, ".fingerprint"), p.manifest.name)
         cx.out_file = out_path
-        cx.flags = "kite " + version_text() + " opt=" + str(opt) + " target=" + triple + " storage=" + str(shrink) + " static=" + str(o.static_link) + " links=" + join(o.links, ",") + f" rt={o.runtime}{str(o.heap)}"
+        cx.flags = "kite " + version_text() + " opt=" + str(opt) + " target=" + triple + " storage=" + str(shrink) + " static=" + str(o.static_link) + " links=" + join(o.links, ",") + f" rt={o.runtime}{str(o.heap)} backend={backend}"
     start = time.now_ns()
     meta = pkg_signature(p.manifest, mode, triple, opt)
     heap = 0
@@ -255,12 +272,18 @@ make build_run(o: BuildOpts) -> string:
     header_path = ""
     if not c.fresh:
         fs.mkdir_all(profile_dir)
-        if mode == "exe" and o.backend == "native":
+        use_native = mode == "exe" and backend == "native"
+        if use_native:
             why = native_supported(c.prog)
             if len(why) > 0:
-                die(f"the native back end cannot compile this program yet ({why}); build without --backend native")
+                if o.backend == "native":
+                    die(f"the native back end cannot compile this program ({why}); build with --backend llvm")
+                use_native = false
+        if use_native:
             if not native_build(c.prog, out_path, meta):
                 die("the native back end failed to write the executable")
+            fs.mkdir_all(path.parent(cx.fp_file))
+            write_file(cx.fp_file, c.fingerprint)
         orif mode == "exe":
             out_path = build_from_ir(c.prog, out_path, opt, triple, "exe", o.static_link, o.links, meta, 0, shrink)
             fs.mkdir_all(path.parent(cx.fp_file))
@@ -374,7 +397,7 @@ make parse_build_args(a: Args, allow_all: bool) -> BuildOpts:
         orif f == "--backend" and allow_all:
             o.backend = a.value(f)
             if o.backend != "llvm" and o.backend != "native":
-                die("--backend expects `llvm` (default) or `native` (experimental x86-64 Linux, no clang)")
+                die("--backend expects `native` (default on Linux x86-64: Kite's own code generator, no clang) or `llvm`")
         orif f == "--runtime" and allow_all:
             o.runtime = a.value(f)
             if o.runtime != "core" and o.runtime != "none":

@@ -1,0 +1,38 @@
+use std.mem
+
+make main():
+    total = 0
+    i = 0
+    while i < 300000:
+        p = alloc_n(int, 1000)
+        *p = i
+        total = total + *p
+        free(p)
+        i += 1
+    print(total)
+    xs: [int] = []
+    j = 0
+    while j < 3000000:
+        append(xs, j)
+        j += 1
+    print(len(xs))
+    print(xs[2999999])
+    q = alloc_n(int, 4)
+    k = 0
+    while k < 4:
+        *(q + k) = k + 1
+        k += 1
+    r = realloc_n(q, 400000)
+    print(*(r + 3))
+    s = 0
+    n = 0
+    while n < 200000:
+        t = alloc_n(int, 3)
+        u = alloc_n(int, 40)
+        *t = n
+        *u = n
+        s = s + *t + *u
+        free(t)
+        free(u)
+        n += 1
+    print(s)

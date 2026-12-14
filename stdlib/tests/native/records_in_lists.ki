@@ -1,0 +1,60 @@
+class Pt:
+    x: int
+    y: int
+    tag: string
+
+class Box:
+    name: string
+    pts: [Pt]
+
+make sum_x(b: Box) -> int:
+    t = 0
+    i = 0
+    while i < len(b.pts):
+        p = b.pts[i]
+        t = t + p.x
+        i += 1
+    return t
+
+make mk(x: int, y: int, tag: string) -> Pt:
+    p = Pt()
+    p.x = x
+    p.y = y
+    p.tag = tag
+    return p
+
+make bump(n: int) -> int:
+    k = n
+    pk = &k
+    return 0
+
+make main():
+    b = Box()
+    b.name = "box"
+    append(b.pts, mk(1, 2, "a"))
+    append(b.pts, mk(10, 20, "b"))
+    append(b.pts, mk(100, 200, "c"))
+    print(sum_x(b))
+    first = b.pts[0]
+    print(first.tag)
+    insert(b.pts, 1, mk(5, 6, "ins"))
+    print(len(b.pts))
+    print(b.pts[1].tag)
+    print(b.pts[2].tag)
+    print(b.pts[3].tag)
+    gone = remove(b.pts, 0)
+    print(gone.tag)
+    print(len(b.pts))
+    print(b.pts[0].tag)
+    last = pop(b.pts)
+    print(last.tag)
+    print(len(b.pts))
+    append(b.pts, b.pts[0])
+    print(b.pts[2].tag)
+    print(b.pts[2].x)
+    n = 7
+    print(bump(n))
+    m = 5
+    pm = &m
+    *pm = *pm + 37
+    print(m)

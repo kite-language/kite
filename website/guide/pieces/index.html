@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.7.0</span>
+  <span class="ver">v1.0.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/pieces/" hreflang="en" lang="en">EN</a><a href="/fr/guide/pieces/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/pieces/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -38,6 +38,7 @@
 <li><a href="/guide/function-values/">Function values and lambdas</a></li>
 <li><a href="/guide/generics/">Generics</a></li>
 <li><a href="/guide/errors/">Errors: Result, Option and ?</a></li>
+<li><a href="/guide/threads/">Threads and channels</a></li>
 <li><a class="cur" aria-current="page" href="/guide/pieces/">Pieces (packages)</a></li>
 <li><a href="/guide/conditional/">Conditional compilation</a></li>
 <li><a href="/guide/memory/">Memory, pointers and threads</a></li>
@@ -134,7 +135,7 @@ from another piece is error <code>E0080</code>. The <a href="/reference/std-piec
 <p><code>upper</code> then stands for <code>strings.upper</code> in that file (a function of your own with the same name wins). Naming a function the piece
 does not have is error <code>E0128</code>. The qualified form <code>strings.upper(...)</code> always keeps working.</p>
 </article>
-<footer class="pager"><a class="prev" href="/guide/errors/"><small>Previous</small>← Errors: Result, Option and ?</a><a class="next" href="/guide/conditional/"><small>Next</small>Conditional compilation →</a></footer>
+<footer class="pager"><a class="prev" href="/guide/threads/"><small>Previous</small>← Threads and channels</a><a class="next" href="/guide/conditional/"><small>Next</small>Conditional compilation →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/book/07-pieces.md">Edit this page on GitHub</a></p>
 </main>
 <nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#two-kinds">Two kinds</a></li><li class="l2"><a href="#calling-pieces">Calling pieces</a></li><li class="l2"><a href="#managing-dependencies">Managing dependencies</a></li><li class="l2"><a href="#publishing">Publishing</a></li><li class="l2"><a href="#public-and-private-items">Public and private items</a></li><li class="l2"><a href="#importing-names">Importing names</a></li></ul></nav>

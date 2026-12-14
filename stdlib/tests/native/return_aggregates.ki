@@ -1,0 +1,91 @@
+class Pt:
+    x: int
+    y: int
+
+class Bag:
+    name: string
+    items: [int]
+    at: Pt
+
+make make_pt(x: int, y: int) -> Pt:
+    p = Pt()
+    p.x = x
+    p.y = y
+    return p
+
+make range_list(n: int) -> [int]:
+    xs: [int] = []
+    i = 0
+    while i < n:
+        append(xs, i)
+        i += 1
+    return xs
+
+make evens(xs: [int]) -> [int]:
+    out: [int] = []
+    i = 0
+    while i < len(xs):
+        if xs[i] % 2 == 0:
+            append(out, xs[i])
+        i += 1
+    return out
+
+make countdown(n: int) -> [int]:
+    if n == 0:
+        out: [int] = []
+        return out
+    rest = countdown(n - 1)
+    append(rest, n)
+    return rest
+
+make mk_bag(n: int, label: string) -> Bag:
+    b = Bag()
+    b.name = label
+    b.items = range_list(n)
+    b.at = make_pt(n, n * n)
+    return b
+
+make ident(xs: [int]) -> [int]:
+    return xs
+
+make words(n: int) -> [string]:
+    out: [string] = []
+    i = 0
+    while i < n:
+        append(out, "w" + str(i))
+        i += 1
+    return out
+
+make main():
+    p = make_pt(3, 4)
+    print(p.x + p.y)
+    ys = evens(range_list(20))
+    print(len(ys))
+    print(ys[9])
+    cd = countdown(5)
+    print(len(cd))
+    print(cd[0])
+    print(cd[4])
+    b = mk_bag(6, "six")
+    print(b.name)
+    print(len(b.items))
+    print(b.items[5])
+    print(b.at.x)
+    print(b.at.y)
+    z = ident(ys)
+    append(z, 1000)
+    print(len(ys))
+    print(len(z))
+    ws = words(4)
+    print(join(ws, ","))
+    q = make_pt(1, 2)
+    q = make_pt(q.x + 10, q.y + 20)
+    print(q.x)
+    print(q.y)
+    total = 0
+    k = 0
+    while k < 50:
+        tmp = range_list(10)
+        total = total + len(tmp)
+        k += 1
+    print(total)

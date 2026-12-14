@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.7.0</span>
+  <span class="ver">v1.0.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/guide/pieces/" hreflang="en" lang="en">EN</a><a href="/fr/guide/pieces/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/guide/pieces/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -38,6 +38,7 @@
 <li><a href="/es/guide/function-values/">Valores de función y lambdas</a></li>
 <li><a href="/es/guide/generics/">Genéricos</a></li>
 <li><a href="/es/guide/errors/">Errores: Result, Option y ?</a></li>
+<li><a href="/es/guide/threads/">Hilos y canales</a></li>
 <li><a class="cur" aria-current="page" href="/es/guide/pieces/">Piezas (paquetes)</a></li>
 <li><a href="/es/guide/conditional/">Compilación condicional</a></li>
 <li><a href="/es/guide/memory/">Memoria, punteros e hilos</a></li>
@@ -134,7 +135,7 @@ de otra pieza es el error <code>E0080</code>. La referencia de <a href="/es/refe
 <p><code>upper</code> pasa a significar <code>strings.upper</code> en ese archivo (una función tuya con el mismo nombre gana). Nombrar una función que la pieza
 no tiene es el error <code>E0128</code>. La forma calificada <code>strings.upper(...)</code> sigue funcionando siempre.</p>
 </article>
-<footer class="pager"><a class="prev" href="/es/guide/errors/"><small>Anterior</small>← Errores: Result, Option y ?</a><a class="next" href="/es/guide/conditional/"><small>Siguiente</small>Compilación condicional →</a></footer>
+<footer class="pager"><a class="prev" href="/es/guide/threads/"><small>Anterior</small>← Hilos y canales</a><a class="next" href="/es/guide/conditional/"><small>Siguiente</small>Compilación condicional →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/book/07-pieces.md">Editar esta página en GitHub</a></p>
 </main>
 <nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#dos-tipos">Dos tipos</a></li><li class="l2"><a href="#llamar-a-piezas">Llamar a piezas</a></li><li class="l2"><a href="#gestionar-dependencias">Gestionar dependencias</a></li><li class="l2"><a href="#publicar">Publicar</a></li><li class="l2"><a href="#elementos-publicos-y-privados">Elementos públicos y privados</a></li><li class="l2"><a href="#importar-nombres">Importar nombres</a></li></ul></nav>

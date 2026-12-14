@@ -38,6 +38,8 @@ class Ctx:
     flags: string
     triple: string
     storage: bool
+    checks: bool
+    nativefmt: bool
     fp_file: string
     out_file: string
 
@@ -62,7 +64,12 @@ make check_project(entry_path: string, src_root: string, freestanding: bool, cx:
             out.ok = true
             return out
     ast = m.ast
-    inject_prelude_extra(ast, m.root, cx.meta_src)
+    msrc = cx.meta_src
+    if cx.checks:
+        msrc = msrc + "\n// kite-checks\n"
+    if cx.nativefmt:
+        msrc = msrc + "\n// kite-native\n"
+    inject_prelude_extra(ast, m.root, msrc)
     dd = Diags()
     desugar_program(ast, m.root, dd)
     if len(dd.items) > 0:

@@ -1,0 +1,88 @@
+class Pt:
+    x: int
+    y: int
+
+class Bag:
+    name: string
+    items: [int]
+    at: Pt
+
+class Grid:
+    rows: [[int]]
+    pts: [Pt]
+    label: string
+
+make fill(b: Bag, n: int):
+    i = 0
+    while i < n:
+        append(b.items, i * 10)
+        i += 1
+    b.at.x = n
+    b.at.y = n * 2
+
+make total(b: Bag) -> int:
+    t = 0
+    i = 0
+    while i < len(b.items):
+        t = t + b.items[i]
+        i += 1
+    return t + b.at.x + b.at.y
+
+make shift(p: Pt, d: int):
+    p.x += d
+    p.y -= d
+
+make main():
+    b = Bag()
+    b.name = "bag"
+    fill(b, 6)
+    print(len(b.items))
+    print(b.items[5])
+    print(total(b))
+    print(b.name)
+    b.items[2] = 999
+    print(b.items[2])
+    shift(b.at, 3)
+    print(b.at.x)
+    print(b.at.y)
+    g = Grid()
+    g.label = "grid"
+    p = Pt()
+    p.x = 7
+    p.y = 8
+    append(g.pts, p)
+    q = Pt()
+    q.x = 70
+    q.y = 80
+    append(g.pts, q)
+    append(g.pts, p)
+    print(len(g.pts))
+    print(g.pts[1].x)
+    g.pts[0].y = 123
+    print(g.pts[0].y)
+    print(p.y)
+    shift(g.pts[1], 5)
+    print(g.pts[1].x)
+    print(g.pts[1].y)
+    row = [1, 2, 3]
+    append(g.rows, row)
+    row2 = [4, 5]
+    append(g.rows, row2)
+    append(g.rows[1], 6)
+    print(len(g.rows))
+    print(len(g.rows[0]))
+    print(len(g.rows[1]))
+    print(g.rows[1][2])
+    g.rows[0][1] = 42
+    print(g.rows[0][1])
+    c = Bag()
+    c.at = b.at
+    print(c.at.x)
+    c.items = b.items
+    print(len(c.items))
+    k = 0
+    while k < 30:
+        append(g.pts, p)
+        k += 1
+    print(len(g.pts))
+    print(g.pts[32].x)

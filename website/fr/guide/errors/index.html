@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v0.7.0</span>
+  <span class="ver">v1.0.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/guide/errors/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/guide/errors/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/errors/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -38,6 +38,7 @@
 <li><a href="/fr/guide/function-values/">Valeurs de fonction et lambdas</a></li>
 <li><a href="/fr/guide/generics/">Génériques</a></li>
 <li><a class="cur" aria-current="page" href="/fr/guide/errors/">Erreurs : Result, Option et ?</a></li>
+<li><a href="/fr/guide/threads/">Threads et canaux</a></li>
 <li><a href="/fr/guide/pieces/">Pièces (paquets)</a></li>
 <li><a href="/fr/guide/conditional/">Compilation conditionnelle</a></li>
 <li><a href="/fr/guide/memory/">Mémoire, pointeurs et threads</a></li>
@@ -104,11 +105,31 @@ fonction courante retourne tout de suite cet échec ; quand il réussit, vous ob
   (il pourrait ne pas s'exécuter), ni dans une lambda (<code>E0141</code>, <code>E0142</code>) ; ailleurs c'est l'erreur <code>E0143</code>.</li>
 <li>Ce n'est qu'un raccourci pour un <code>if</code> : vous pouvez toujours consulter <code>r.is_ok</code>, <code>r.value</code> et <code>r.error</code> vous-même.</li>
 </ul>
+<h2 id="types-nullables-int">Types nullables : <code>int?</code></h2>
+<p>Quand une valeur peut simplement manquer (sans erreur à expliquer), écrivez <code>?</code> après son type. <code>int?</code> est un <code>Option&lt;int&gt;</code> :</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> find(xs: [<span class="t">int</span>], v: <span class="t">int</span>) -&gt; <span class="t">int</span>?:
+    i = <span class="n">0</span>
+    <span class="k">for</span> x <span class="k">in</span> xs:
+        <span class="k">if</span> x == v:
+            <span class="k">return</span> i                  <span class="c">// une valeur simple est enveloppée</span>
+        i.incr()
+    <span class="k">return</span> <span class="k">null</span>                       <span class="c">// rien trouvé</span>
+
+<span class="k">make</span> main():
+    a = find([<span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>], <span class="n">6</span>)
+    b = find([<span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>], <span class="n">9</span>)
+    print(a ?? <span class="n">0</span>)                     <span class="c">// 1 : `a ?? 0` vaut a sauf s&#x27;il est nul</span>
+    print(b ?? <span class="n">99</span>)                    <span class="c">// 99</span>
+    <span class="k">if</span> b == <span class="k">null</span>:
+        print(<span class="s">&quot;not found&quot;</span>)
+    print(a.unwrap_or(<span class="n">1</span>))             <span class="c">// aussi : a.unwrap(), a.is_some(), a.is_none(), a.value, a.has</span>
+</code></pre></div>
+<p>Un <code>T?</code> peut être un paramètre, un résultat, un champ de record (<code>age: int?</code>) ou une variable locale ; le <code>null</code> simple des pointeurs (<code>ptr&lt;int&gt;</code>) ne change pas.</p>
 </article>
-<footer class="pager"><a class="prev" href="/fr/guide/generics/"><small>Précédent</small>← Génériques</a><a class="next" href="/fr/guide/pieces/"><small>Suivant</small>Pièces (paquets) →</a></footer>
+<footer class="pager"><a class="prev" href="/fr/guide/generics/"><small>Précédent</small>← Génériques</a><a class="next" href="/fr/guide/threads/"><small>Suivant</small>Threads et canaux →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/book/16-errors.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#loperateur">L&#x27;opérateur ?</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#loperateur">L&#x27;opérateur ?</a></li><li class="l2"><a href="#types-nullables-int">Types nullables : int?</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

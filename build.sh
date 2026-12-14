@@ -68,9 +68,9 @@ echo "    ported phases: $PORTED"
 if echo "$PORTED" | grep -qw build; then
   bold "==> stage2: kitec compiled by kitec (stage1)"
   for n in stage2 stage3; do rm -rf "$ROOT/$n" && mkdir -p "$ROOT/$n" && cp -r "$ROOT/compiler/." "$ROOT/$n/" && rm -rf "$ROOT/$n/target"; done
-  (cd "$ROOT/stage2" && "$KITEC" build --release)
+  (cd "$ROOT/stage2" && "$KITEC" build --release --backend llvm)
   bold "==> stage3: kitec compiled by stage2 (fixed point)"
-  (cd "$ROOT/stage3" && "$(exe "$ROOT/stage2/target/release/kitec")" build --release)
+  (cd "$ROOT/stage3" && "$(exe "$ROOT/stage2/target/release/kitec")" build --release --backend llvm)
   # Rust emits string constants in HashMap order: compare stage1 with the constants sorted.
   n1=$(python3 "$ROOT/scripts/llnorm.py" < "$ROOT/compiler/target/kitec.ll" | python3 -c 'import sys,hashlib;print(hashlib.md5(sys.stdin.buffer.read()).hexdigest())')
   n2=$(python3 "$ROOT/scripts/llnorm.py" < "$ROOT/stage2/target/release/kitec.ll" | python3 -c 'import sys,hashlib;print(hashlib.md5(sys.stdin.buffer.read()).hexdigest())')
@@ -118,8 +118,8 @@ if [ "${1:-}" = "test" ]; then
     KC="$(exe "$ROOT/stage2/target/release/kitec")"; export KITE_PIECES="$ROOT/pieces"
     W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; cd "$W"; "$KC" init shr >/dev/null; cd shr
     printf 'use std.strings\nuse std.json\nmake unused(n: int) -> int:\n    return n * 2\n\nmake main():\n    print(strings.upper("kite"))\n' > src/main.ki
-    "$KC" build --release -q >/dev/null; A=$(wc -c < target/release/shr)
-    "$KC" build --release --storage -q >/dev/null; B=$(wc -c < target/release/shr)
+    "$KC" build --release --backend llvm -q >/dev/null; A=$(wc -c < target/release/shr)
+    "$KC" build --release --storage --backend llvm -q >/dev/null; B=$(wc -c < target/release/shr)
     [ "$(./target/release/shr)" = "KITE" ] && [ "$B" -lt "$A" ] && echo "--storage: output unchanged, binary $A -> $B bytes: ok"
   )
   bold "==> signature, native back end, freestanding runtime"
@@ -131,6 +131,16 @@ if [ "${1:-}" = "test" ]; then
     "$KC" build -q >/dev/null; "$KC" inspect target/debug/sig | grep -q "language=Kite" && echo "inspect: ok"
     [ "$(./target/debug/sig)" = "6765" ] && echo "llvm back end: ok"
     "$KC" build --release --backend native -q >/dev/null; [ "$(./target/release/sig)" = "6765" ] && echo "native back end: ok"
+    printf 'make count_a(s: string) -> int:\n    n = 0\n    i = 0\n    while i < len(s):\n        if char_at(s, i) == 97:\n            n = n + 1\n        i = i + 1\n    return n\n\nmake main():\n    print(len("hello"))\n    print(count_a("banana bandana"))\n' > src/main.ki
+    rm -rf target; "$KC" build --release --backend native -q >/dev/null
+    [ "$(./target/release/sig | tr '\n' ' ')" = "5 6 " ] && [ "$(wc -c < target/release/sig)" -lt 4096 ] && echo "native back end (len, char_at): ok"
+    # native back end: lists, bounds errors, constants folded into list operations (same output as the LLVM back end)
+    for t in "$ROOT"/stdlib/tests/native/*.ki; do
+      n=$(basename "$t" .ki); rm -rf target; cp "$t" src/main.ki
+      "$KC" build --release --backend native -q >/dev/null 2>&1 || { echo "native $n: FAILED to build"; continue; }
+      code=0; ./target/release/sig > out.txt 2>&1 || code=$?
+      if cmp -s out.txt "${t%.ki}.out" && [ "$code" = "$(cat "${t%.ki}.exit")" ] && [ "$(wc -c < target/release/sig)" -lt 65536 ]; then echo "native $n: ok"; else echo "native $n: MISMATCH"; fi
+    done
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
     printf 'use std.time\nmake main():\n    print(time.now_ms())\n' > src/main.ki
@@ -170,7 +180,15 @@ if [ "${1:-}" = "test" ]; then
     "$KC" build -q --target x86_64-pc-windows-msvc >/dev/null 2>&1 || true
     L=target/x86_64-pc-windows-msvc/debug/cfg.ll
     [ "$(grep -c win-only-text $L)" -ge 1 ] && [ "$(grep -c other-only-text $L)" = "0" ] && echo "when: windows target keeps only the windows code: ok"
-    "$KC" build -q >/dev/null 2>&1; [ "$(grep -c other-only-text target/debug/cfg.ll)" -ge 1 ] && [ "$(grep -c win-only-text target/debug/cfg.ll)" = "0" ] && echo "when: host build drops the windows code: ok"
+    "$KC" build -q --backend llvm >/dev/null 2>&1; [ "$(grep -c other-only-text target/debug/cfg.ll)" -ge 1 ] && [ "$(grep -c win-only-text target/debug/cfg.ll)" = "0" ] && echo "when: host build drops the windows code: ok"
+  )
+  bold "==> integer overflow (debug panics, release wraps)"
+  (
+    KC="$(exe "$ROOT/stage2/target/release/kitec")"; export KITE_PIECES="$ROOT/pieces"
+    W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; cd "$W"; "$KC" init ovf >/dev/null; cd ovf
+    printf 'make main():\n    big = 9223372036854775807\n    print(wrapping_add(big, 1))\n    print(big + 1)\n' > src/main.ki
+    OUT="$("$KC" run -q 2>&1 || true)"; case "$OUT" in *"integer overflow"*) echo "debug build panics on overflow: ok";; esac
+    OUT="$("$KC" run -q --release 2>&1 || true)"; case "$OUT" in *"-9223372036854775808"*"-9223372036854775808"*) echo "release build wraps around: ok";; esac
   )
   bold "==> the ? operator"
   (
@@ -189,6 +207,22 @@ if [ "${1:-}" = "test" ]; then
     OUT="$("$KC" check 2>&1 || true)"; case "$OUT" in *"$ESC"*) ;; *) echo "no colour when piped: ok";; esac
     OUT="$(NO_COLOR=1 KITE_COLOR=always "$KC" check 2>&1 || true)"; case "$OUT" in *"$ESC"*) ;; *) echo "NO_COLOR respected: ok";; esac
   )
+  bold "==> native self-hosting (the compiler built without LLVM recompiles itself)"
+  (
+    KC="$(exe "$ROOT/stage2/target/release/kitec")"; export KITE_PIECES="$ROOT/pieces"
+    W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+    # 1. the shipped compiler builds itself with the native back end (no LLVM, no libc) -> kitec-n1
+    cp -r "$ROOT/compiler" "$W/n1"; (cd "$W/n1" && rm -rf target && "$KC" build --release --backend native -q >/dev/null 2>&1)
+    # 2. kitec-n1 builds the compiler again, natively -> kitec-n2; the two native binaries must be identical
+    cp -r "$ROOT/compiler" "$W/n2"; (cd "$W/n2" && rm -rf target && "$W/n1/target/release/kitec" build --release --backend native -q >/dev/null 2>&1)
+    if cmp -s "$W/n1/target/release/kitec" "$W/n2/target/release/kitec"; then
+      echo "native self-hosting: ok ($(wc -c < "$W/n1/target/release/kitec") bytes, identical)"
+    else
+      echo "native self-hosting: MISMATCH"
+    fi
+  )
+  bold "==> installer (license, questionnaire, integrity, uninstall; the installed compiler runs without clang)"
+  scripts/test-installer.sh || true
   bold "==> piece registry verification"
   KITE="$(exe "$ROOT/stage2/target/release/kitec")" scripts/verify-pieces.sh
 fi

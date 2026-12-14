@@ -2,6 +2,40 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## Unreleased (1.x)
+- The native back end is now the default on Linux x86-64: `kite build`, `run`, `test` need no clang. LLVM stays for other targets, C-linked programs and `--backend llvm`. Debug builds keep the integer overflow checks.
+- `install.sh`: installer with the license to accept, a component questionnaire, SHA256 check, manifest and `--uninstall`; `scripts/make-installer.sh` builds the archive. `kite` finds its pieces in `<prefix>/share/kite/pieces`.
+- `print(float)` now prints like `str(float)` (`%g`, so `3.5` instead of `3.500000`), in both the Kite compiler and the Rust seed.
+- new piece `std.fsx`: `fs_read_checked(path)` returns a `Result<string, string>` (error for a missing path or a directory) instead of an empty string.
+- `std.strings`: `StrBuf`, a string builder (`sb_new`, `sb_add`, `sb_str`, `sb_len`) for building text without the O(n) cost of repeated `+`.
+- Native back end (`--backend native`): `len(s)` and `char_at(s, i)` on strings, in hand-written x86-64 code (no LLVM, no libc).
+- Native back end: lists of `int`, `bool` or `string` (literals, `append`, `xs[i]`, `xs[i] = v`, `len`, lists passed to functions by address), with a bump allocator over a 1 GiB `mmap` arena and the same out-of-range error as the LLVM back end. Strings: `+`, the six comparisons, `str(int)`, `str(bool)`, f-strings and `substr`. Floats: `+ - * /`, comparisons (NaN rules included), `float_of` / `int_of`, negation, literals converted exactly, `print` and `str` with the exact `%g` text (a prelude function, `fmt_g_bits`, linked in only when the program has floats); floats in lists, records and function signatures. Assigning a list or a record to another variable copies its header. Native back end, aggregates: records holding lists or other records, lists of records and of lists, field and element aliases (`b.items`, `g.pts[i].x`, `g.rows[i][j]`), functions returning lists and records (hidden result pointer). Raw pointers and `std.mem` (`alloc`, `alloc_n`, `realloc_n`, `copy_n`, `zero_n`, pointer arithmetic), and `insert` / `remove` / `clear` on lists of scalars. Native back end: command-line arguments (`arg`, `arg_count`), `read_file` / `write_file`, and the C functions the standard library declares with `extern` (files and directories, environment, processes, time, `write`, and the libm functions through SSE and x87), all without libc. Native back end, self-hosting: `kitec` builds itself without LLVM and without libc (`--backend native`, 1.4 MB static executable); that native compiler produces byte-for-byte the same LLVM IR as the LLVM-built one for the whole compiler, and recompiles itself natively into an identical binary (checked by `./build.sh test`). Also: real `free` (size-class free lists), closures and function values, threads (`clone` + `futex`, with `pthread_*` mutexes and conditions), a list of records can be read, inserted into and removed from, `&x`, tuples-free `pop` fix. Fixed in the compiler: the type of a record variable assigned from `pop(list)` was lost. Records and classes whose fields are `int`, `bool` or `string` (field reads and writes, passed to functions by address). Fixed: a string literal loaded as the second operand overwrote the first one, and constants folded by the native back end were not substituted into `char_at`, `len` and the list operations.
+
+## 1.0.0 -- nullable types, and the end of the 0.x line
+- **Nullable types**: `T?` is `Option<T>` (`age: int? = null`, `-> int?`): `null` is an empty value, a plain value is wrapped where a `T?` is expected, `x == null` / `x != null`, `a ?? b`,
+  `x.unwrap_or(d)`, `x.unwrap()`, `x.is_some()`, `x.is_none()`. The record `Option<T>` now comes from the compiler's prelude (`stdlib/prelude/option.ki`, loaded when a program mentions `Option`);
+  `std.option` keeps its functions. Parser: `T?` in `parse_type`, `??` at the lowest precedence in `parse_expr` (a `?` followed by another `?` is no longer a propagation).
+- **Version policy**: this is the first stable number. The features that were still planned (real namespaces, `Map<K, V>`, generic classes and enums, evaluate-once `const`, `[int; 8]`, `thread:` blocks, `async` / `await`, traits,
+  systems features such as `unsafe` / `volatile` / inline assembly, debug information, the language server, the LLVM-free back end) are **not part of 1.0.0**; they are listed in `ROADMAP.md` under "Not in 1.0.0".
+- Validated: `./build.sh test` passes on Linux (fixed point stage1 = stage2 = stage3, differential tests, examples, std, pieces, language tests).
+
+## 0.9.0 -- the documentation in three languages, panic locations, condition variables
+- **Documentation**: every page of the site now exists in English, French and Spanish (none falls back to English any more, except the roadmap and the changelog). The language reference,
+  the built-in functions, architecture, bootstrap, memory, C interop, targets, editors and pieces pages were rewritten to match the current compiler before being translated.
+- **`panic` and `assert` report where they happened**: `panic at main.ki:12: message` (file and line of the call in user code; the compiler rewrites them into `panic__at` / `assert__at`).
+- **Condition variables** in `std.threads` (`cond_new`, `cond_wait`, `cond_signal`, `cond_broadcast`, `cond_free`); `channel.recv` now sleeps on one instead of polling every millisecond.
+- Roadmap renumbered: 0.10.0 the rest of the language, 0.11.0 systems and portability, 0.12.0 ecosystem and tooling, then 1.0.0.
+
+## 0.8.0 -- threads with closures, channels, overflow checks
+- **`spawn(f)`** runs a function value (a lambda that captures variables, for instance) on a new thread: `spawn(|| atomic_add(counter, base))`; the closure's address travels through the
+  existing `spawn(name, int)` machinery (`__spawn_run` turns it back into a function value). E0145 when `f` is not a `fn()`. A function type that returns nothing now drops the value of a lambda body.
+- **`std.channel`** (42 default pieces): generic channels between threads, `channel.new<int>()`, `send`, `recv` (an `Option<T>`; empty once closed and drained), `close`, `len`; mutex-protected queue, `recv` polls every millisecond.
+  Piece calls accept explicit type arguments (`piece.function<int>()`).
+- **Integer overflow checks in debug builds**: `+ - * / %` on `int` call `kchk__add/sub/mul/div/mod` (prelude functions pulled in only for debug builds, marker `kite-checks`) and stop with
+  `panic: integer overflow in ...` / `panic: division by zero`; release builds wrap as before; `wrapping_add/sub/mul` wrap in both. Not used by `--backend native`.
+- Fixed: a stale arena header in the sema check loop (crash when a generic function was instantiated late).
+- Tests `lang_test/tests/concurrency.ki`; guide chapter "Threads and channels" (EN/FR/ES); `build.sh` checks the overflow behaviour.
+
 ## 0.7.0 -- closures that capture, and the `?` operator
 - **Closures**: a lambda keeps a copy of the variables of the enclosing function that it uses (`add_base = |x: int| x + base`), including strings, floats, bools, pointers, enums
   and other functions; works through `std.iter` too. Representation: a function value points to a block `[code pointer, captured values...]` (`FnAddr` gives the static block

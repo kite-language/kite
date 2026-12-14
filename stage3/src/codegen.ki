@@ -1219,7 +1219,7 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
             k += 1
         mod.w("")
     mod.w(global_string("@.fmt.int", "%lld\\0A\\00"))
-    mod.w(global_string("@.fmt.float", "%f\\0A\\00"))
+    mod.w(global_string("@.fmt.float", "%g\\0A\\00"))
     mod.w(global_string("@.fmt.str", "%s\\0A\\00"))
     mod.w(global_string("@.fmt.int.raw", "%lld\\00"))
     mod.w(global_string("@.fmt.float.raw", "%g\\00"))
@@ -1337,7 +1337,7 @@ make std_decl_table() -> [string]:
 
 make std_global_table() -> [string]:
     // "name|body" (referenced as `@name,` in the function bodies)
-    return [".fmt.int|%lld\\0A\\00", ".fmt.float|%f\\0A\\00", ".fmt.str|%s\\0A\\00", ".fmt.int.raw|%lld\\00", ".fmt.float.raw|%g\\00", ".str.true|true\\00", ".str.false|false\\00", ".err.bounds|kite: index %lld out of range for a list of length %lld (lists are 0-indexed)\\0A\\00", ".err.arg|kite: index %lld out of range for %lld command-line argument(s) (arg() is 0-indexed)\\0A\\00", ".str.mode.rb|rb\\00", ".str.mode.wb|wb\\00", ".str.empty|\\00"]
+    return [".fmt.int|%lld\\0A\\00", ".fmt.float|%g\\0A\\00", ".fmt.str|%s\\0A\\00", ".fmt.int.raw|%lld\\00", ".fmt.float.raw|%g\\00", ".str.true|true\\00", ".str.false|false\\00", ".err.bounds|kite: index %lld out of range for a list of length %lld (lists are 0-indexed)\\0A\\00", ".err.arg|kite: index %lld out of range for %lld command-line argument(s) (arg() is 0-indexed)\\0A\\00", ".str.mode.rb|rb\\00", ".str.mode.wb|wb\\00", ".str.empty|\\00"]
 
 // Freestanding module: only what the program really uses is declared or defined (no argc/argv, no format
 // strings, no libc declarations), plus, with `heap > 0`, a small libc-free runtime written in LLVM IR.

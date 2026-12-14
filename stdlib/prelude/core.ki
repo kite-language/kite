@@ -163,3 +163,222 @@ make panic(msg: string):
 make assert(cond: bool, msg: string):
     if not cond:
         panic("assertion failed: " + msg)
+
+// Overflow-checked integer arithmetic. Debug builds make the compiler rewrite `a + b` into `kchk__add(a, b)` and so on
+// (only these functions are pulled in then); release builds do not use them.
+make kchk__add(a: int, b: int) -> int:
+    r = a + b
+    if ((a ^ r) & (b ^ r)) < 0:
+        panic("integer overflow in `+`")
+    return r
+
+make kchk__sub(a: int, b: int) -> int:
+    r = a - b
+    if ((a ^ b) & (a ^ r)) < 0:
+        panic("integer overflow in `-`")
+    return r
+
+make kchk__mul(a: int, b: int) -> int:
+    r = a * b
+    if a != 0:
+        if a == 0 - 1:
+            if b < 0 and r == b:
+                panic("integer overflow in `*`")
+        orif r / a != b:
+            panic("integer overflow in `*`")
+    return r
+
+make kchk__div(a: int, b: int) -> int:
+    if b == 0:
+        panic("division by zero")
+    if b == 0 - 1:
+        if a < 0 and (0 - a) == a:
+            panic("integer overflow in `/`")
+        return 0 - a
+    return a / b
+
+make kchk__mod(a: int, b: int) -> int:
+    if b == 0:
+        panic("division by zero")
+    if b == 0 - 1:
+        return 0
+    return a % b
+
+// Arithmetic that wraps around on purpose (hashes, random generators), also in debug builds where `+ - *` panic on overflow.
+make wrapping_add(a: int, b: int) -> int:
+    return a + b
+
+make wrapping_sub(a: int, b: int) -> int:
+    return a - b
+
+make wrapping_mul(a: int, b: int) -> int:
+    return a * b
+
+// `panic` and `assert` in user code are rewritten by the compiler into these, with the source location.
+make panic__at(msg: string, loc: string):
+    print("panic at " + loc + ": " + msg)
+    exit(101)
+
+make assert__at(cond: bool, msg: string, loc: string):
+    if not cond:
+        panic__at("assertion failed: " + msg, loc)
+
+// ---- `%g` formatting of a float given by its IEEE-754 bits ------------------------------------------------------------
+// Used by the native back end (print(float), str(float)): the same text as C's printf("%g") -- six significant digits,
+// the exact value rounded half to even, trailing zeros removed. Integers only, so it can be compiled by any back end.
+
+// limbs (base 10^9, least significant first) *= m, for 0 < m <= 1220703125
+make fmt_big_mul(limbs: [int], m: int):
+    carry = 0
+    i = 0
+    while i < len(limbs):
+        cur = limbs[i] * m + carry
+        limbs[i] = cur % 1000000000
+        carry = cur / 1000000000
+        i += 1
+    while carry > 0:
+        append(limbs, carry % 1000000000)
+        carry = carry / 1000000000
+
+make fmt_big_digits(limbs: [int]) -> string:
+    n = len(limbs)
+    parts: [string] = []
+    append(parts, str(limbs[n - 1]))
+    i = n - 2
+    while i >= 0:
+        part = str(limbs[i])
+        while len(part) < 9:
+            part = "0" + part
+        append(parts, part)
+        i -= 1
+    return join(parts, "")
+
+make fmt_g_bits(bits: int) -> string:
+    sign = ""
+    if bits < 0:
+        sign = "-"
+    expo = (bits >> 52) & 2047
+    frac = bits & 4503599627370495
+    if expo == 2047:
+        if frac == 0:
+            return sign + "inf"
+        return sign + "nan"
+    if expo == 0 and frac == 0:
+        return sign + "0"
+    m = frac
+    e = 0 - 1074
+    if expo > 0:
+        m = frac + 4503599627370496
+        e = expo - 1075
+    // the exact value is digits * 10^-shift
+    limbs: [int] = []
+    t = m
+    while t > 0:
+        append(limbs, t % 1000000000)
+        t = t / 1000000000
+    shift = 0
+    if e >= 0:
+        k = e
+        while k >= 20:
+            fmt_big_mul(limbs, 1048576)
+            k -= 20
+        if k > 0:
+            fmt_big_mul(limbs, 1 << k)
+    else:
+        k = 0 - e
+        shift = k
+        while k >= 13:
+            fmt_big_mul(limbs, 1220703125)
+            k -= 13
+        if k > 0:
+            pw = 1
+            j = 0
+            while j < k:
+                pw = pw * 5
+                j += 1
+            fmt_big_mul(limbs, pw)
+    digits = fmt_big_digits(limbs)
+    total = len(digits)
+    x10 = total - 1 - shift
+    nd: [int] = []
+    i = 0
+    while i < 6:
+        if i < total:
+            append(nd, char_at(digits, i) - 48)
+        else:
+            append(nd, 0)
+        i += 1
+    if total > 6:
+        first = char_at(digits, 6) - 48
+        up = false
+        if first > 5:
+            up = true
+        orif first == 5:
+            rest = false
+            j2 = 7
+            while j2 < total:
+                if char_at(digits, j2) != 48:
+                    rest = true
+                j2 += 1
+            if rest:
+                up = true
+            else:
+                up = nd[5] % 2 == 1
+        if up:
+            idx = 5
+            carry2 = true
+            while carry2 and idx >= 0:
+                if nd[idx] == 9:
+                    nd[idx] = 0
+                    idx -= 1
+                else:
+                    nd[idx] = nd[idx] + 1
+                    carry2 = false
+            if carry2:
+                nd[0] = 1
+                x10 += 1
+    last = 5
+    while last > 0 and nd[last] == 0:
+        last -= 1
+    out: [string] = []
+    append(out, sign)
+    if x10 < 0 - 4 or x10 >= 6:
+        append(out, str(nd[0]))
+        if last > 0:
+            append(out, ".")
+            i = 1
+            while i <= last:
+                append(out, str(nd[i]))
+                i += 1
+        ex = x10
+        esign = "+"
+        if ex < 0:
+            esign = "-"
+            ex = 0 - ex
+        es = str(ex)
+        if len(es) < 2:
+            es = "0" + es
+        append(out, "e" + esign + es)
+    orif x10 >= 0:
+        i = 0
+        while i <= x10:
+            append(out, str(nd[i]))
+            i += 1
+        if last > x10:
+            append(out, ".")
+            i = x10 + 1
+            while i <= last:
+                append(out, str(nd[i]))
+                i += 1
+    else:
+        append(out, "0.")
+        z = 0 - x10 - 1
+        i = 0
+        while i < z:
+            append(out, "0")
+            i += 1
+        i = 0
+        while i <= last:
+            append(out, str(nd[i]))
+            i += 1
+    return join(out, "")

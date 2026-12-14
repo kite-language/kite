@@ -1,0 +1,69 @@
+// channel -- send values between threads. A channel is a queue shared through a pointer; any type of value can be sent;
+// `recv` sleeps on a condition variable until a value arrives (no polling).
+//
+//   use std.channel
+//   use std.threads
+//
+//   make main():
+//       c = channel.new<int>()                       // a channel of ints
+//       producer = spawn(|| send_all(c))             // closures capture the channel pointer
+//       ...
+//       for i = 0 to 3:
+//           r = channel.recv(c)                      // waits for a value: an Option<int>
+//           print(r.value)
+//       thread_join(producer)
+//
+//   `recv` returns an empty Option once the channel is closed and drained: `channel.close(c)` marks the end.
+
+use std.option
+use std.threads
+
+type Chan<T>:
+    items: [T]
+    head: int
+    lock: int
+    ready: int
+    closed: bool
+
+// A new, empty channel.
+make channel_new<T>() -> ptr<Chan<T>>:
+    c = alloc(Chan<T>)
+    c.lock = mutex_new()
+    c.ready = cond_new()
+    return c
+
+// Puts `v` at the end of the queue (never blocks).
+make channel_send<T>(c: ptr<Chan<T>>, v: T):
+    mutex_lock(c.lock)
+    append(c.items, v)
+    cond_signal(c.ready)
+    mutex_unlock(c.lock)
+
+// Takes the first value, sleeping until one arrives when the queue is empty; an empty Option when the channel is closed and drained.
+make channel_recv<T>(c: ptr<Chan<T>>) -> Option<T>:
+    mutex_lock(c.lock)
+    while true:
+        if c.head < len(c.items):
+            v = c.items[c.head]
+            c.head += 1
+            mutex_unlock(c.lock)
+            return option_some(v)
+        if c.closed:
+            mutex_unlock(c.lock)
+            return Option<T>()
+        cond_wait(c.ready, c.lock)
+    return Option<T>()
+
+// Marks the end of the stream: pending values can still be received.
+make channel_close<T>(c: ptr<Chan<T>>):
+    mutex_lock(c.lock)
+    c.closed = true
+    cond_broadcast(c.ready)
+    mutex_unlock(c.lock)
+
+// How many values are waiting.
+make channel_len<T>(c: ptr<Chan<T>>) -> int:
+    mutex_lock(c.lock)
+    n = len(c.items) - c.head
+    mutex_unlock(c.lock)
+    return n

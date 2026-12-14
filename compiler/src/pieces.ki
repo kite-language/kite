@@ -35,7 +35,13 @@ make registry_dir(start: string) -> string:
     home = process.env("HOME")
     if len(home) == 0:
         home = process.env("USERPROFILE")
-    cands: [string] = [path.join(home, ".kite/pieces"), "/usr/local/share/kite/pieces", "/usr/share/kite/pieces"]
+    // next to the program: <prefix>/bin/kite finds <prefix>/share/kite/pieces (where install.sh puts them)
+    exe = trim(sys.capture("readlink -f /proc/self/exe 2>/dev/null"))
+    if len(exe) > 0:
+        ec = path.join(path.parent(path.parent(exe)), "share/kite/pieces")
+        if fs.is_dir(ec) and sys.path_exists(path.join(ec, "REGISTRY")):
+            return ec
+    cands: [string] = [path.join(home, ".kite/pieces"), path.join(home, ".local/share/kite/pieces"), "/usr/local/share/kite/pieces", "/usr/share/kite/pieces"]
     for c2 in cands:
         if fs.is_dir(c2):
             return c2
