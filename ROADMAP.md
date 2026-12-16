@@ -16,7 +16,8 @@
 | 0.7.0 | closures that capture variables (`base = 1000; add = |x: int| x + base`); the `?` operator on `Result` and `Option` (`x = digit(a)?`) with a new guide chapter on errors |
 | 0.8.0 | `spawn` with closures, `std.channel` (generic channels between threads); integer overflow checks in debug builds (`panic: integer overflow`, `wrapping_add/sub/mul`); explicit type arguments on piece calls (`channel.new<int>()`) |
 | 0.9.0 | the whole documentation site in English, French and Spanish (language, built-ins, pieces, targets, C interop, memory, architecture, bootstrap, editors all rewritten and translated); `panic` / `assert` report the source location; condition variables (`cond_*`) and a blocking `channel.recv` |
-| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "Not in 1.0.0" |
+| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.2.0" and "Later in the 1.x line" |
+| 1.1.0 | the native back end is the default on Linux x86-64 (no LLVM, no clang, no libc; the compiler builds itself with it), `install.sh` with a license and a component questionnaire, optimisations of the native code, CI and release notes automation |
 
 ## Road to 1.0.0
 Each stage is ordered by how much it unlocks; version numbers are indicative. **1.0.0 is declared when every
@@ -27,7 +28,41 @@ compiler, and the syntax and the default pieces' API are frozen.**
 1.0.0 ships everything listed in the table above. It was declared on the author's decision to stop at this feature set; the items below are **not implemented yet** and are the plan for the 1.x line
 (they are additions: they do not change the syntax and behaviour of 1.0.0 programs). Nothing in the code base is frozen by tests beyond what `./build.sh test` covers.
 
-### Not in 1.0.0 -- planned for 1.x
+### 1.2.0 -- the next version
+**`konfig.toml`: the official Kite configuration file, next to `kite.toml`** (no more values written by hand in the code)
+- [ ] `compiler/konfig.toml` holds what is hard-coded in the compiler today: the machine code of the native runtime and of the `extern` functions (the
+  `if name == "system": return [bytes]` tables of `native.ki`), the memory arena and thread slice sizes, the ELF base address, the default back end per target.
+  The assembly sources move to `compiler/runtime/*.s`; a generator assembles them and writes the bytes into `konfig.toml`; `build.sh` turns `konfig.toml` into
+  Kite code (`konfig_data.ki`) before the build, like it does for the prelude; the sizes are passed to the assembler as symbols, so one value changes everywhere.
+- [ ] Projects and pieces: a `konfig.toml` next to a project's (or piece's) `kite.toml`; its values are added to the program at compile time
+  (`konfig_<section>_<key>()`), so the optimiser sees them as constants. A `std.konfig` piece reads konfig files at run time (typed getters with defaults, merge).
+- [ ] The scripts (`build.sh`, `install.sh`, `scripts/make-installer.sh`, the CI) read `konfig.toml` automatically: installer components and default prefix, license
+  name, test limits, supported targets.
+
+**Fast and light** (the language values: fast, light, easy)
+- [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
+  within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
+- [ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).
+
+**A Kite dynamic library format**
+- [ ] A `.klib` format that Kite programs load at run time: position-independent native code, an export table with the types of the functions, a version
+  and a hash; `kite build --lib-kite`, a `std.dynlib` piece (`lib_open`, `lib_fn`), type-checked at load time. Like a static library, but made for Kite.
+
+**Professional piece management** (what a C system gives you by default)
+- [ ] A lock file with checksums, semantic-version resolution, features, offline vendoring, pieces provided by the installation (`<prefix>/share/kite/pieces`)
+  that every project sees by default, per-piece configuration, signed pieces and `kite audit`.
+
+**Easier syntax**
+- [ ] A review of the surface syntax with a migration tool (`kite migrate`): inline conditions (`a if c else b`), float literals with an exponent (`1e-3`),
+  shorter function and lambda forms, so that the same program is shorter to write. The old forms stay accepted.
+
+**Robustness and security**
+- [ ] Fuzzing of the lexer, parser, type checker and native code generator; repeated validation passes; no internal error shown to the user (every failure is a
+  diagnostic with a source position).
+
+**Language items still open**: everything under "Later in the 1.x line" below and the finishing touches (`try` / `failed` that runs `failed`, ...).
+
+### Later in the 1.x line (decided, not scheduled yet)
 **The rest of the language**
 - [ ] Function values and closures over lists, records and `num`; closure blocks freed automatically
 - [ ] **Real namespaces**: functions of a piece live in `piece::function`, no global prefixes (`use piece.{a, b}` already works; to do: per-piece mangling of private items)
@@ -50,7 +85,7 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] More pieces: `regex`, `json` with a value tree, `net` (sockets), `crypto` (hashes, HMAC, AES), `compress`, `sqlite`, `tui`
 - [ ] The language book and the migration guide; editions and `kite migrate`; a conformance test-suite
 
-### Small finishing touches before 1.0.0 (1.0 polish)
+### Small finishing touches (moved to 1.2.0 unless ticked)
 - [x] `print(float)` and `str(float)` now agree (both `%g`)
 - [x] String `+` is O(n): `std.strings` now has a string builder (`sb_new`, `sb_add`, `sb_str`, `sb_len`)
 - [x] `StrMap` has no `remove` (done: `m.remove(key)`)

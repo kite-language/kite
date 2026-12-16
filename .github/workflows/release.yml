@@ -8,6 +8,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The text of the GitHub release is docs/release-notes/<tag>.md: fail at once, before any build, when it is missing or malformed.
+  notes:
+    name: release notes
+    if: startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/release-notes.sh "$GITHUB_REF_NAME" > /dev/null
+
   linux:
     timeout-minutes: 45
     strategy:
@@ -54,8 +64,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "release-${{ matrix.short }}", path: dist/release/*.zip }
 
-  # macOS: one native job per architecture: Apple silicon (`macos-latest`) and Intel x86_64 (`macos-15-intel`, GitHub's last Intel image,
-  # available until August 2027). The old `macos-13` image is retired and must not be used.
+  # macOS: one native job per architecture: Apple silicon (`macos-26`) and Intel x86_64 (`macos-26-intel`). The macOS 13, 14 and 15
+  # images are retired or being retired and must not be used.
   macos:
     name: macos (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
@@ -65,8 +75,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest,   target: macos-arm64 }
-          - { runner: macos-15-intel, target: macos-x64 }
+          - { runner: macos-26,       target: macos-arm64 }
+          - { runner: macos-26-intel, target: macos-x64 }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -76,14 +86,19 @@ jobs:
         with: { name: "release-${{ matrix.target }}", path: dist/release/*.tar.gz }
 
   publish:
-    needs: [linux, windows, macos]
-    if: ${{ !cancelled() && needs.linux.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [notes, linux, windows, macos]
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.linux.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
       - run: cd out && sha256sum * | grep -v checksums.txt > checksums.txt
+      - name: release notes of the tag (docs/release-notes/<tag>.md)
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
       - uses: softprops/action-gh-release@v2
-        with: { files: out/* }
+        with:
+          files: out/*
+          body_path: release-notes.md

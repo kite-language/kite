@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KC="$ROOT/compiler/target/kitec"
 while [ $# -gt 0 ]; do case "$1" in --compiler) KC="$2"; shift 2 ;; *) echo "unknown option: $1" >&2; exit 2 ;; esac; done
 [ -x "$KC" ] || { echo "error: $KC not found: run ./build.sh first" >&2; exit 1; }
-VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/compiler/kite.toml" | head -1)"; VERSION="${VERSION:-1.0.0}"
+VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/compiler/kite.toml" | head -1)"; VERSION="${VERSION:-1.1.0}"
 NAME="kite-$VERSION-linux-x64"; OUT="$ROOT/dist/installer"; STAGE="$OUT/$NAME"
 rm -rf "$STAGE"; mkdir -p "$STAGE/bin"
 # the shipped compiler is built natively, twice, and the two binaries must be identical (the native self-hosting fixed point)

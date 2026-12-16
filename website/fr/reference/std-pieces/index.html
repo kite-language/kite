@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.0.0</span>
+  <span class="ver">v1.1.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/std-pieces/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/std-pieces/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/std-pieces/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -672,6 +672,23 @@
 <tr>
 <td><code>fs_list(dir: string) -&gt; [string]</code></td>
 <td>Entry names of a directory (including hidden ones).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fsx"><code>fsx</code></h3>
+<p>file reading with an error channel (Result)<br />
+<code>use std.fsx</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fs_read_checked(path: string) -&gt; Result&lt;string, string&gt;</code></td>
+<td>Like fs_read, but a missing path or a directory is an error instead of an empty string.</td>
 </tr>
 </tbody>
 </table>
@@ -1452,6 +1469,22 @@
 <td><code>strings_join_ints(xs: [int], sep: string) -&gt; string</code></td>
 <td></td>
 </tr>
+<tr>
+<td><code>sb_new() -&gt; StrBuf</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sb_add(b: StrBuf, s: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sb_str(b: StrBuf) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>sb_len(b: StrBuf) -&gt; int</code></td>
+<td></td>
+</tr>
 </tbody>
 </table>
 <h3 id="sys"><code>sys</code></h3>
@@ -2105,7 +2138,7 @@
 <footer class="pager"><a class="prev" href="/fr/reference/builtins/"><small>Précédent</small>← Fonctions intégrées</a><a class="next" href="/fr/reference/cli/"><small>Suivant</small>La commande kite →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/pieces">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#default-pieces">Default pieces</a></li><li class="l3"><a href="#args">args</a></li><li class="l3"><a href="#base64">base64</a></li><li class="l3"><a href="#bits">bits</a></li><li class="l3"><a href="#channel">channel</a></li><li class="l3"><a href="#collections">collections</a></li><li class="l3"><a href="#crc32">crc32</a></li><li class="l3"><a href="#csv">csv</a></li><li class="l3"><a href="#datetime">datetime</a></li><li class="l3"><a href="#error">error</a></li><li class="l3"><a href="#fmt">fmt</a></li><li class="l3"><a href="#fs">fs</a></li><li class="l3"><a href="#git">git</a></li><li class="l3"><a href="#glob">glob</a></li><li class="l3"><a href="#hex">hex</a></li><li class="l3"><a href="#http">http</a></li><li class="l3"><a href="#io">io</a></li><li class="l3"><a href="#iter">iter</a></li><li class="l3"><a href="#json">json</a></li><li class="l3"><a href="#log">log</a></li><li class="l3"><a href="#math">math</a></li><li class="l3"><a href="#mem">mem</a></li><li class="l3"><a href="#option">option</a></li><li class="l3"><a href="#path">path</a></li><li class="l3"><a href="#process">process</a></li><li class="l3"><a href="#random">random</a></li><li class="l3"><a href="#result">result</a></li><li class="l3"><a href="#semver">semver</a></li><li class="l3"><a href="#sha256">sha256</a></li><li class="l3"><a href="#stats">stats</a></li><li class="l3"><a href="#strings">strings</a></li><li class="l3"><a href="#sys">sys</a></li><li class="l3"><a href="#term">term</a></li><li class="l3"><a href="#test">test</a></li><li class="l3"><a href="#threads">threads</a></li><li class="l3"><a href="#time">time</a></li><li class="l3"><a href="#toml">toml</a></li><li class="l3"><a href="#types">types</a></li><li class="l3"><a href="#url">url</a></li><li class="l3"><a href="#utf8">utf8</a></li><li class="l3"><a href="#uuid">uuid</a></li><li class="l2"><a href="#community-pieces">Community pieces</a></li><li class="l3"><a href="#diff">diff</a></li><li class="l3"><a href="#ini">ini</a></li><li class="l3"><a href="#progress">progress</a></li><li class="l3"><a href="#table">table</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#default-pieces">Default pieces</a></li><li class="l3"><a href="#args">args</a></li><li class="l3"><a href="#base64">base64</a></li><li class="l3"><a href="#bits">bits</a></li><li class="l3"><a href="#channel">channel</a></li><li class="l3"><a href="#collections">collections</a></li><li class="l3"><a href="#crc32">crc32</a></li><li class="l3"><a href="#csv">csv</a></li><li class="l3"><a href="#datetime">datetime</a></li><li class="l3"><a href="#error">error</a></li><li class="l3"><a href="#fmt">fmt</a></li><li class="l3"><a href="#fs">fs</a></li><li class="l3"><a href="#fsx">fsx</a></li><li class="l3"><a href="#git">git</a></li><li class="l3"><a href="#glob">glob</a></li><li class="l3"><a href="#hex">hex</a></li><li class="l3"><a href="#http">http</a></li><li class="l3"><a href="#io">io</a></li><li class="l3"><a href="#iter">iter</a></li><li class="l3"><a href="#json">json</a></li><li class="l3"><a href="#log">log</a></li><li class="l3"><a href="#math">math</a></li><li class="l3"><a href="#mem">mem</a></li><li class="l3"><a href="#option">option</a></li><li class="l3"><a href="#path">path</a></li><li class="l3"><a href="#process">process</a></li><li class="l3"><a href="#random">random</a></li><li class="l3"><a href="#result">result</a></li><li class="l3"><a href="#semver">semver</a></li><li class="l3"><a href="#sha256">sha256</a></li><li class="l3"><a href="#stats">stats</a></li><li class="l3"><a href="#strings">strings</a></li><li class="l3"><a href="#sys">sys</a></li><li class="l3"><a href="#term">term</a></li><li class="l3"><a href="#test">test</a></li><li class="l3"><a href="#threads">threads</a></li><li class="l3"><a href="#time">time</a></li><li class="l3"><a href="#toml">toml</a></li><li class="l3"><a href="#types">types</a></li><li class="l3"><a href="#url">url</a></li><li class="l3"><a href="#utf8">utf8</a></li><li class="l3"><a href="#uuid">uuid</a></li><li class="l2"><a href="#community-pieces">Community pieces</a></li><li class="l3"><a href="#diff">diff</a></li><li class="l3"><a href="#ini">ini</a></li><li class="l3"><a href="#progress">progress</a></li><li class="l3"><a href="#table">table</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

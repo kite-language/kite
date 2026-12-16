@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple silicon; macos-15-intel is the x86_64 macOS runner
-        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        # macos-26 is Apple silicon; macos-26-intel is the x86_64 macOS runner (macOS 15 images are being retired)
+        os: [ubuntu-latest, macos-26, macos-26-intel, windows-latest]
 
     steps:
       - name: Check out the repository
@@ -41,7 +41,7 @@ jobs:
       # `kite` shells out to `clang` to turn its generated LLVM IR into a
       # native executable -- this is what the LLVM backend tests and CLI
       # `build`/`run` tests actually exercise, so CI needs it installed
-      # too. ubuntu-latest and macos-latest ship a usable `clang`
+      # too. ubuntu-latest and the macOS runners ship a usable `clang`
       # already; windows-latest ships LLVM/clang as part of its default
       # toolset too, but we still verify explicitly below so a missing
       # toolchain fails loudly instead of silently skipping those tests
@@ -220,6 +220,14 @@ jobs:
           workspaces: archive/rust-stage0
       - run: sudo apt-get update && sudo apt-get install -y clang
       - run: ./build.sh test
+
+  # Every version has release notes (docs/release-notes/v<version>.md): the release workflow publishes them as the release text.
+  release-notes:
+    name: release notes of the current version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/release-notes.sh --check
 
   # Linguist entry (editors live in their own repositories: tree-sitter-kite, vscode-kite, zed-kite, kate-kite, notepadpp-kite)
   linguist:

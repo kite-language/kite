@@ -13,7 +13,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VERSION="$(cat "$HERE/VERSION" 2>/dev/null || echo 1.0.0)"
+VERSION="$(cat "$HERE/VERSION" 2>/dev/null || echo 1.1.0)"
 PREFIX=""; PREFIX_GIVEN=0; COMPONENTS=""; ACCEPT=0; YES=0; DRY=0; UNINSTALL=0; LIST=0; PATHOPT=""
 
 die()  { echo "error: $*" >&2; exit 1; }

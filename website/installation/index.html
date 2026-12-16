@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Installation — Kite</title>
-<meta name="description" content="Kite ships as one kite command. It needs a C toolchain (clang) to turn the generated LLVM IR into a program.">
+<meta name="description" content="Kite ships as one kite command. On Linux x86-64 it compiles with its own code generator (--backend native, the default): no clang, no LLVM, no linker and no libc are needed. Other ">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/installation/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/installation/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.0.0</span>
+  <span class="ver">v1.1.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/installation/" hreflang="en" lang="en">EN</a><a href="/fr/installation/" hreflang="fr" lang="fr">FR</a><a href="/es/installation/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -68,7 +68,17 @@
 <div class="crumbs">Getting started › Installation</div>
 <article>
 <h1 id="installation">Installation</h1>
-<p>Kite ships as one <code>kite</code> command. It needs a C toolchain (<code>clang</code>) to turn the generated LLVM IR into a program.</p>
+<p>Kite ships as one <code>kite</code> command. On Linux x86-64 it compiles with its own code generator (<code>--backend native</code>, the default): <strong>no clang, no LLVM, no linker and no libc are needed</strong>. Other targets (Windows, macOS, AArch64, RISC-V, WebAssembly) and programs linked with C libraries still use clang and LLVM.</p>
+<h2 id="from-the-release-archive-linux-x86-64">From the release archive (Linux x86-64)</h2>
+<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>tar xzf kite-1.1.0-linux-x64.tar.gz &amp;&amp; cd kite-1.1.0-linux-x64
+./install.sh
+</code></pre></div>
+<p>The installer shows the license and installs nothing until you type <code>yes</code>. It then asks what to install (compiler, standard library, community pieces, documentation, examples), where (default <code>~/.local</code>), whether to add <code>&lt;prefix&gt;/bin</code> to your <code>PATH</code>, and shows a summary to confirm. Before it writes anything it checks every file against <code>SHA256SUMS</code>.</p>
+<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>./install.sh --list                                        # the components
+./install.sh --accept-license --yes --components compiler,std --prefix /opt/kite   # no questions (the flag is your acceptance)
+./install.sh --uninstall --prefix ~/.local                 # remove exactly what was installed (install-manifest.txt)
+</code></pre></div>
+<p><code>scripts/make-installer.sh</code> builds the archive from a checkout (the shipped compiler is built natively, twice, and both binaries must be identical).</p>
 <h2 id="linux">Linux</h2>
 <div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>curl -fsSL https://kite-lang.pages.dev/install.sh | sh
 </code></pre></div>
@@ -91,7 +101,7 @@ cd hello
 kite run
 </code></pre></div>
 <h2 id="pin-a-version-or-uninstall">Pin a version or uninstall</h2>
-<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.0.0
+<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.1.0
 curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 </code></pre></div>
 <h2 id="next-step">Next step</h2>
@@ -100,7 +110,7 @@ curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 <footer class="pager"><a class="prev" href="/"><small>Previous</small>← Introduction</a><a class="next" href="/guide/first-project/"><small>Next</small>Your first project →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/installation.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#linux">Linux</a></li><li class="l2"><a href="#macos-apple-silicon">macOS (Apple silicon)</a></li><li class="l2"><a href="#windows">Windows</a></li><li class="l2"><a href="#check-the-installation">Check the installation</a></li><li class="l2"><a href="#pin-a-version-or-uninstall">Pin a version or uninstall</a></li><li class="l2"><a href="#next-step">Next step</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#from-the-release-archive-linux-x86-64">From the release archive (Linux x86-64)</a></li><li class="l2"><a href="#linux">Linux</a></li><li class="l2"><a href="#macos-apple-silicon">macOS (Apple silicon)</a></li><li class="l2"><a href="#windows">Windows</a></li><li class="l2"><a href="#check-the-installation">Check the installation</a></li><li class="l2"><a href="#pin-a-version-or-uninstall">Pin a version or uninstall</a></li><li class="l2"><a href="#next-step">Next step</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

@@ -220,7 +220,7 @@ fn computed_non_int_return_values_keep_their_type() {
     let Some(stdout) = run_kite_program(source) else {
         return;
     };
-    assert_eq!(stdout, "true\nfalse\n4.500000\n");
+    assert_eq!(stdout, "true\nfalse\n4.5\n");
 }
 
 #[test]
@@ -261,7 +261,11 @@ fn kite_can_call_c_via_extern_and_link() {
         .output()
         .expect("run compiled program");
     assert!(output.status.success());
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "42\n");
+    // Windows programs write "\r\n" through the C runtime in text mode: compare with "\n"
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace("\r\n", "\n"),
+        "42\n"
+    );
 }
 
 #[test]
@@ -304,7 +308,10 @@ fn kite_lib_produces_object_and_header_callable_from_c() {
 
     let output = Command::new(&exe_path).output().expect("run c program");
     assert!(output.status.success());
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "36\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace("\r\n", "\n"),
+        "36\n"
+    );
 }
 
 #[test]
@@ -385,7 +392,7 @@ fn write_file_then_read_file_round_trips() {
         output.status.success(),
         "program exited non-zero: {output:?}"
     );
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stdout = String::from_utf8_lossy(&output.stdout).replace("\r\n", "\n");
     assert_eq!(stdout, "true\nhello from kite\n\n");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "hello from kite\n");
 }

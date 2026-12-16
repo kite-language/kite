@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feuille de route — Kite</title>
-<meta name="description" content="Versions are 0.x.0 until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.10.0, 0.11.0, 0.12.0, 1.0.0 after the current 0.9.0), there are no patch releases in ">
+<meta name="description" content="1.0.0 is released: the 0.x line is finished (see the table). Later changes are 1.x releases. The compiler is written in Kite and compiles itself since 0.4.0. &quot;Planned&quot; means decide">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/project/roadmap/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/project/roadmap/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.0.0</span>
+  <span class="ver">v1.1.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/project/roadmap/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/project/roadmap/" hreflang="fr" lang="fr">FR</a><a href="/es/project/roadmap/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -68,7 +68,7 @@
 <div class="crumbs">Projet › Feuille de route</div>
 <article>
 <h1 id="kite-roadmap">Kite roadmap</h1>
-<p>Versions are <code>0.x.0</code> until 1.0.0: only the minor number moves (it may pass 9: 0.10.0, 0.11.0) (0.10.0, 0.11.0, 0.12.0, 1.0.0 after the current 0.9.0), there are no patch releases in between. The compiler is written in Kite and compiles itself since 0.4.0.
+<p>1.0.0 is released: the 0.x line is finished (see the table). Later changes are 1.x releases. The compiler is written in Kite and compiles itself since 0.4.0.
 "Planned" means decided but not started; dates are deliberately left open.</p>
 <h2 id="done">Done</h2>
 <table>
@@ -121,7 +121,11 @@
 </tr>
 <tr>
 <td>1.0.0</td>
-<td>nullable types (<code>int?</code>, <code>null</code>, <code>a ?? b</code>, <code>x == null</code>) on top of <code>Option&lt;T&gt;</code>; the 0.x line is declared finished at this feature set, the remaining items are listed under "Not in 1.0.0"</td>
+<td>nullable types (<code>int?</code>, <code>null</code>, <code>a ?? b</code>, <code>x == null</code>) on top of <code>Option&lt;T&gt;</code>; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.2.0" and "Later in the 1.x line"</td>
+</tr>
+<tr>
+<td>1.1.0</td>
+<td>the native back end is the default on Linux x86-64 (no LLVM, no clang, no libc; the compiler builds itself with it), <code>install.sh</code> with a license and a component questionnaire, optimisations of the native code, CI and release notes automation</td>
 </tr>
 </tbody>
 </table>
@@ -132,7 +136,34 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <h3 id="100-released-see-the-table-above">1.0.0 -- released (see the table above)</h3>
 <p>1.0.0 ships everything listed in the table above. It was declared on the author's decision to stop at this feature set; the items below are <strong>not implemented yet</strong> and are the plan for the 1.x line
 (they are additions: they do not change the syntax and behaviour of 1.0.0 programs). Nothing in the code base is frozen by tests beyond what <code>./build.sh test</code> covers.</p>
-<h3 id="not-in-100-planned-for-1x">Not in 1.0.0 -- planned for 1.x</h3>
+<h3 id="120-the-next-version">1.2.0 -- the next version</h3>
+<p><strong><code>konfig.toml</code>: the official Kite configuration file, next to <code>kite.toml</code></strong> (no more values written by hand in the code)
+- [ ] <code>compiler/konfig.toml</code> holds what is hard-coded in the compiler today: the machine code of the native runtime and of the <code>extern</code> functions (the
+  <code>if name == "system": return [bytes]</code> tables of <code>native.ki</code>), the memory arena and thread slice sizes, the ELF base address, the default back end per target.
+  The assembly sources move to <code>compiler/runtime/*.s</code>; a generator assembles them and writes the bytes into <code>konfig.toml</code>; <code>build.sh</code> turns <code>konfig.toml</code> into
+  Kite code (<code>konfig_data.ki</code>) before the build, like it does for the prelude; the sizes are passed to the assembler as symbols, so one value changes everywhere.
+- [ ] Projects and pieces: a <code>konfig.toml</code> next to a project's (or piece's) <code>kite.toml</code>; its values are added to the program at compile time
+  (<code>konfig_&lt;section&gt;_&lt;key&gt;()</code>), so the optimiser sees them as constants. A <code>std.konfig</code> piece reads konfig files at run time (typed getters with defaults, merge).
+- [ ] The scripts (<code>build.sh</code>, <code>install.sh</code>, <code>scripts/make-installer.sh</code>, the CI) read <code>konfig.toml</code> automatically: installer components and default prefix, license
+  name, test limits, supported targets.</p>
+<p><strong>Fast and light</strong> (the language values: fast, light, easy)
+- [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
+  within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
+- [ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).</p>
+<p><strong>A Kite dynamic library format</strong>
+- [ ] A <code>.klib</code> format that Kite programs load at run time: position-independent native code, an export table with the types of the functions, a version
+  and a hash; <code>kite build --lib-kite</code>, a <code>std.dynlib</code> piece (<code>lib_open</code>, <code>lib_fn</code>), type-checked at load time. Like a static library, but made for Kite.</p>
+<p><strong>Professional piece management</strong> (what a C system gives you by default)
+- [ ] A lock file with checksums, semantic-version resolution, features, offline vendoring, pieces provided by the installation (<code>&lt;prefix&gt;/share/kite/pieces</code>)
+  that every project sees by default, per-piece configuration, signed pieces and <code>kite audit</code>.</p>
+<p><strong>Easier syntax</strong>
+- [ ] A review of the surface syntax with a migration tool (<code>kite migrate</code>): inline conditions (<code>a if c else b</code>), float literals with an exponent (<code>1e-3</code>),
+  shorter function and lambda forms, so that the same program is shorter to write. The old forms stay accepted.</p>
+<p><strong>Robustness and security</strong>
+- [ ] Fuzzing of the lexer, parser, type checker and native code generator; repeated validation passes; no internal error shown to the user (every failure is a
+  diagnostic with a source position).</p>
+<p><strong>Language items still open</strong>: everything under "Later in the 1.x line" below and the finishing touches (<code>try</code> / <code>failed</code> that runs <code>failed</code>, ...).</p>
+<h3 id="later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</h3>
 <p><strong>The rest of the language</strong>
 - [ ] Function values and closures over lists, records and <code>num</code>; closure blocks freed automatically
 - [ ] <strong>Real namespaces</strong>: functions of a piece live in <code>piece::function</code>, no global prefixes (<code>use piece.{a, b}</code> already works; to do: per-piece mangling of private items)
@@ -152,12 +183,12 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 - [ ] Remote registry mirror, signed pieces, <code>kite audit</code>, reproducible builds
 - [ ] More pieces: <code>regex</code>, <code>json</code> with a value tree, <code>net</code> (sockets), <code>crypto</code> (hashes, HMAC, AES), <code>compress</code>, <code>sqlite</code>, <code>tui</code>
 - [ ] The language book and the migration guide; editions and <code>kite migrate</code>; a conformance test-suite</p>
-<h3 id="small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</h3>
+<h3 id="small-finishing-touches-moved-to-120-unless-ticked">Small finishing touches (moved to 1.2.0 unless ticked)</h3>
 <ul>
-<li>[ ] <code>print(float)</code> uses <code>%f</code> while <code>str(float)</code> uses <code>%g</code>: make them agree</li>
-<li>[ ] String <code>+</code> is O(n) (use <code>join</code>): a string builder or rope</li>
+<li>[x] <code>print(float)</code> and <code>str(float)</code> now agree (both <code>%g</code>)</li>
+<li>[x] String <code>+</code> is O(n): <code>std.strings</code> now has a string builder (<code>sb_new</code>, <code>sb_add</code>, <code>sb_str</code>, <code>sb_len</code>)</li>
 <li>[x] <code>StrMap</code> has no <code>remove</code> (done: <code>m.remove(key)</code>)</li>
-<li>[ ] <code>read_file</code> returns "" on error: give it a failure channel</li>
+<li>[x] <code>read_file</code> returns "" on error: new piece <code>std.fsx</code> has <code>fs_read_checked(path) -&gt; Result&lt;string, string&gt;</code></li>
 <li>[ ] <code>try</code> / <code>failed</code> blocks are parsed but <code>failed</code> never runs</li>
 <li>[ ] Variables are function-scoped and keep one type; empty list literals need a type</li>
 <li>[ ] Diagnostics are plain text: add colour and underlined spans (colour done: <code>NO_COLOR</code>, <code>KITE_COLOR</code>; multi-line spans still to do)</li>
@@ -168,9 +199,15 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <li>[ ] <strong>Remove LLVM IR for a custom optimisation and compilation multi arch like rust</strong>: replace the LLVM IR text
   back end with Kite's own mid-level IR, its own optimisation passes and its own code generators for several
   architectures (x86-64, AArch64, RISC-V, ...), so a Kite toolchain needs neither clang nor LLVM to produce a binary.
-  <strong>Status (0.5.0)</strong>: started. <code>kite build --backend native</code> has an x86-64 Linux generator and ELF writer for the integer subset.
-  Next: lists, strings and structs (reuse the core runtime), floats (SSE), AArch64 and RISC-V encoders, Mach-O and PE writers,
-  register allocation, more passes (CSE, dead code, inlining); then make it the default and drop clang.
+  <strong>Status (1.0.0)</strong>: <code>kite build --backend native</code> is Kite's own x86-64 Linux code generator and ELF writer: no LLVM, no clang,
+  no linker, no libc. It compiles the whole language: integers, booleans, strings, floats (SSE2, <code>%g</code> formatting written in Kite),
+  lists, records and classes (nested, in lists, returned by functions), closures and function values, threads (<code>clone</code> + <code>futex</code>),
+  <code>std.mem</code> pointers with a real <code>free</code>, files, command-line arguments, and the libc / libm / pthread functions the standard library
+  declares (written in assembly over Linux system calls, SSE and x87). <strong>The compiler builds itself natively</strong>: the native <code>kitec</code>
+  produces byte-for-byte the same LLVM IR as the LLVM-built one and recompiles itself into an identical binary; every program of
+  <code>stdlib/tests/native/</code> gives the same output as with LLVM (<code>./build.sh test</code>).
+  Still on LLVM: the other targets (Windows, macOS, AArch64, RISC-V, WebAssembly), optimised code (the native code is a plain
+  stack machine without register allocation or passes) and the default back end.
   <strong>Size options (<code>--storage</code>)</strong>: since that back end owns the whole compilation, it gets the size options a general-purpose toolchain cannot offer.
   Done for the current path (any back end): <code>kite build --storage</code> removes every function the program cannot reach, also inside the
   pieces it uses (<code>compiler/src/shake.ki</code>), compiles with <code>-Os</code>, one section per function and datum, linker garbage collection and stripped symbols.
@@ -182,7 +219,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <footer class="pager"><a class="prev" href="/fr/reference/editors/"><small>Précédent</small>← Éditeurs</a><a class="next" href="/fr/project/changelog/"><small>Suivant</small>Journal des modifications →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/ROADMAP.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#not-in-100-planned-for-1x">Not in 1.0.0 -- planned for 1.x</a></li><li class="l3"><a href="#small-finishing-touches-before-100-10-polish">Small finishing touches before 1.0.0 (1.0 polish)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#120-the-next-version">1.2.0 -- the next version</a></li><li class="l3"><a href="#later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</a></li><li class="l3"><a href="#small-finishing-touches-moved-to-120-unless-ticked">Small finishing touches (moved to 1.2.0 unless ticked)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

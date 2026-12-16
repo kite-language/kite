@@ -1,6 +1,6 @@
 [package]
 name = "kitec"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2026"
 description = "The Kite compiler and package manager, written in Kite"
 authors = ["The Kite developers"]

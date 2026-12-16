@@ -5,7 +5,7 @@ Kite ships as one `kite` command. On Linux x86-64 it compiles with its own code 
 ## From the release archive (Linux x86-64)
 
 ```sh
-tar xzf kite-1.0.0-linux-x64.tar.gz && cd kite-1.0.0-linux-x64
+tar xzf kite-1.1.0-linux-x64.tar.gz && cd kite-1.1.0-linux-x64
 ./install.sh
 ```
 
@@ -58,7 +58,7 @@ kite run
 ## Pin a version or uninstall
 
 ```sh
-curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.0.0
+curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.1.0
 curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 ```
 
