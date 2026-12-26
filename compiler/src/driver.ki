@@ -35,6 +35,7 @@ class Ctx:
     piece_names: [string]
     piece_roots: [string]
     meta_src: string
+    konfig_files: [string]
     flags: string
     triple: string
     storage: bool
@@ -57,6 +58,9 @@ make check_project(entry_path: string, src_root: string, freestanding: bool, cx:
     if not m.ok:
         return out
     out.files = m.files_loaded
+    // the konfig.toml files are part of the program: a change of one rebuilds it
+    for kf in cx.konfig_files:
+        append(out.files, kf)
     if len(cx.fp_file) > 0:
         out.fingerprint = sha256_of_files(cx.flags, m.files_loaded)
         if sys.path_exists(cx.out_file) and trim(read_file(cx.fp_file)) == out.fingerprint:

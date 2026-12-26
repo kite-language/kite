@@ -1,0 +1,163 @@
+// konfig.toml: the official Kite configuration file, next to kite.toml (see docs/konfig.md).
+//
+// Every value of a project's (or a piece's) konfig.toml becomes a function of the program, added to its source at compile time:
+//
+//     [build]                        make konfig_build_threads() -> int
+//     threads = 4             -->        return 4
+//     name = "demo"                  make konfig_build_name() -> string
+//
+// A top-level key `x` is `konfig_x()`; a key `k` of the table `[a.b]` is `konfig_a_b_k()`; for a piece `p` the names start with
+// `konfig_p_`. Values are integers, floats, booleans, strings and arrays of one of these, so the optimiser sees them as constants.
+
+use std.toml
+use std.path
+use std.sys
+
+// "a.b-c" -> "a_b_c": the characters of a table or key name that cannot be in an identifier become `_`
+make konfig_ident(name: string) -> string:
+    out = ""
+    i = 0
+    while i < len(name):
+        c = char_at(name, i)
+        if (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95:
+            out = out + substr(name, i, i + 1)
+        orif c >= 65 and c <= 90:
+            out = out + substr(name, i, i + 1)
+        else:
+            out = out + "_"
+        i += 1
+    return out
+
+// the elements of a one-line array `[a, "b, c", d]`, split at the commas that are not inside a string
+make konfig_split_array(inner: string) -> [string]:
+    parts: [string] = []
+    cur = ""
+    in_str = false
+    i = 0
+    while i < len(inner):
+        c = char_at(inner, i)
+        if c == 34:
+            in_str = not in_str
+            cur = cur + "\""
+        orif c == 44 and not in_str:
+            append(parts, trim(cur))
+            cur = ""
+        else:
+            cur = cur + substr(inner, i, i + 1)
+        i += 1
+    if len(trim(cur)) > 0:
+        append(parts, trim(cur))
+    return parts
+
+// "int", "float", "bool", "string" or "" for a scalar value as written in the file
+make konfig_scalar_kind(v: string) -> string:
+    if len(v) == 0:
+        return ""
+    if char_at(v, 0) == 34:
+        return "string"
+    if v == "true" or v == "false":
+        return "bool"
+    ok = true
+    dots = 0
+    i = 0
+    while i < len(v):
+        c = char_at(v, i)
+        if c == 46:
+            dots += 1
+        orif c == 45 and i == 0:
+            i += 0
+        orif c == 95:
+            i += 0
+        orif c < 48 or c > 57:
+            ok = false
+        i += 1
+    if not ok or dots > 1:
+        return ""
+    if dots == 1:
+        return "float"
+    return "int"
+
+// the Kite literal of a scalar (underscores of `1_000` are dropped)
+make konfig_literal(v: string, kind: string) -> string:
+    if kind == "string":
+        return toml.quote(toml.unquote(v))
+    return replace_all(v, "_", "")
+
+// the function(s) for one `key = value`; an empty string (and a note in `bad`) when the value is not supported
+make konfig_function(name: string, v: string, bad: [string]) -> string:
+    if len(v) >= 2 and char_at(v, 0) == 91 and char_at(v, len(v) - 1) == 93:
+        parts = konfig_split_array(substr(v, 1, len(v) - 1))
+        if len(parts) == 0:
+            return f"make {name}() -> [int]:\n    none: [int] = []\n    return none\n\n"
+        kind = konfig_scalar_kind(parts[0])
+        lits: [string] = []
+        for p in parts:
+            if kind == "" or konfig_scalar_kind(p) != kind:
+                append(bad, name)
+                return ""
+            append(lits, konfig_literal(p, kind))
+        body = join(lits, ", ")
+        return f"make {name}() -> [{kind}]:\n    return [{body}]\n\n"
+    kind = konfig_scalar_kind(v)
+    if kind == "":
+        append(bad, name)
+        return ""
+    return f"make {name}() -> {kind}:\n    return {konfig_literal(v, kind)}\n\n"
+
+// The source of the functions of a konfig.toml text. `prefix` is "konfig" for a project and "konfig_<piece>" for a piece.
+make konfig_source_of(text: string, prefix: string, bad: [string]) -> string:
+    out = ""
+    section = ""
+    lines = split(text, "\n")
+    i = 0
+    while i < len(lines):
+        line = trim(toml.strip_comment(lines[i]))
+        i += 1
+        if len(line) == 0:
+            continue
+        if starts_with(line, "[") and ends_with(line, "]") and not starts_with(line, "[["):
+            section = trim(substr(line, 1, len(line) - 1))
+            continue
+        eq = find(line, "=")
+        if eq < 1:
+            continue
+        key = trim(substr(line, 0, eq))
+        val = trim(substr(line, eq + 1, len(line)))
+        // an array that goes on over several lines
+        while starts_with(val, "[") and not ends_with(val, "]") and i < len(lines):
+            val = val + " " + trim(toml.strip_comment(lines[i]))
+            i += 1
+        name = prefix
+        if len(section) > 0:
+            name = name + "_" + konfig_ident(section)
+        name = name + "_" + konfig_ident(key)
+        out = out + konfig_function(name, val, bad)
+    return out
+
+// The functions of the konfig.toml of a project (`root`) and of its pieces, ready to be added to the program.
+make konfig_project_source(root: string, names: [string], roots: [string], bad: [string]) -> string:
+    out = ""
+    pp = path.join(root, "konfig.toml")
+    if sys.path_exists(pp):
+        out = out + konfig_source_of(read_file(pp), "konfig", bad)
+    i = 0
+    while i < len(names):
+        pk = path.join(roots[i], "konfig.toml")
+        if sys.path_exists(pk):
+            out = out + konfig_source_of(read_file(pk), "konfig_" + konfig_ident(names[i]), bad)
+        i += 1
+    return out
+
+// the konfig.toml files that matter to a build (they are part of its fingerprint)
+make konfig_files(root: string, names: [string], roots: [string]) -> [string]:
+    out: [string] = []
+    pp = path.join(root, "konfig.toml")
+    if sys.path_exists(pp):
+        append(out, pp)
+    i = 0
+    while i < len(names):
+        pk = path.join(roots[i], "konfig.toml")
+        if sys.path_exists(pk):
+            append(out, pk)
+        i += 1
+    return out

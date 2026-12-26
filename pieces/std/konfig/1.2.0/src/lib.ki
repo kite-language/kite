@@ -1,0 +1,151 @@
+// std.konfig -- reading konfig.toml files at run time (typed getters with defaults, layers).
+//
+// A project's konfig.toml is also added to the program when it is compiled (`konfig_<table>_<key>()` functions, see docs/konfig.md);
+// this piece is for the files that are only known when the program runs: the user's own settings, a file named on the command line.
+//
+//   use std.konfig
+//
+//   k = konfig_load("settings.toml")                  // a missing file is an empty konfig
+//   port = konfig_get_int(k, "server.port", 8080)     // "table.key"; a key outside any table is just "key"
+//   host = konfig_get_str(k, "server.host", "localhost")
+//   debug = konfig_get_bool(k, "debug", false)
+//   ports = konfig_get_ints(k, "server.ports")
+//   both = konfig_merge(defaults, k)                  // the entries of `k` win over those of `defaults`
+
+use std.toml
+
+type Konfig:
+    layers: [string]
+
+make konfig_from_text(text: string) -> Konfig:
+    k = Konfig()
+    append(k.layers, text)
+    return k
+
+// the konfig.toml at `path`; a missing or unreadable file gives an empty konfig
+make konfig_load(path: string) -> Konfig:
+    return konfig_from_text(read_file(path))
+
+// a konfig with the entries of `over` on top of those of `base`
+make konfig_merge(base: Konfig, over: Konfig) -> Konfig:
+    k = Konfig()
+    for l in base.layers:
+        append(k.layers, l)
+    for l2 in over.layers:
+        append(k.layers, l2)
+    return k
+
+// "a.b.key" -> the table "a.b" (everything before the last dot, "" when there is none)
+make konfig_table_of(key: string) -> string:
+    i = len(key) - 1
+    while i >= 0:
+        if char_at(key, i) == 46:
+            return substr(key, 0, i)
+        i -= 1
+    return ""
+
+make konfig_name_of(key: string) -> string:
+    i = len(key) - 1
+    while i >= 0:
+        if char_at(key, i) == 46:
+            return substr(key, i + 1, len(key))
+        i -= 1
+    return key
+
+// the raw value (comment removed) of table.key in one text; found[0] says whether it was there
+make konfig_find(text: string, table: string, name: string, found: [bool]) -> string:
+    cur = ""
+    lines = split(text, "\n")
+    i = 0
+    while i < len(lines):
+        line = trim(toml_strip_comment(lines[i]))
+        i += 1
+        if len(line) == 0:
+            continue
+        if starts_with(line, "[") and ends_with(line, "]") and not starts_with(line, "[["):
+            cur = trim(substr(line, 1, len(line) - 1))
+            continue
+        eq = find(line, "=")
+        if eq < 1:
+            continue
+        if cur == table and trim(substr(line, 0, eq)) == name:
+            val = trim(substr(line, eq + 1, len(line)))
+            while starts_with(val, "[") and not ends_with(val, "]") and i < len(lines):
+                val = val + " " + trim(toml_strip_comment(lines[i]))
+                i += 1
+            append(found, true)
+            return val
+    return ""
+
+// the raw value of `key` in the last layer that has it
+make konfig_raw(k: Konfig, key: string, found: [bool]) -> string:
+    table = konfig_table_of(key)
+    name = konfig_name_of(key)
+    i = len(k.layers) - 1
+    while i >= 0:
+        got: [bool] = []
+        v = konfig_find(k.layers[i], table, name, got)
+        if len(got) > 0:
+            append(found, true)
+            return v
+        i -= 1
+    return ""
+
+make konfig_has(k: Konfig, key: string) -> bool:
+    found: [bool] = []
+    konfig_raw(k, key, found)
+    return len(found) > 0
+
+make konfig_get_str(k: Konfig, key: string, dflt: string) -> string:
+    found: [bool] = []
+    v = konfig_raw(k, key, found)
+    if len(found) == 0:
+        return dflt
+    return toml_unquote(v)
+
+make konfig_get_int(k: Konfig, key: string, dflt: int) -> int:
+    found: [bool] = []
+    v = konfig_raw(k, key, found)
+    if len(found) == 0 or len(v) == 0:
+        return dflt
+    return to_int(replace_all(v, "_", ""))
+
+make konfig_get_bool(k: Konfig, key: string, dflt: bool) -> bool:
+    found: [bool] = []
+    v = konfig_raw(k, key, found)
+    if len(found) == 0:
+        return dflt
+    return v == "true"
+
+// the elements of an array value, as text (quotes removed); [] when the key is missing or is not an array
+make konfig_get_strs(k: Konfig, key: string) -> [string]:
+    out: [string] = []
+    found: [bool] = []
+    v = konfig_raw(k, key, found)
+    if len(found) == 0 or len(v) < 2 or char_at(v, 0) != 91 or char_at(v, len(v) - 1) != 93:
+        return out
+    inner = substr(v, 1, len(v) - 1)
+    cur = ""
+    in_str = false
+    i = 0
+    while i < len(inner):
+        c = char_at(inner, i)
+        if c == 34:
+            in_str = not in_str
+            cur = cur + "\""
+        orif c == 44 and not in_str:
+            if len(trim(cur)) > 0:
+                append(out, toml_unquote(trim(cur)))
+            cur = ""
+        else:
+            cur = cur + substr(inner, i, i + 1)
+        i += 1
+    if len(trim(cur)) > 0:
+        append(out, toml_unquote(trim(cur)))
+    return out
+
+make konfig_get_ints(k: Konfig, key: string) -> [int]:
+    out: [int] = []
+    for s in konfig_get_strs(k, key):
+        append(out, to_int(replace_all(s, "_", "")))
+    return out

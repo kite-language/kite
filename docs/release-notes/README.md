@@ -18,5 +18,7 @@ early if the file is missing or malformed, and the `CI` workflow checks on every
 
 ## Index
 
+- [v1.2.1](v1.2.1.md)
+- [v1.2.0](v1.2.0.md)
 - [v1.1.0](v1.1.0.md)
 - [v1.0.0](v1.0.0.md)

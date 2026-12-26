@@ -63,6 +63,9 @@ struct Tables {
 struct Analyzer<'a> {
     tables: &'a Tables,
     scopes: Vec<Scope>,
+    /// Type of every local name of the current function: a name has one storage
+    /// slot, whatever the block.
+    slots: HashMap<String, TypeName>,
     /// The return type of the function currently being checked. `None`
     /// means it is still being inferred (see [`Self::check_return`]).
     current_fn: String,
@@ -82,6 +85,7 @@ impl<'a> Analyzer<'a> {
         Self {
             tables,
             scopes: vec![],
+            slots: HashMap::new(),
             current_fn: String::new(),
             current_return_type: None,
             return_inference_blocked: false,
@@ -106,6 +110,22 @@ impl<'a> Analyzer<'a> {
             .expect("scope active")
             .vars
             .insert(name.to_string(), VarInfo { ty });
+    }
+
+    /// Declares a local, refusing a name that an earlier block of the function used
+    /// with another type.
+    fn declare_local(&mut self, name: &str, ty: TypeName, span: Span) {
+        self.declare(name, ty.clone());
+        match self.slots.get(name) {
+            Some(first) if *first != ty => {
+                let message = format!("`{name}` is `{ty}` here, but `{first}` in an earlier block of this function; use another name");
+                self.error("E0155", message, span);
+            }
+            Some(_) => {}
+            None => {
+                self.slots.insert(name.to_string(), ty);
+            }
+        }
     }
 
     /// Looks up a variable, searching only the current function's scopes
@@ -139,8 +159,9 @@ impl<'a> Analyzer<'a> {
             .get(&func.name)
             .and_then(|s| s.return_type.clone());
         self.return_inference_blocked = false;
+        self.slots.clear();
         for param in &func.params {
-            self.declare(&param.name, param.ty.clone());
+            self.declare_local(&param.name, param.ty.clone(), func.span);
         }
 
         let body = func
@@ -326,7 +347,7 @@ impl<'a> Analyzer<'a> {
                     );
                 }
                 self.push_scope();
-                self.declare(var, TypeName::Int);
+                self.declare_local(var, TypeName::Int, body.span);
                 self.loop_depth += 1;
                 self.check_block(body);
                 self.loop_depth -= 1;
@@ -352,7 +373,7 @@ impl<'a> Analyzer<'a> {
                     }
                 };
                 self.push_scope();
-                self.declare(var, elem_ty);
+                self.declare_local(var, elem_ty, iterable.span());
                 self.loop_depth += 1;
                 self.check_block(body);
                 self.loop_depth -= 1;
@@ -370,7 +391,7 @@ impl<'a> Analyzer<'a> {
                 if let Some(fblock) = failed_block {
                     self.push_scope();
                     if let Some(name) = failed_var {
-                        self.declare(name, TypeName::String);
+                        self.declare_local(name, TypeName::String, try_block.span);
                     }
                     self.check_block(fblock);
                     self.pop_scope();
@@ -424,7 +445,7 @@ impl<'a> Analyzer<'a> {
                     Some(_) => {}
                     None => {
                         let final_ty = annotated.cloned().unwrap_or(value_ty);
-                        self.declare(name, final_ty);
+                        self.declare_local(name, final_ty, span);
                     }
                 }
             }
@@ -1656,6 +1677,25 @@ fn op_symbol(op: BinOp) -> &'static str {
 }
 
 /// Runs semantic analysis over an entire (single-file) program.
+/// True when a value of `from` holds, directly or through its fields, a value of `target`.
+fn holds_record(
+    structs: &HashMap<String, Vec<(String, TypeName)>>,
+    from: &str,
+    target: &str,
+    seen: &mut std::collections::HashSet<String>,
+) -> bool {
+    let Some(fields) = structs.get(from) else {
+        return false;
+    };
+    fields.iter().any(|(_, ty)| match ty {
+        TypeName::Struct(name) => {
+            name == target
+                || (seen.insert(name.clone()) && holds_record(structs, name, target, seen))
+        }
+        _ => false,
+    })
+}
+
 pub fn analyze(program: &Program) -> (Option<TypedProgram>, DiagnosticBag) {
     analyze_impl(program, |_name| None, true)
 }
@@ -1784,6 +1824,26 @@ fn analyze_impl(
             ));
         }
         tag_new_diagnostics(&mut diagnostics, before, &origin_of, &s.name);
+    }
+
+    // A record that holds itself by value has no size.
+    for s in &program.structs {
+        let mut seen = std::collections::HashSet::new();
+        if holds_record(&structs, &s.name, &s.name, &mut seen) {
+            let before = diagnostics_len(&diagnostics);
+            diagnostics.push(
+                Diagnostic::error(
+                    "E0154",
+                    format!(
+                        "`{}` contains itself, so it would have no finite size",
+                        s.name
+                    ),
+                    s.span,
+                )
+                .with_help("hold it in a list, or use a `ptr<T>`"),
+            );
+            tag_new_diagnostics(&mut diagnostics, before, &origin_of, &s.name);
+        }
     }
 
     // Pass 2: function signatures. Declared return types are registered

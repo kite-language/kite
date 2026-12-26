@@ -1,0 +1,32 @@
+# konfig.toml -- the configuration of the Kite distribution (the scripts at the root read it: install.sh, scripts/make-installer.sh,
+# build.sh). The compiler has its own, compiler/konfig.toml; every project and every piece can have one next to its kite.toml.
+
+[installer]
+product = "Kite"
+license_file = "LICENSE"
+default_prefix = "~/.local"            # for root: /usr/local
+components = ["compiler", "std", "community", "docs", "examples"]
+
+[installer.component.compiler]
+label = "Compiler           kite, kitec: build, run, test, check (self-contained, no clang needed)"
+default = true
+required = true
+
+[installer.component.std]
+label = "Standard library   the default pieces: fs, json, math, time, threads... (needed by most programs)"
+default = true
+
+[installer.component.community]
+label = "Community pieces   extra pieces declared in [dependencies]: base64, uuid, http, csv... (registry index)"
+default = true
+
+[installer.component.docs]
+label = "Documentation      the language book, tour and reference"
+default = true
+
+[installer.component.examples]
+label = "Examples           sample programs"
+default = false
+
+[tests]
+native_binary_max_bytes = 65536        # a native test program must stay a small static executable (build.sh)

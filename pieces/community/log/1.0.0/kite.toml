@@ -1,0 +1,15 @@
+[package]
+name = "log"
+version = "1.0.0"
+edition = "2026"
+description = "leveled log lines on stdout with timestamps"
+authors = ["The Kite developers"]
+license = "MIT"
+repository = "https://github.com/kite-language/kite"
+keywords = ["community", "logging"]
+
+[build]
+opt_level = 0
+
+[dependencies]
+datetime = "1.0.0"

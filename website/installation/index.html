@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.1.0</span>
+  <span class="ver">v1.2.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/installation/" hreflang="en" lang="en">EN</a><a href="/fr/installation/" hreflang="fr" lang="fr">FR</a><a href="/es/installation/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -70,7 +70,7 @@
 <h1 id="installation">Installation</h1>
 <p>Kite ships as one <code>kite</code> command. On Linux x86-64 it compiles with its own code generator (<code>--backend native</code>, the default): <strong>no clang, no LLVM, no linker and no libc are needed</strong>. Other targets (Windows, macOS, AArch64, RISC-V, WebAssembly) and programs linked with C libraries still use clang and LLVM.</p>
 <h2 id="from-the-release-archive-linux-x86-64">From the release archive (Linux x86-64)</h2>
-<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>tar xzf kite-1.1.0-linux-x64.tar.gz &amp;&amp; cd kite-1.1.0-linux-x64
+<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>tar xzf kite-1.2.1-linux-x64.tar.gz &amp;&amp; cd kite-1.2.1-linux-x64
 ./install.sh
 </code></pre></div>
 <p>The installer shows the license and installs nothing until you type <code>yes</code>. It then asks what to install (compiler, standard library, community pieces, documentation, examples), where (default <code>~/.local</code>), whether to add <code>&lt;prefix&gt;/bin</code> to your <code>PATH</code>, and shows a summary to confirm. Before it writes anything it checks every file against <code>SHA256SUMS</code>.</p>
@@ -101,7 +101,7 @@ cd hello
 kite run
 </code></pre></div>
 <h2 id="pin-a-version-or-uninstall">Pin a version or uninstall</h2>
-<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.1.0
+<div class="codeblock"><span class="lang">sh</span><button class="copy" type="button">copy</button><pre class="code"><code>curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --version 1.2.1
 curl -fsSL https://kite-lang.pages.dev/install.sh | sh -s -- --uninstall
 </code></pre></div>
 <h2 id="next-step">Next step</h2>

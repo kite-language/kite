@@ -209,6 +209,9 @@ class Sema:
     var_names: [string]
     var_types: [string]
     marks: [int]
+    // type of every local name of the current function: a name has one storage slot, whatever the block
+    slot_names: [string]
+    slot_types: [string]
     cur_fn: string
     cur_ret: string
     cur_has_ret: bool
@@ -264,6 +267,19 @@ class Sema:
     make declare(self, name: string, t: string):
         append(self.var_names, name)
         append(self.var_types, t)
+
+    // Declares a local, refusing a name that an earlier block of the function used with another type.
+    make declare_local(self, name: string, t: string, span: Span):
+        self.declare(name, t)
+        i = 0
+        while i < len(self.slot_names):
+            if self.slot_names[i] == name:
+                if self.slot_types[i] != t:
+                    self.err("E0155", f"`{name}` is `{ty_disp(t)}` here, but `{ty_disp(self.slot_types[i])}` in an earlier block of this function; use another name", span)
+                return
+            i += 1
+        append(self.slot_names, name)
+        append(self.slot_types, t)
 
     make lookup(self, name: string) -> string:
         i = len(self.var_names) - 1
@@ -323,6 +339,8 @@ class Sema:
             return
         self.push_scope()
         clear(self.const_vars)
+        clear(self.slot_names)
+        clear(self.slot_types)
         self.cur_fn = fname
         si = self.sig_idx.get(fname) - 1
         self.cur_has_ret = self.sigs[si].has_ret
@@ -330,7 +348,7 @@ class Sema:
         self.ret_blocked = false
         pl = self.ast.nodes[fk[0]].kids
         for p in pl:
-            self.declare(self.ast.nodes[p].text, self.ast.nodes[self.ast.nodes[p].kids[0]].text)
+            self.declare_local(self.ast.nodes[p].text, self.ast.nodes[self.ast.nodes[p].kids[0]].text, self.ast.nodes[p].span)
         falls = self.check_block(fk[3])
         if not self.cur_has_ret:
             if self.ret_blocked:
@@ -434,7 +452,7 @@ class Sema:
             if ety != "int":
                 self.err("E0042", f"`for` range end must be `int`, found `{ty_disp(ety)}`", self.ast.nodes[kids[1]].span)
             self.push_scope()
-            self.declare(n.text, "int")
+            self.declare_local(n.text, "int", n.span)
             self.loop_depth += 1
             self.check_block(kids[2])
             self.loop_depth -= 1
@@ -448,7 +466,7 @@ class Sema:
             else:
                 self.err("E0043", f"`for ... in` requires a list, found `{ty_disp(ity)}`", self.ast.nodes[kids[0]].span)
             self.push_scope()
-            self.declare(n.text, ety2)
+            self.declare_local(n.text, ety2, n.span)
             self.loop_depth += 1
             self.check_block(kids[1])
             self.loop_depth -= 1
@@ -459,7 +477,7 @@ class Sema:
             if kids[1] >= 0:
                 self.push_scope()
                 if len(n.text) > 0:
-                    self.declare(n.text, "string")
+                    self.declare_local(n.text, "string", n.span)
                 self.check_block(kids[1])
                 self.pop_scope()
             if kids[2] >= 0:
@@ -506,7 +524,7 @@ class Sema:
                 final_ty = vty
                 if len(ann) > 0:
                     final_ty = ann
-                self.declare(name, final_ty)
+                self.declare_local(name, final_ty, span)
             return
         if tk == "LField":
             field = tn.text
@@ -1146,6 +1164,19 @@ class Sema:
         append(self.ast.nodes[self.structs_l].kids, nf)
         return mangled
 
+    // True when a value of `from` holds, directly or through its fields, a value of `target`.
+    make holds_record(self, start: string, target: string, seen: StrMap_int) -> bool:
+        if not self.struct_idx.has(start):
+            return false
+        for ft in self.structs[self.struct_idx.get(start) - 1].types:
+            if ft == target:
+                return true
+            if not seen.has(ft):
+                seen.set(ft, 1)
+                if self.holds_record(ft, target, seen):
+                    return true
+        return false
+
     // Rewrites every generic application (`Box<int>` in a type, `Box<int>()` as a call) under `id` to its instance.
     make walk_resolve(self, id: int):
         if id < 0:
@@ -1341,6 +1372,12 @@ class Sema:
         self.var_names = fresh_n
         self.var_types = fresh_t
         self.marks = fresh_m
+        saved_slot_names = self.slot_names
+        saved_slot_types = self.slot_types
+        lambda_n: [string] = []
+        lambda_t: [string] = []
+        self.slot_names = lambda_n
+        self.slot_types = lambda_t
         i = 0
         while i < len(pl):
             self.declare(self.ast.nodes[pl[i]].text, ptys[i])
@@ -1357,6 +1394,8 @@ class Sema:
         self.var_names = saved_names
         self.var_types = saved_types
         self.marks = saved_marks
+        self.slot_names = saved_slot_names
+        self.slot_types = saved_slot_types
         ret = bt
         if exp_ret == "()":
             // a function type that returns nothing: whatever the body evaluates to is dropped
@@ -1960,6 +1999,15 @@ make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_nam
             append(s.structs, sd)
             s.struct_idx.set(sname, len(s.structs))
         s.tag_from(s.pre, before2, sname)
+
+    // a record that holds itself by value has no size
+    for st in struct_nodes:
+        sname2 = ast.nodes[st].text
+        visited = StrMap_int()
+        if s.holds_record(sname2, sname2, visited):
+            before4 = len(s.pre.items)
+            s.pre.add("E0154", f"`{sname2}` contains itself, so it would have no finite size", ast.nodes[st].span, "", "hold it in a list, or use a `ptr<T>`")
+            s.tag_from(s.pre, before4, sname2)
 
     // functions
     s.fns_l = fns_l

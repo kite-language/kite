@@ -1,0 +1,14 @@
+# configuration of the program
+title = "demo"
+retries = 3
+
+[server]
+port = 8080
+host = "localhost"
+ratio = 0.75
+debug = true
+ports = [80, 443, 8080]
+names = ["a", "b, c"]
+
+[limits.cpu]
+max = 1_000

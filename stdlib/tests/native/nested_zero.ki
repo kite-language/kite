@@ -1,0 +1,16 @@
+// Strings of records held inside another record start empty, not null.
+class Name:
+    text: string
+
+class User:
+    name: Name
+    age: int
+
+class Team:
+    lead: User
+
+make main():
+    t = Team()
+    print(t.lead.name.text + "x")
+    print(len(t.lead.name.text))
+    print(t.lead.age)

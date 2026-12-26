@@ -1,0 +1,27 @@
+// A value that grows the list its destination lives in: the write must reach the new storage.
+class Node:
+    kids: [int]
+
+class Tree:
+    nodes: [Node]
+
+make node(x: int) -> Node:
+    n = Node()
+    n.kids = [x]
+    return n
+
+make grow(t: Tree) -> int:
+    i = 0
+    while i < 1000:
+        append(t.nodes, node(i))
+        i += 1
+    return 7
+
+make main():
+    t = Tree()
+    t.nodes = [node(1)]
+    insert(t.nodes[0].kids, 0, grow(t))
+    append(t.nodes[0].kids, grow(t))
+    t.nodes[0].kids[0] = grow(t)
+    print(len(t.nodes[0].kids))
+    print(t.nodes[0].kids[0])

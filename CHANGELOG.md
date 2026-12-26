@@ -2,6 +2,39 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.2.1 -- compiler and memory-safety fixes
+- `scripts/fuzz.py`: a fuzzer for the compiler (valid programs are damaged at random; `kite check` / `kite build` must answer with a diagnostic, never
+  crash, hang or show an internal error). First campaign (3000 cases, seed 7, `check`): 4 crashes, all the same bug (see `stdlib/tests/fuzz_regressions/`), fixed below.
+- **Fixed, memory safety** (both compilers, both back ends): `append`, `insert`, `remove`, field and element assignment and argument passing took the address of
+  their destination before evaluating the value or the index. When that expression grew the list, the address was stale: writes were silently lost, the native
+  back end failed with a wrong out-of-range error and `kitec check` could segfault on valid class hierarchies. Values and indexes are now evaluated first, and
+  arguments passed by address (`t.nodes[0]`) after the other arguments.
+- **Fixed:** a `return`, `break` or `continue` inside `finally` recursed forever in the compiler.
+- **Fixed:** the native back end (the default) segfaulted on any program using a tuple or a dict; it now falls back to LLVM as intended.
+- **Fixed:** a `string` in a record held inside another, never assigned, was a null pointer and crashed the compiled program.
+- **New diagnostic E0154:** a record that contains itself by value (it used to surface as a raw clang error).
+- **New diagnostic E0155:** a name used with two types in different blocks of one function. Both blocks shared one storage slot, which produced garbage
+  values or invalid IR. Programs doing this must now use two names.
+- **Known, not fixed:** an alias held while the list grows (a function that receives `t.nodes[0]` and appends to `t.nodes`, or a `for` loop over a list that
+  lives inside another list) still points at the old storage.
+- `HANDOFF.md`: the state of the project and the rules for whoever continues the work.
+
+## 1.2.0 -- konfig.toml, fewer default pieces
+- **`konfig.toml`**, the official Kite configuration file, next to `kite.toml` (see docs/konfig.md):
+  - the compiler no longer carries values written by hand: the machine code of the native runtime and of every `extern` function, the memory
+    arena and thread slice sizes and the ELF layout live in `compiler/konfig.toml`; the machine code is generated from the assembly files of
+    `compiler/runtime/` (`scripts/gen-konfig.py`), with the sizes given to the assembler as symbols, and built into the compiler by `build.sh`
+    (the native programs it produces are byte-for-byte the same as before);
+  - a project's (or a piece's) `konfig.toml` is added to the program at compile time as functions (`konfig_<table>_<key>()`), in both back
+    ends; changing the file rebuilds the program;
+  - new default piece `std.konfig` to read konfig files at run time (typed getters with defaults, layers, `konfig_merge`);
+  - `install.sh`, `scripts/make-installer.sh` and `build.sh` read the `konfig.toml` at the root of the distribution (installer components,
+    labels and defaults, test limits) with `scripts/konfig.sh`.
+- **Fewer default pieces**: `base64`, `bits`, `crc32`, `csv`, `datetime`, `git`, `glob`, `hex`, `http`, `log`, `random`, `stats`, `url`, `utf8` and
+  `uuid` moved from `std` to the community tier (declare them in `[dependencies]`, write `use base64`). The compiler explains it when it meets
+  `use std.base64`. 26 default pieces remain (plus `konfig`).
+- CI: the Windows smoke test runs `kite.exe` with the PowerShell call operator (`& "$env:GITHUB_WORKSPACE\..."`) and checks its exit code.
+
 ## 1.1.0 -- the native back end by default, the installer, release notes
 - The native back end is now the default on Linux x86-64: `kite build`, `run`, `test` need no clang. LLVM stays for other targets, C-linked programs and `--backend llvm`. Debug builds keep the integer overflow checks.
 - `install.sh`: installer with the license to accept, a component questionnaire, SHA256 check, manifest and `--uninstall`; `scripts/make-installer.sh` builds the archive. `kite` finds its pieces in `<prefix>/share/kite/pieces`.

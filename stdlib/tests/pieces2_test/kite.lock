@@ -25,3 +25,87 @@ version = "0.1.0"
 source = "registry"
 checksum = "sha256:ebd5ce8ff498d8de0372b569a3e84f2dd086510ca97ec482a39a4adf3010f108"
 
+[[piece]]
+name = "base64"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:8795ea3a260c0453656556a94dd16265efbddb8b29510cdd0bac16fa25a3472c"
+
+[[piece]]
+name = "bits"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:e6e0234d61da07b79be3887d8707186adff3b3e0b509a80370002ea8c758bb79"
+
+[[piece]]
+name = "crc32"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:f7e8947ee22d55e502191456af8d5c6a3961fd6a4698218bb07006aac82697ce"
+
+[[piece]]
+name = "csv"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:7a06b11fafc5eb1c9e8c4b8a50e142311483335f8d1f6ca20beee2468a159514"
+
+[[piece]]
+name = "datetime"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:168d9174456a7330d0decf3cc8baeb46d6929929776dffda2bc30cdb2dc3cd24"
+
+[[piece]]
+name = "glob"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:951f0e8a3f95949e9c3b85e2eb3c9d18bbeb701ba5520e60688490e591d36be3"
+
+[[piece]]
+name = "hex"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:7a9eebe9be4c12adfb26c8220d4fe672da92b86847e1aa7066351b63d5f5614e"
+
+[[piece]]
+name = "http"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:578e69c1bb47755233b28ea1d8711b12b40fb671b2d465960b3252fe55ba6182"
+
+[[piece]]
+name = "log"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:34d6974133e335a69b7502e565ab3c44aca8b05e0c08bc346928394879161fd5"
+
+[[piece]]
+name = "random"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:c4485555cae22e9e6bb4f16548bf5e954fa54f76a3dd6a17361dfb9cb680ec4e"
+
+[[piece]]
+name = "stats"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:a3c35a77c30e3a2009f84effbcf9176104f24c409e99c75b6be5cd85f6f822b5"
+
+[[piece]]
+name = "url"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:ec5c6c3517c1cb164fb589811a2516020ca7e33955f429215b0567d650c1dfaf"
+
+[[piece]]
+name = "utf8"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:7c33b46261296b99f4006b3c4741811e7aa0ba24e20652c26ec8746d4f5436ef"
+
+[[piece]]
+name = "uuid"
+version = "1.0.0"
+source = "registry"
+checksum = "sha256:d9402b7c1b9b2740b5034768fed042eca745710df49711f07d884254198e538e"
+

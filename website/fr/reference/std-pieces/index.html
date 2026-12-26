@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.1.0</span>
+  <span class="ver">v1.2.1</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/std-pieces/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/std-pieces/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/std-pieces/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -104,84 +104,6 @@
 <tr>
 <td><code>args_positional(a: Args, value_flags: [string]) -&gt; [string]</code></td>
 <td>Arguments that do not start with <code>-</code>, skipping the values of <code>value_flags</code> (flags taking a value).</td>
-</tr>
-</tbody>
-</table>
-<h3 id="base64"><code>base64</code></h3>
-<p>Base64 encoding and decoding (RFC 4648)<br />
-<code>use std.base64</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>base64_alphabet() -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>base64_encode(s: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>base64_value(c: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>base64_decode(s: string) -&gt; string</code></td>
-<td>"" on malformed input.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="bits"><code>bits</code></h3>
-<p>bit tricks on 64-bit ints: popcount, rotations, flags<br />
-<code>use std.bits</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>bits_get(n: int, i: int) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_set(n: int, i: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_clear(n: int, i: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_toggle(n: int, i: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_popcount(n: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_is_power_of_two(n: int) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>bits_next_pow2(n: int) -&gt; int</code></td>
-<td>Smallest power of two &gt;= n (n &gt;= 1).</td>
-</tr>
-<tr>
-<td><code>bits_rotl32(x: int, k: int) -&gt; int</code></td>
-<td>Rotate the low 32 bits left by k.</td>
-</tr>
-<tr>
-<td><code>bits_trailing_zeros(n: int) -&gt; int</code></td>
-<td>Number of trailing zero bits (64 for 0).</td>
 </tr>
 </tbody>
 </table>
@@ -329,125 +251,6 @@
 </tr>
 <tr>
 <td><code>collections_concat_strings(a: [string], b: [string]) -&gt; [string]</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="crc32"><code>crc32</code></h3>
-<p>CRC-32 checksum (IEEE 802.3)<br />
-<code>use std.crc32</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>crc32_of(s: string) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>crc32_hex(s: string) -&gt; string</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="csv"><code>csv</code></h3>
-<p>CSV lines: parsing with quotes and writing<br />
-<code>use std.csv</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>csv_parse_line(line: string, sep: string) -&gt; [string]</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>csv_quote(field: string, sep: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>csv_join(fields: [string], sep: string) -&gt; string</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="datetime"><code>datetime</code></h3>
-<p>calendar dates and times from Unix timestamps (UTC)<br />
-<code>use std.datetime</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>datetime_is_leap(y: int) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_days_in_month(y: int, m: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_floor_div(a: int, b: int) -&gt; int</code></td>
-<td>Floor division (the C <code>/</code> truncates toward zero).</td>
-</tr>
-<tr>
-<td><code>datetime_days(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_year(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_month(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_day(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_hour(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_minute(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_second(secs: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_weekday(secs: int) -&gt; int</code></td>
-<td>0 = Sunday ... 6 = Saturday</td>
-</tr>
-<tr>
-<td><code>datetime_from_civil(y: int, m: int, d: int, hh: int, mm: int, ss: int) -&gt; int</code></td>
-<td>Seconds since the epoch of a UTC date and time.</td>
-</tr>
-<tr>
-<td><code>datetime_pad2(n: int) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>datetime_format_iso(secs: int) -&gt; string</code></td>
-<td>"2026-11-14T10:30:00Z"</td>
-</tr>
-<tr>
-<td><code>datetime_weekday_name(w: int) -&gt; string</code></td>
 <td></td>
 </tr>
 </tbody>
@@ -692,138 +495,6 @@
 </tr>
 </tbody>
 </table>
-<h3 id="git"><code>git</code></h3>
-<p>thin wrappers over the git command line<br />
-<code>use std.git</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>git_available() -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_clone(url: string, dir: string, tag: string) -&gt; bool</code></td>
-<td>Shallow clone of <code>tag</code> (or the default branch when <code>tag</code> is "") into <code>dir</code>.</td>
-</tr>
-<tr>
-<td><code>git_fetch(dir: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_pull(dir: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_rev_parse(dir: string, rev: string) -&gt; string</code></td>
-<td>Full commit hash of HEAD (or of <code>rev</code>), "" on failure.</td>
-</tr>
-<tr>
-<td><code>git_head(dir: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_is_repo(dir: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_tags(dir: string) -&gt; [string]</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_remote_url(dir: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>git_remote_tags(url: string) -&gt; [string]</code></td>
-<td><code>git ls-remote --tags URL</code>: tag names (without refs/tags/).</td>
-</tr>
-</tbody>
-</table>
-<h3 id="glob"><code>glob</code></h3>
-<p>wildcard matching with * and ?<br />
-<code>use std.glob</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>glob_match(pattern: string, text: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>glob_filter(pattern: string, names: [string]) -&gt; [string]</code></td>
-<td>The names of <code>names</code> that match <code>pattern</code>.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="hex"><code>hex</code></h3>
-<p>hexadecimal encoding and decoding of byte strings<br />
-<code>use std.hex</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>hex_digit_value(c: int) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>hex_encode(s: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>hex_decode(s: string) -&gt; string</code></td>
-<td>"" when the text is not valid hex (odd length or a bad digit).</td>
-</tr>
-<tr>
-<td><code>hex_is_valid(s: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="http"><code>http</code></h3>
-<p>HTTP requests through the curl command<br />
-<code>use std.http</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>http_get(url: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>http_post(url: string, body: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>http_status(url: string) -&gt; int</code></td>
-<td>HTTP status code (0 when the request could not be made).</td>
-</tr>
-<tr>
-<td><code>http_download(url: string, path: string) -&gt; bool</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
 <h3 id="io"><code>io</code></h3>
 <p>standard input and output helpers<br />
 <code>use std.io</code> · version 1.0.0</p>
@@ -927,9 +598,9 @@
 </tr>
 </tbody>
 </table>
-<h3 id="log"><code>log</code></h3>
-<p>leveled log lines on stdout with timestamps<br />
-<code>use std.log</code> · version 1.0.0</p>
+<h3 id="konfig"><code>konfig</code></h3>
+<p>reading konfig.toml files at run time<br />
+<code>use std.konfig</code> · version 1.2.0</p>
 <table>
 <thead>
 <tr>
@@ -939,35 +610,55 @@
 </thead>
 <tbody>
 <tr>
-<td><code>log_line(level: string, msg: string) -&gt; string</code></td>
+<td><code>konfig_from_text(text: string) -&gt; Konfig</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_debug(msg: string)</code></td>
+<td><code>konfig_load(path: string) -&gt; Konfig</code></td>
+<td>the konfig.toml at <code>path</code>; a missing or unreadable file gives an empty konfig</td>
+</tr>
+<tr>
+<td><code>konfig_merge(base: Konfig, over: Konfig) -&gt; Konfig</code></td>
+<td>a konfig with the entries of <code>over</code> on top of those of <code>base</code></td>
+</tr>
+<tr>
+<td><code>konfig_table_of(key: string) -&gt; string</code></td>
+<td>"a.b.key" -&gt; the table "a.b" (everything before the last dot, "" when there is none)</td>
+</tr>
+<tr>
+<td><code>konfig_name_of(key: string) -&gt; string</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_info(msg: string)</code></td>
+<td><code>konfig_find(text: string, table: string, name: string, found: [bool]) -&gt; string</code></td>
+<td>the raw value (comment removed) of table.key in one text; found[0] says whether it was there</td>
+</tr>
+<tr>
+<td><code>konfig_raw(k: Konfig, key: string, found: [bool]) -&gt; string</code></td>
+<td>the raw value of <code>key</code> in the last layer that has it</td>
+</tr>
+<tr>
+<td><code>konfig_has(k: Konfig, key: string) -&gt; bool</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_warn(msg: string)</code></td>
+<td><code>konfig_get_str(k: Konfig, key: string, dflt: string) -&gt; string</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_error(msg: string)</code></td>
+<td><code>konfig_get_int(k: Konfig, key: string, dflt: int) -&gt; int</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_stamp() -&gt; string</code></td>
+<td><code>konfig_get_bool(k: Konfig, key: string, dflt: bool) -&gt; bool</code></td>
 <td></td>
 </tr>
 <tr>
-<td><code>log_info_ts(msg: string)</code></td>
-<td></td>
+<td><code>konfig_get_strs(k: Konfig, key: string) -&gt; [string]</code></td>
+<td>the elements of an array value, as text (quotes removed); [] when the key is missing or is not an array</td>
 </tr>
 <tr>
-<td><code>log_error_ts(msg: string)</code></td>
+<td><code>konfig_get_ints(k: Konfig, key: string) -&gt; [int]</code></td>
 <td></td>
 </tr>
 </tbody>
@@ -1219,55 +910,6 @@
 </tr>
 </tbody>
 </table>
-<h3 id="random"><code>random</code></h3>
-<p>pseudo-random numbers (xorshift64): ranges, shuffles, random strings<br />
-<code>use std.random</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>random_new(seed: int) -&gt; Rng</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>random_from_clock() -&gt; Rng</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>random_next(r: Rng) -&gt; int</code></td>
-<td>A non-negative integer.</td>
-</tr>
-<tr>
-<td><code>random_range(r: Rng, lo: int, hi: int) -&gt; int</code></td>
-<td>lo &lt;= n &lt; hi</td>
-</tr>
-<tr>
-<td><code>random_bool(r: Rng) -&gt; bool</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>random_chance(r: Rng, percent: int) -&gt; bool</code></td>
-<td>True <code>percent</code> times out of 100.</td>
-</tr>
-<tr>
-<td><code>random_shuffle(r: Rng, xs: [int]) -&gt; [int]</code></td>
-<td>A shuffled copy (Fisher-Yates).</td>
-</tr>
-<tr>
-<td><code>random_string(r: Rng, n: int) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>random_hex(r: Rng, n: int) -&gt; string</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
 <h3 id="result"><code>result</code></h3>
 <p>Result<T, E>: a value or an error, for any types T and E<br />
 <code>use std.result</code> · version 1.0.0</p>
@@ -1337,47 +979,6 @@
 </tr>
 <tr>
 <td><code>sha256_hex(text: string) -&gt; string</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="stats"><code>stats</code></h3>
-<p>basic statistics over int lists: mean, median, variance, standard deviation<br />
-<code>use std.stats</code> · version 1.0.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>stats_sum(xs: [int]) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_mean(xs: [int]) -&gt; float</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_median(xs: [int]) -&gt; float</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_variance(xs: [int]) -&gt; float</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_stddev(xs: [int]) -&gt; float</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_min(xs: [int]) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>stats_max(xs: [int]) -&gt; int</code></td>
 <td></td>
 </tr>
 </tbody>
@@ -1922,9 +1523,574 @@
 </tr>
 </tbody>
 </table>
+<h2 id="community-pieces">Community pieces</h2>
+<h3 id="base64"><code>base64</code></h3>
+<p>Base64 encoding and decoding (RFC 4648)<br />
+<code>use base64</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base64_alphabet() -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>base64_encode(s: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>base64_value(c: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>base64_decode(s: string) -&gt; string</code></td>
+<td>"" on malformed input.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bits"><code>bits</code></h3>
+<p>bit tricks on 64-bit ints: popcount, rotations, flags<br />
+<code>use bits</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bits_get(n: int, i: int) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_set(n: int, i: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_clear(n: int, i: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_toggle(n: int, i: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_popcount(n: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_is_power_of_two(n: int) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>bits_next_pow2(n: int) -&gt; int</code></td>
+<td>Smallest power of two &gt;= n (n &gt;= 1).</td>
+</tr>
+<tr>
+<td><code>bits_rotl32(x: int, k: int) -&gt; int</code></td>
+<td>Rotate the low 32 bits left by k.</td>
+</tr>
+<tr>
+<td><code>bits_trailing_zeros(n: int) -&gt; int</code></td>
+<td>Number of trailing zero bits (64 for 0).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="crc32"><code>crc32</code></h3>
+<p>CRC-32 checksum (IEEE 802.3)<br />
+<code>use crc32</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crc32_of(s: string) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>crc32_hex(s: string) -&gt; string</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="csv"><code>csv</code></h3>
+<p>CSV lines: parsing with quotes and writing<br />
+<code>use csv</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>csv_parse_line(line: string, sep: string) -&gt; [string]</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>csv_quote(field: string, sep: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>csv_join(fields: [string], sep: string) -&gt; string</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="datetime"><code>datetime</code></h3>
+<p>calendar dates and times from Unix timestamps (UTC)<br />
+<code>use datetime</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>datetime_is_leap(y: int) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_days_in_month(y: int, m: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_floor_div(a: int, b: int) -&gt; int</code></td>
+<td>Floor division (the C <code>/</code> truncates toward zero).</td>
+</tr>
+<tr>
+<td><code>datetime_days(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_year(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_month(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_day(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_hour(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_minute(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_second(secs: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_weekday(secs: int) -&gt; int</code></td>
+<td>0 = Sunday ... 6 = Saturday</td>
+</tr>
+<tr>
+<td><code>datetime_from_civil(y: int, m: int, d: int, hh: int, mm: int, ss: int) -&gt; int</code></td>
+<td>Seconds since the epoch of a UTC date and time.</td>
+</tr>
+<tr>
+<td><code>datetime_pad2(n: int) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>datetime_format_iso(secs: int) -&gt; string</code></td>
+<td>"2026-11-14T10:30:00Z"</td>
+</tr>
+<tr>
+<td><code>datetime_weekday_name(w: int) -&gt; string</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="diff"><code>diff</code></h3>
+<p>line-by-line text differences (LCS)<br />
+<code>use diff</code> · version 0.1.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>diff_lines(a: [string], b: [string]) -&gt; [string]</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>diff_changed(a: [string], b: [string]) -&gt; bool</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="git"><code>git</code></h3>
+<p>thin wrappers over the git command line<br />
+<code>use git</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>git_available() -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_clone(url: string, dir: string, tag: string) -&gt; bool</code></td>
+<td>Shallow clone of <code>tag</code> (or the default branch when <code>tag</code> is "") into <code>dir</code>.</td>
+</tr>
+<tr>
+<td><code>git_fetch(dir: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_pull(dir: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_rev_parse(dir: string, rev: string) -&gt; string</code></td>
+<td>Full commit hash of HEAD (or of <code>rev</code>), "" on failure.</td>
+</tr>
+<tr>
+<td><code>git_head(dir: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_is_repo(dir: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_tags(dir: string) -&gt; [string]</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_remote_url(dir: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>git_remote_tags(url: string) -&gt; [string]</code></td>
+<td><code>git ls-remote --tags URL</code>: tag names (without refs/tags/).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="glob"><code>glob</code></h3>
+<p>wildcard matching with * and ?<br />
+<code>use glob</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>glob_match(pattern: string, text: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>glob_filter(pattern: string, names: [string]) -&gt; [string]</code></td>
+<td>The names of <code>names</code> that match <code>pattern</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="hex"><code>hex</code></h3>
+<p>hexadecimal encoding and decoding of byte strings<br />
+<code>use hex</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hex_digit_value(c: int) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>hex_encode(s: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>hex_decode(s: string) -&gt; string</code></td>
+<td>"" when the text is not valid hex (odd length or a bad digit).</td>
+</tr>
+<tr>
+<td><code>hex_is_valid(s: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="http"><code>http</code></h3>
+<p>HTTP requests through the curl command<br />
+<code>use http</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>http_get(url: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>http_post(url: string, body: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>http_status(url: string) -&gt; int</code></td>
+<td>HTTP status code (0 when the request could not be made).</td>
+</tr>
+<tr>
+<td><code>http_download(url: string, path: string) -&gt; bool</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="ini"><code>ini</code></h3>
+<p>read INI configuration text<br />
+<code>use ini</code> · version 0.1.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ini_strip(line: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ini_get(text: string, section: string, key: string, dflt: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ini_sections(text: string) -&gt; [string]</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ini_keys(text: string, section: string) -&gt; [string]</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="log"><code>log</code></h3>
+<p>leveled log lines on stdout with timestamps<br />
+<code>use log</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>log_line(level: string, msg: string) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_debug(msg: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_info(msg: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_warn(msg: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_error(msg: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_stamp() -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_info_ts(msg: string)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>log_error_ts(msg: string)</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="progress"><code>progress</code></h3>
+<p>text progress bars<br />
+<code>use progress</code> · version 0.1.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>progress_bar(done: int, total: int, width: int) -&gt; string</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="random"><code>random</code></h3>
+<p>pseudo-random numbers (xorshift64): ranges, shuffles, random strings<br />
+<code>use random</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>random_new(seed: int) -&gt; Rng</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>random_from_clock() -&gt; Rng</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>random_next(r: Rng) -&gt; int</code></td>
+<td>A non-negative integer.</td>
+</tr>
+<tr>
+<td><code>random_range(r: Rng, lo: int, hi: int) -&gt; int</code></td>
+<td>lo &lt;= n &lt; hi</td>
+</tr>
+<tr>
+<td><code>random_bool(r: Rng) -&gt; bool</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>random_chance(r: Rng, percent: int) -&gt; bool</code></td>
+<td>True <code>percent</code> times out of 100.</td>
+</tr>
+<tr>
+<td><code>random_shuffle(r: Rng, xs: [int]) -&gt; [int]</code></td>
+<td>A shuffled copy (Fisher-Yates).</td>
+</tr>
+<tr>
+<td><code>random_string(r: Rng, n: int) -&gt; string</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>random_hex(r: Rng, n: int) -&gt; string</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="stats"><code>stats</code></h3>
+<p>basic statistics over int lists: mean, median, variance, standard deviation<br />
+<code>use stats</code> · version 1.0.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stats_sum(xs: [int]) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_mean(xs: [int]) -&gt; float</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_median(xs: [int]) -&gt; float</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_variance(xs: [int]) -&gt; float</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_stddev(xs: [int]) -&gt; float</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_min(xs: [int]) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>stats_max(xs: [int]) -&gt; int</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="table"><code>table</code></h3>
+<p>plain-text tables with aligned columns<br />
+<code>use table</code> · version 0.1.0</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>table_new(cols: int) -&gt; Table</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>table_add_row(t: Table, row: [string])</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>table_rows(t: Table) -&gt; int</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>table_widths(t: Table) -&gt; [int]</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>table_render(t: Table) -&gt; string</code></td>
+<td>Rows separated by newlines, columns by two spaces, the first row underlined.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="url"><code>url</code></h3>
 <p>URL parsing and percent-encoding<br />
-<code>use std.url</code> · version 1.0.0</p>
+<code>use url</code> · version 1.0.0</p>
 <table>
 <thead>
 <tr>
@@ -1985,7 +2151,7 @@
 </table>
 <h3 id="utf8"><code>utf8</code></h3>
 <p>UTF-8 aware helpers: code point counting, validation, splitting<br />
-<code>use std.utf8</code> · version 1.0.0</p>
+<code>use utf8</code> · version 1.0.0</p>
 <table>
 <thead>
 <tr>
@@ -2014,7 +2180,7 @@
 </table>
 <h3 id="uuid"><code>uuid</code></h3>
 <p>random (version 4) UUIDs<br />
-<code>use std.uuid</code> · version 1.0.0</p>
+<code>use uuid</code> · version 1.0.0</p>
 <table>
 <thead>
 <tr>
@@ -2033,112 +2199,11 @@
 </tr>
 </tbody>
 </table>
-<h2 id="community-pieces">Community pieces</h2>
-<h3 id="diff"><code>diff</code></h3>
-<p>line-by-line text differences (LCS)<br />
-<code>use diff</code> · version 0.1.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>diff_lines(a: [string], b: [string]) -&gt; [string]</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>diff_changed(a: [string], b: [string]) -&gt; bool</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="ini"><code>ini</code></h3>
-<p>read INI configuration text<br />
-<code>use ini</code> · version 0.1.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ini_strip(line: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>ini_get(text: string, section: string, key: string, dflt: string) -&gt; string</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>ini_sections(text: string) -&gt; [string]</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>ini_keys(text: string, section: string) -&gt; [string]</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="progress"><code>progress</code></h3>
-<p>text progress bars<br />
-<code>use progress</code> · version 0.1.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>progress_bar(done: int, total: int, width: int) -&gt; string</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<h3 id="table"><code>table</code></h3>
-<p>plain-text tables with aligned columns<br />
-<code>use table</code> · version 0.1.0</p>
-<table>
-<thead>
-<tr>
-<th>function</th>
-<th>description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>table_new(cols: int) -&gt; Table</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>table_add_row(t: Table, row: [string])</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>table_rows(t: Table) -&gt; int</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>table_widths(t: Table) -&gt; [int]</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>table_render(t: Table) -&gt; string</code></td>
-<td>Rows separated by newlines, columns by two spaces, the first row underlined.</td>
-</tr>
-</tbody>
-</table>
 </article>
 <footer class="pager"><a class="prev" href="/fr/reference/builtins/"><small>Précédent</small>← Fonctions intégrées</a><a class="next" href="/fr/reference/cli/"><small>Suivant</small>La commande kite →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/pieces">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#default-pieces">Default pieces</a></li><li class="l3"><a href="#args">args</a></li><li class="l3"><a href="#base64">base64</a></li><li class="l3"><a href="#bits">bits</a></li><li class="l3"><a href="#channel">channel</a></li><li class="l3"><a href="#collections">collections</a></li><li class="l3"><a href="#crc32">crc32</a></li><li class="l3"><a href="#csv">csv</a></li><li class="l3"><a href="#datetime">datetime</a></li><li class="l3"><a href="#error">error</a></li><li class="l3"><a href="#fmt">fmt</a></li><li class="l3"><a href="#fs">fs</a></li><li class="l3"><a href="#fsx">fsx</a></li><li class="l3"><a href="#git">git</a></li><li class="l3"><a href="#glob">glob</a></li><li class="l3"><a href="#hex">hex</a></li><li class="l3"><a href="#http">http</a></li><li class="l3"><a href="#io">io</a></li><li class="l3"><a href="#iter">iter</a></li><li class="l3"><a href="#json">json</a></li><li class="l3"><a href="#log">log</a></li><li class="l3"><a href="#math">math</a></li><li class="l3"><a href="#mem">mem</a></li><li class="l3"><a href="#option">option</a></li><li class="l3"><a href="#path">path</a></li><li class="l3"><a href="#process">process</a></li><li class="l3"><a href="#random">random</a></li><li class="l3"><a href="#result">result</a></li><li class="l3"><a href="#semver">semver</a></li><li class="l3"><a href="#sha256">sha256</a></li><li class="l3"><a href="#stats">stats</a></li><li class="l3"><a href="#strings">strings</a></li><li class="l3"><a href="#sys">sys</a></li><li class="l3"><a href="#term">term</a></li><li class="l3"><a href="#test">test</a></li><li class="l3"><a href="#threads">threads</a></li><li class="l3"><a href="#time">time</a></li><li class="l3"><a href="#toml">toml</a></li><li class="l3"><a href="#types">types</a></li><li class="l3"><a href="#url">url</a></li><li class="l3"><a href="#utf8">utf8</a></li><li class="l3"><a href="#uuid">uuid</a></li><li class="l2"><a href="#community-pieces">Community pieces</a></li><li class="l3"><a href="#diff">diff</a></li><li class="l3"><a href="#ini">ini</a></li><li class="l3"><a href="#progress">progress</a></li><li class="l3"><a href="#table">table</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#default-pieces">Default pieces</a></li><li class="l3"><a href="#args">args</a></li><li class="l3"><a href="#channel">channel</a></li><li class="l3"><a href="#collections">collections</a></li><li class="l3"><a href="#error">error</a></li><li class="l3"><a href="#fmt">fmt</a></li><li class="l3"><a href="#fs">fs</a></li><li class="l3"><a href="#fsx">fsx</a></li><li class="l3"><a href="#io">io</a></li><li class="l3"><a href="#iter">iter</a></li><li class="l3"><a href="#json">json</a></li><li class="l3"><a href="#konfig">konfig</a></li><li class="l3"><a href="#math">math</a></li><li class="l3"><a href="#mem">mem</a></li><li class="l3"><a href="#option">option</a></li><li class="l3"><a href="#path">path</a></li><li class="l3"><a href="#process">process</a></li><li class="l3"><a href="#result">result</a></li><li class="l3"><a href="#semver">semver</a></li><li class="l3"><a href="#sha256">sha256</a></li><li class="l3"><a href="#strings">strings</a></li><li class="l3"><a href="#sys">sys</a></li><li class="l3"><a href="#term">term</a></li><li class="l3"><a href="#test">test</a></li><li class="l3"><a href="#threads">threads</a></li><li class="l3"><a href="#time">time</a></li><li class="l3"><a href="#toml">toml</a></li><li class="l3"><a href="#types">types</a></li><li class="l2"><a href="#community-pieces">Community pieces</a></li><li class="l3"><a href="#base64">base64</a></li><li class="l3"><a href="#bits">bits</a></li><li class="l3"><a href="#crc32">crc32</a></li><li class="l3"><a href="#csv">csv</a></li><li class="l3"><a href="#datetime">datetime</a></li><li class="l3"><a href="#diff">diff</a></li><li class="l3"><a href="#git">git</a></li><li class="l3"><a href="#glob">glob</a></li><li class="l3"><a href="#hex">hex</a></li><li class="l3"><a href="#http">http</a></li><li class="l3"><a href="#ini">ini</a></li><li class="l3"><a href="#log">log</a></li><li class="l3"><a href="#progress">progress</a></li><li class="l3"><a href="#random">random</a></li><li class="l3"><a href="#stats">stats</a></li><li class="l3"><a href="#table">table</a></li><li class="l3"><a href="#url">url</a></li><li class="l3"><a href="#utf8">utf8</a></li><li class="l3"><a href="#uuid">uuid</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

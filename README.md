@@ -2,7 +2,7 @@
 
 # Kite
 
-Readable like Python, fast like C, with a pinch of Rust-style safety. Current version: **1.1.0**.
+Readable like Python, fast like C, with a pinch of Rust-style safety. Current version: **1.2.1**.
 
 ```
 make main():

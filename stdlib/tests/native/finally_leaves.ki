@@ -1,0 +1,36 @@
+// A `return`, `break` or `continue` inside `finally` replaces the jump that was leaving the `try`.
+make overridden() -> int:
+    try:
+        return 1
+    finally:
+        return 2
+
+make nested() -> int:
+    try:
+        try:
+            return 1
+        finally:
+            print("inner")
+            return 2
+    finally:
+        print("outer")
+
+make loops() -> int:
+    n = 0
+    i = 0
+    while i < 10:
+        i += 1
+        try:
+            if i < 3:
+                continue
+            n += 100
+        finally:
+            if i == 5:
+                break
+            n += 1
+    return n
+
+make main():
+    print(overridden())
+    print(nested())
+    print(loops())

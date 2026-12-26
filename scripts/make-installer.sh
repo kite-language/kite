@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KC="$ROOT/compiler/target/kitec"
 while [ $# -gt 0 ]; do case "$1" in --compiler) KC="$2"; shift 2 ;; *) echo "unknown option: $1" >&2; exit 2 ;; esac; done
 [ -x "$KC" ] || { echo "error: $KC not found: run ./build.sh first" >&2; exit 1; }
-VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/compiler/kite.toml" | head -1)"; VERSION="${VERSION:-1.1.0}"
+VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/compiler/kite.toml" | head -1)"; VERSION="${VERSION:-1.2.1}"
 NAME="kite-$VERSION-linux-x64"; OUT="$ROOT/dist/installer"; STAGE="$OUT/$NAME"
 rm -rf "$STAGE"; mkdir -p "$STAGE/bin"
 # the shipped compiler is built natively, twice, and the two binaries must be identical (the native self-hosting fixed point)
@@ -22,6 +22,7 @@ cmp -s "$W/c1/target/release/kitec" "$W/c2/target/release/kitec" || { echo "erro
 cp "$W/c2/target/release/kitec" "$STAGE/bin/kite"; cp "$W/c2/target/release/kitec" "$STAGE/bin/kitec"; chmod 755 "$STAGE/bin/"*
 cp -r "$ROOT/pieces" "$STAGE/pieces"; cp -r "$ROOT/docs" "$STAGE/docs"; cp -r "$ROOT/examples" "$STAGE/examples"
 cp "$ROOT/LICENSE" "$STAGE/LICENSE"; cp "$ROOT/install.sh" "$STAGE/install.sh"; chmod 755 "$STAGE/install.sh"
+cp "$ROOT/konfig.toml" "$STAGE/konfig.toml"; cp "$ROOT/scripts/konfig.sh" "$STAGE/konfig.sh"
 find "$STAGE" -name target -type d -prune -exec rm -rf {} + 2>/dev/null || true
 echo "$VERSION" > "$STAGE/VERSION"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS | sort | sed 's|^\./||' | xargs sha256sum > SHA256SUMS)

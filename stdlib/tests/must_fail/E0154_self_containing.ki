@@ -1,0 +1,5 @@
+class N:
+    next: N
+
+make main():
+    print(1)

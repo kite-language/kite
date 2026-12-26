@@ -32,7 +32,7 @@ Strings are byte strings.
 | `trim`, `split(s, sep)`, `join(list, sep)`, `replace_all(s, a, b)`, `repeat(s, n)` | transformations |
 | `str(x)`, `chr(n)`, `to_int(s)` | conversions |
 
-More helpers (case, wrapping, counting, UTF-8) live in `std.strings` and `std.utf8`.
+More helpers (case, wrapping, counting, UTF-8) live in `std.strings` and the community piece `utf8`.
 
 ## Tuples and dictionaries
 

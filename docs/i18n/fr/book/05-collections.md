@@ -32,7 +32,7 @@ Les chaînes sont des chaînes d'octets.
 | `trim`, `split(s, sep)`, `join(list, sep)`, `replace_all(s, a, b)`, `repeat(s, n)` | transformations |
 | `str(x)`, `chr(n)`, `to_int(s)` | conversions |
 
-D'autres aides (casse, retour à la ligne, comptage, UTF-8) sont dans `std.strings` et `std.utf8`.
+D'autres aides (casse, retour à la ligne, comptage, UTF-8) sont dans `std.strings` et la pièce communautaire `utf8`.
 
 ## Tuples et dictionnaires
 

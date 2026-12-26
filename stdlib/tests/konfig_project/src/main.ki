@@ -1,0 +1,11 @@
+make main():
+    print(konfig_title())
+    print(konfig_retries() + 1)
+    print(konfig_server_port())
+    print(konfig_server_host())
+    print(konfig_server_ratio() * 2.0)
+    print(konfig_server_debug())
+    print(len(konfig_server_ports()))
+    print(konfig_server_ports()[2])
+    print(konfig_server_names()[1])
+    print(konfig_limits_cpu_max())

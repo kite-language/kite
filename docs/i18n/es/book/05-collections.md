@@ -32,7 +32,7 @@ Las cadenas son cadenas de bytes.
 | `trim`, `split(s, sep)`, `join(list, sep)`, `replace_all(s, a, b)`, `repeat(s, n)` | transformaciones |
 | `str(x)`, `chr(n)`, `to_int(s)` | conversiones |
 
-Más ayudas (mayúsculas, ajuste de línea, conteo, UTF-8) están en `std.strings` y `std.utf8`.
+Más ayudas (mayúsculas, ajuste de línea, conteo, UTF-8) están en `std.strings` y la pieza comunitaria `utf8`.
 
 ## Tuplas y diccionarios
 

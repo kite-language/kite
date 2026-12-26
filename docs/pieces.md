@@ -11,6 +11,12 @@ The registry is the `pieces/` directory of the Kite repository, in two clearly s
 - `pieces/community/<name>/<version>/` -- **third-party pieces**, added by pull request. They are declared in
   `[dependencies]` and imported by name. A community piece cannot take the name of a default piece.
 
+  Only what almost every program needs is a default piece (the compiler and the prelude use them): `args`, `channel`, `collections`,
+  `error`, `fmt`, `fs`, `fsx`, `io`, `iter`, `json`, `math`, `mem`, `option`, `path`, `process`, `result`, `semver`, `sha256`, `strings`,
+  `sys`, `term`, `test`, `threads`, `time`, `toml`, `types`. The others (`base64`, `bits`, `crc32`, `csv`, `datetime`, `git`, `glob`, `hex`,
+  `http`, `log`, `random`, `stats`, `url`, `utf8`, `uuid`) moved to the community tier in 1.2.0: declare them in `[dependencies]`
+  (`base64 = "1.0.0"`) and write `use base64` instead of `use std.base64`. The compiler says so when it meets the old import.
+
 Published **community** versions are **immutable**. The default pieces are versioned with the language (each release
 replaces the directory of the previous one: `pieces/std/<name>/1.0.0/`), so they are exempt from the immutability
 check. kite finds it through `$KITE_PIECES`, a `pieces/` folder (with a `REGISTRY`

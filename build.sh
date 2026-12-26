@@ -15,6 +15,8 @@
 #   is written and kitec can replace the Rust compiler.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+. "$ROOT/scripts/konfig.sh"
+MAXNATIVE="$(konfig_get "$ROOT/konfig.toml" tests native_binary_max_bytes 65536)"
 STAGE0_DIR="$ROOT/archive/rust-stage0"
 STAGE0_TARGET="$STAGE0_DIR/target"   # always ours, whatever CARGO_TARGET_DIR says
 STAGE0="${KITE_STAGE0:-$STAGE0_TARGET/release/kite}"
@@ -58,6 +60,14 @@ STAGE0="$(exe "$STAGE0")"
 
 # kitec embeds the prelude (compiler/src/prelude_data.ki is generated from stdlib/prelude/)
 "$ROOT/scripts/gen-prelude.sh" >/dev/null
+
+# kitec also embeds konfig.toml (compiler/src/konfig_data.ki is generated from compiler/konfig.toml); when an assembler is there, the
+# machine code in konfig.toml must still be what compiler/runtime/ assembles to
+command -v python3 >/dev/null || { echo "error: python3 is needed to generate compiler/src/konfig_data.ki" >&2; exit 1; }
+python3 "$ROOT/scripts/gen-konfig.py"
+if command -v as >/dev/null 2>&1 && command -v objcopy >/dev/null 2>&1; then
+  python3 "$ROOT/scripts/gen-konfig.py" --check || { echo "error: konfig.toml is out of date: run scripts/gen-konfig.py --assemble" >&2; exit 1; }
+fi
 
 bold "==> stage1: kitec (Kite) compiled by stage0"
 (cd "$ROOT/compiler" && "$STAGE0" build --release)
@@ -139,7 +149,18 @@ if [ "${1:-}" = "test" ]; then
       n=$(basename "$t" .ki); rm -rf target; cp "$t" src/main.ki
       "$KC" build --release --backend native -q >/dev/null 2>&1 || { echo "native $n: FAILED to build"; continue; }
       code=0; ./target/release/sig > out.txt 2>&1 || code=$?
-      if cmp -s out.txt "${t%.ki}.out" && [ "$code" = "$(cat "${t%.ki}.exit")" ] && [ "$(wc -c < target/release/sig)" -lt 65536 ]; then echo "native $n: ok"; else echo "native $n: MISMATCH"; fi
+      if cmp -s out.txt "${t%.ki}.out" && [ "$code" = "$(cat "${t%.ki}.exit")" ] && [ "$(wc -c < target/release/sig)" -lt "$MAXNATIVE" ]; then echo "native $n: ok"; else echo "native $n: MISMATCH"; fi
+    done
+    # programs that once crashed the compiler (all of them are valid)
+    for t in "$ROOT"/stdlib/tests/fuzz_regressions/*.ki; do
+      n=$(basename "$t" .ki); cp "$t" src/main.ki
+      if "$KC" check >/dev/null 2>&1; then echo "regression $n: ok"; else echo "regression $n: FAILED"; fi
+    done
+    # programs that must be refused, with the expected code
+    for t in "$ROOT"/stdlib/tests/must_fail/*.ki; do
+      n=$(basename "$t" .ki); cp "$t" src/main.ki; code=${n%%_*}
+      out=$("$KC" check 2>&1 || true)   # check exits 1 here, which pipefail would report
+      if grep -q "error\\[$code\\]" <<<"$out"; then echo "refused $n: ok"; else echo "refused $n: FAILED"; fi
     done
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
@@ -206,6 +227,18 @@ if [ "${1:-}" = "test" ]; then
     OUT="$(KITE_COLOR=always "$KC" check 2>&1 || true)"; case "$OUT" in *"$ESC[1;31m"*) echo "colour on request: ok";; esac
     OUT="$("$KC" check 2>&1 || true)"; case "$OUT" in *"$ESC"*) ;; *) echo "no colour when piped: ok";; esac
     OUT="$(NO_COLOR=1 KITE_COLOR=always "$KC" check 2>&1 || true)"; case "$OUT" in *"$ESC"*) ;; *) echo "NO_COLOR respected: ok";; esac
+  )
+  bold "==> konfig.toml of a project (its values are part of the program, in both back ends)"
+  (
+    KC="$(exe "$ROOT/stage2/target/release/kitec")"; export KITE_PIECES="$ROOT/pieces"
+    W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; cp -r "$ROOT/stdlib/tests/konfig_project" "$W/p"; cd "$W/p"
+    for be in native llvm; do
+      rm -rf target; "$KC" build --release --backend $be -q >/dev/null 2>&1 && ./target/release/konfig_project > out.txt 2>&1
+      cmp -s out.txt expected.txt && echo "konfig project ($be): ok" || echo "konfig project ($be): MISMATCH"
+    done
+    # a change of konfig.toml rebuilds the program
+    sed -i 's/port = 8080/port = 9090/' konfig.toml; "$KC" build --release -q >/dev/null 2>&1
+    [ "$(./target/release/konfig_project | sed -n 3p)" = "9090" ] && echo "konfig project: a change rebuilds: ok" || echo "konfig project: a change rebuilds: MISMATCH"
   )
   bold "==> native self-hosting (the compiler built without LLVM recompiles itself)"
   (

@@ -16,8 +16,9 @@
 | 0.7.0 | closures that capture variables (`base = 1000; add = |x: int| x + base`); the `?` operator on `Result` and `Option` (`x = digit(a)?`) with a new guide chapter on errors |
 | 0.8.0 | `spawn` with closures, `std.channel` (generic channels between threads); integer overflow checks in debug builds (`panic: integer overflow`, `wrapping_add/sub/mul`); explicit type arguments on piece calls (`channel.new<int>()`) |
 | 0.9.0 | the whole documentation site in English, French and Spanish (language, built-ins, pieces, targets, C interop, memory, architecture, bootstrap, editors all rewritten and translated); `panic` / `assert` report the source location; condition variables (`cond_*`) and a blocking `channel.recv` |
-| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.2.0" and "Later in the 1.x line" |
+| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.3.0" and "Later in the 1.x line" |
 | 1.1.0 | the native back end is the default on Linux x86-64 (no LLVM, no clang, no libc; the compiler builds itself with it), `install.sh` with a license and a component questionnaire, optimisations of the native code, CI and release notes automation |
+| 1.2.0 | `konfig.toml` (the official configuration file: compiler, projects, pieces, scripts; `std.konfig`), 15 pieces moved from the default set to the community tier |
 
 ## Road to 1.0.0
 Each stage is ordered by how much it unlocks; version numbers are indicative. **1.0.0 is declared when every
@@ -28,17 +29,22 @@ compiler, and the syntax and the default pieces' API are frozen.**
 1.0.0 ships everything listed in the table above. It was declared on the author's decision to stop at this feature set; the items below are **not implemented yet** and are the plan for the 1.x line
 (they are additions: they do not change the syntax and behaviour of 1.0.0 programs). Nothing in the code base is frozen by tests beyond what `./build.sh test` covers.
 
-### 1.2.0 -- the next version
-**`konfig.toml`: the official Kite configuration file, next to `kite.toml`** (no more values written by hand in the code)
-- [ ] `compiler/konfig.toml` holds what is hard-coded in the compiler today: the machine code of the native runtime and of the `extern` functions (the
-  `if name == "system": return [bytes]` tables of `native.ki`), the memory arena and thread slice sizes, the ELF base address, the default back end per target.
-  The assembly sources move to `compiler/runtime/*.s`; a generator assembles them and writes the bytes into `konfig.toml`; `build.sh` turns `konfig.toml` into
-  Kite code (`konfig_data.ki`) before the build, like it does for the prelude; the sizes are passed to the assembler as symbols, so one value changes everywhere.
-- [ ] Projects and pieces: a `konfig.toml` next to a project's (or piece's) `kite.toml`; its values are added to the program at compile time
-  (`konfig_<section>_<key>()`), so the optimiser sees them as constants. A `std.konfig` piece reads konfig files at run time (typed getters with defaults, merge).
-- [ ] The scripts (`build.sh`, `install.sh`, `scripts/make-installer.sh`, the CI) read `konfig.toml` automatically: installer components and default prefix, license
-  name, test limits, supported targets.
+### 1.2.1 -- fixes
+- [x] Stale address when a list grows during a write or a call, `finally` recursion, tuples/dicts on the native back end, null strings in nested
+  records, diagnostics E0154 and E0155, `scripts/fuzz.py`.
 
+### 1.2.0 -- released
+**`konfig.toml`, the official Kite configuration file, next to `kite.toml`** (see docs/konfig.md)
+- [x] `compiler/konfig.toml` holds the machine code of the native runtime and of the `extern` functions, the arena and thread sizes and the ELF layout;
+  the assembly sources are in `compiler/runtime/`, generated into `konfig.toml` by `scripts/gen-konfig.py`, built into the compiler by `build.sh`.
+- [x] Projects and pieces: a `konfig.toml` next to `kite.toml` is added to the program at compile time (`konfig_<table>_<key>()`); `std.konfig` reads konfig
+  files at run time.
+- [x] The scripts (`install.sh`, `scripts/make-installer.sh`, `build.sh`) read the `konfig.toml` at the root of the distribution.
+- [x] Fewer default pieces: `base64`, `bits`, `crc32`, `csv`, `datetime`, `git`, `glob`, `hex`, `http`, `log`, `random`, `stats`, `url`, `utf8`, `uuid` are community pieces.
+- [ ] Still to do around konfig: the compiler's own options (`[build]`, `[targets]`) in `konfig.toml`, a `kite konfig` command to print and check the values,
+  `konfig.toml` for the CI.
+
+### 1.3.0 -- the next version
 **Fast and light** (the language values: fast, light, easy)
 - [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
   within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
@@ -57,8 +63,9 @@ compiler, and the syntax and the default pieces' API are frozen.**
   shorter function and lambda forms, so that the same program is shorter to write. The old forms stay accepted.
 
 **Robustness and security**
-- [ ] Fuzzing of the lexer, parser, type checker and native code generator; repeated validation passes; no internal error shown to the user (every failure is a
-  diagnostic with a source position).
+- [ ] Aliases that outlive a growth of their list (a callee appending to the list its argument lives in, a `for` loop over a nested list): needs a design
+  decision (copy, reference counting, or a diagnostic).
+- [ ] Fuzzing of the lexer, parser, type checker and native code generator (`scripts/fuzz.py` exists; the first campaign found a stale-alias bug, fixed); repeated validation passes; no internal error shown to the user (every failure is a diagnostic with a source position).
 
 **Language items still open**: everything under "Later in the 1.x line" below and the finishing touches (`try` / `failed` that runs `failed`, ...).
 
@@ -76,7 +83,7 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] `unsafe` blocks, `volatile`, packed structs, `@section` / `@no_mangle` attributes, inline assembly
 - [ ] A libc-free `core` piece (own allocator, string and list runtime) so kernels need no C
 - [ ] Debug information (lines and variables visible in gdb / lldb)
-- [ ] A shell-free runtime on every OS (the remaining shell uses in `std.fs`, `std.process`, `std.git` replaced by system calls)
+- [ ] A shell-free runtime on every OS (the remaining shell uses in `std.fs`, `std.process`, `git` replaced by system calls)
 - [ ] First-class Windows and macOS: all releases built and tested from the stage-3 compiler (the Windows/macOS fixes of 0.5.2 are only confirmed by the CI)
 
 **Ecosystem and tooling**
@@ -85,7 +92,7 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] More pieces: `regex`, `json` with a value tree, `net` (sockets), `crypto` (hashes, HMAC, AES), `compress`, `sqlite`, `tui`
 - [ ] The language book and the migration guide; editions and `kite migrate`; a conformance test-suite
 
-### Small finishing touches (moved to 1.2.0 unless ticked)
+### Small finishing touches (moved to 1.3.0 unless ticked)
 - [x] `print(float)` and `str(float)` now agree (both `%g`)
 - [x] String `+` is O(n): `std.strings` now has a string builder (`sb_new`, `sb_add`, `sb_str`, `sb_len`)
 - [x] `StrMap` has no `remove` (done: `m.remove(key)`)

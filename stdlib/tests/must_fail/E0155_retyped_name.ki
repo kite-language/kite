@@ -1,0 +1,23 @@
+class Bag:
+    a: [string]
+    n: int
+
+make main():
+    i = 0
+    while i < 1:
+        seen: [string] = []
+        append(seen, "a")
+        print(len(seen))
+        i += 1
+    j = 0
+    while j < 1:
+        seen = Bag()
+        seen.n = 5
+        print(seen.n)
+        j += 1
+    if true:
+        v = 1
+        print(v)
+    if true:
+        v = "deux"
+        print(v)

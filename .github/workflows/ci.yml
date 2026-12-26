@@ -181,7 +181,9 @@ jobs:
         working-directory: smoke_test_project
         shell: pwsh
         run: |
-          $env:GITHUB_WORKSPACE\archive\rust-stage0\target\release\kite.exe run | Tee-Object -FilePath output.txt
+          # PowerShell needs the call operator (&) and quotes to run a path that is built from a variable
+          & "$env:GITHUB_WORKSPACE\archive\rust-stage0\target\release\kite.exe" run | Tee-Object -FilePath output.txt
+          if ($LASTEXITCODE -ne 0) { throw "kite run failed with exit code $LASTEXITCODE" }
 
       - name: Verify hello-world output
         working-directory: smoke_test_project

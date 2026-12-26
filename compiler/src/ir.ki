@@ -243,18 +243,22 @@ class Lower:
             return v_temp(dest)
         return v
 
-    make replay_finally_from(self, from_depth: int):
-        if from_depth >= len(self.finally_stack):
-            return
-        blocks: [int] = []
-        j = from_depth
-        while j < len(self.finally_stack):
-            append(blocks, self.finally_stack[j])
-            j += 1
-        k = len(blocks) - 1
+    // Lowers the pending `finally` blocks (innermost first) before a jump out. Each one only sees the blocks that
+    // enclose it, so a `return` inside a `finally` does not replay itself. True when one of them left on its own:
+    // the caller must then not emit its jump.
+    make replay_finally_from(self, from_depth: int) -> bool:
+        replayed: [int] = []
+        left = false
+        while len(self.finally_stack) > from_depth and not left:
+            blk = pop(self.finally_stack)
+            append(replayed, blk)
+            self.lower_block(blk)
+            left = self.is_terminated()
+        k = len(replayed) - 1
         while k >= 0:
-            self.lower_block(blocks[k])
+            append(self.finally_stack, replayed[k])
             k -= 1
+        return left
 
     make lower_block(self, b: int):
         sl = self.ast.nodes[b].kids
@@ -276,11 +280,11 @@ class Lower:
         orif k == "Return":
             if kids[0] >= 0 and len(self.sret) > 0:
                 nm = self.require_named_base(kids[0])
-                self.replay_finally_from(0)
-                ri = mk_ins("RetAgg")
-                ri.name = nm
-                ri.ty = self.sret
-                self.emit(ri)
+                if not self.replay_finally_from(0):
+                    ri = mk_ins("RetAgg")
+                    ri.name = nm
+                    ri.ty = self.sret
+                    self.emit(ri)
             else:
                 ri2 = mk_ins("Return")
                 if kids[0] >= 0:
@@ -288,22 +292,22 @@ class Lower:
                     ri2.v1 = self.materialize(rv.v, rv.ty)
                     ri2.ty = rv.ty
                     ri2.flag = true
-                self.replay_finally_from(0)
-                self.emit(ri2)
+                if not self.replay_finally_from(0):
+                    self.emit(ri2)
         orif k == "Break":
             top = len(self.lp_brk) - 1
             lbl = self.lp_brk[top]
-            self.replay_finally_from(self.lp_depth[top])
-            ji = mk_ins("Jump")
-            ji.name = lbl
-            self.emit(ji)
+            if not self.replay_finally_from(self.lp_depth[top]):
+                ji = mk_ins("Jump")
+                ji.name = lbl
+                self.emit(ji)
         orif k == "Continue":
             top2 = len(self.lp_cont) - 1
             lbl2 = self.lp_cont[top2]
-            self.replay_finally_from(self.lp_depth[top2])
-            ji2 = mk_ins("Jump")
-            ji2.name = lbl2
-            self.emit(ji2)
+            if not self.replay_finally_from(self.lp_depth[top2]):
+                ji2 = mk_ins("Jump")
+                ji2.name = lbl2
+                self.emit(ji2)
         orif k == "If":
             self.lower_if_chain(kids[0], kids[1], kids[2], kids[3])
         orif k == "Until":
@@ -355,11 +359,16 @@ class Lower:
             return
         if tk == "LField":
             field = tn.text
-            base_name = self.require_named_base(tkids[0])
+            // The value is evaluated before the destination alias is taken: it may grow the list the alias points into.
+            // `null` has no side effect and needs the field type, so it is the only value lowered after the base.
+            base_name = ""
             declared = ""
             if self.ast.nodes[value].kind == "Null":
+                base_name = self.require_named_base(tkids[0])
                 declared = self.field_info_ty(base_name, field)
             rv2 = self.lower_expr_expecting(value, declared)
+            if len(base_name) == 0:
+                base_name = self.require_named_base(tkids[0])
             lay = self.layout_of(base_name)
             fi = mk_ins("FieldSet")
             fi.name = base_name
@@ -387,11 +396,12 @@ class Lower:
             self.emit(pps)
             return
         if tk == "LIndex":
-            base_name2 = self.require_named_base(tkids[0])
+            // value, then index, then alias: see the field case above
             rv3 = self.lower_expr(value)
+            iv = self.lower_position(tkids[1])
+            base_name2 = self.require_named_base(tkids[0])
             lay2 = self.layout_of(base_name2)
             if lay2.kind == "List":
-                iv = self.lower_expr(tkids[1])
                 li = mk_ins("ListIndexSet")
                 li.name = base_name2
                 li.v1 = iv.v
@@ -471,6 +481,22 @@ class Lower:
         ii.lay = layout_struct(name)
         ii.vals = zeros
         self.emit(ii)
+        // A zeroed nested record would hold null strings: build each one with its own zero values.
+        i = 0
+        while i < len(fts):
+            if self.t.st_idx.has(fts[i]):
+                part = self.fresh_name("zero")
+                self.lower_struct_zero(fts[i], part)
+                rv = self.lower_expr_inner_ident(part)
+                fi = mk_ins("FieldSet")
+                fi.name = target_name
+                fi.fb.is_struct = true
+                fi.fb.name = name
+                fi.pos = i
+                fi.v1 = rv.v
+                fi.ty = rv.ty
+                self.emit(fi)
+            i += 1
 
     make lower_aggregate_into(self, value: int, target_name: string):
         n = self.ast.nodes[value]
@@ -593,42 +619,62 @@ class Lower:
         // struct constructor `Name()`
         self.lower_struct_zero(n.text, target_name)
 
+    // Arguments that are a place inside another value (`t.nodes[0]`) are passed by address: their address is taken
+    // after every other argument has been evaluated, because evaluating one may grow the list they live in.
     make lower_call_args(self, fname: string, args: [int], ca: CallArgs):
+        late: [int] = []
         i = 0
-        have_pt = self.t.pt_idx.has(fname)
         while i < len(args):
-            arg = args[i]
-            expected = ""
-            if have_pt:
-                pts = self.t.pt_tys[self.t.pt_idx.get(fname) - 1].items
-                if i < len(pts):
-                    expected = pts[i]
-            if self.is_aggregate_valued(arg):
-                nm = self.require_named_base(arg)
-                ty = self.infer_local_type(nm)
-                dest = self.fresh_temp()
-                ai = mk_ins("AddrOf")
-                ai.dest = dest
-                ai.name = nm
-                self.emit(ai)
-                if len(expected) > 0 and expected != ty and is_agg_ty(expected):
-                    cast = self.fresh_temp()
-                    pc = mk_ins("PtrCast")
-                    pc.dest = cast
-                    pc.v1 = v_temp(dest)
-                    pc.ty = ty
-                    pc.ty2 = expected
-                    self.emit(pc)
-                    append(ca.vals, v_temp(cast))
-                    append(ca.tys, irt_ptr_of(expected))
-                else:
-                    append(ca.vals, v_temp(dest))
-                    append(ca.tys, irt_ptr_of(ty))
+            if self.is_aggregate_place(args[i]):
+                append(late, i)
+                append(ca.vals, v_int(0))
+                append(ca.tys, "")
             else:
-                rv = self.lower_expr_expecting(arg, expected)
-                append(ca.vals, rv.v)
-                append(ca.tys, rv.ty)
+                self.lower_call_arg(fname, args, i, ca)
             i += 1
+        for pos in late:
+            one = CallArgs()
+            self.lower_call_arg(fname, args, pos, one)
+            ca.vals[pos] = one.vals[0]
+            ca.tys[pos] = one.tys[0]
+
+    make is_aggregate_place(self, e: int) -> bool:
+        k = self.ast.nodes[e].kind
+        return (k == "Field" or k == "Index") and self.is_aggregate_valued(e)
+
+    // Lowers argument `i` and appends it to `ca`.
+    make lower_call_arg(self, fname: string, args: [int], i: int, ca: CallArgs):
+        arg = args[i]
+        expected = ""
+        if self.t.pt_idx.has(fname):
+            pts = self.t.pt_tys[self.t.pt_idx.get(fname) - 1].items
+            if i < len(pts):
+                expected = pts[i]
+        if self.is_aggregate_valued(arg):
+            nm = self.require_named_base(arg)
+            ty = self.infer_local_type(nm)
+            dest = self.fresh_temp()
+            ai = mk_ins("AddrOf")
+            ai.dest = dest
+            ai.name = nm
+            self.emit(ai)
+            if len(expected) > 0 and expected != ty and is_agg_ty(expected):
+                cast = self.fresh_temp()
+                pc = mk_ins("PtrCast")
+                pc.dest = cast
+                pc.v1 = v_temp(dest)
+                pc.ty = ty
+                pc.ty2 = expected
+                self.emit(pc)
+                append(ca.vals, v_temp(cast))
+                append(ca.tys, irt_ptr_of(expected))
+            else:
+                append(ca.vals, v_temp(dest))
+                append(ca.tys, irt_ptr_of(ty))
+        else:
+            rv = self.lower_expr_expecting(arg, expected)
+            append(ca.vals, rv.v)
+            append(ca.tys, rv.ty)
 
     make lower_agg_call(self, target: string, name: string, args: [int]):
         av = CallArgs()
@@ -714,6 +760,13 @@ class Lower:
             return alias
         return name
 
+    // A list position, lowered before the alias of its list is taken (the expression may grow that list).
+    // A string key (dict) is resolved at compile time and emits nothing.
+    make lower_position(self, index: int) -> R:
+        if self.ast.nodes[index].kind == "Str":
+            return rr(v_int(0), "void")
+        return self.lower_expr(index)
+
     make require_named_base(self, e: int) -> string:
         n = self.ast.nodes[e]
         k = n.kind
@@ -751,10 +804,10 @@ class Lower:
             self.lower_aggregate_into(e, nm2)
             return nm2
         if k == "Index":
+            iv = self.lower_position(n.kids[1])
             base_name2 = self.require_named_base(n.kids[0])
             lay2 = self.layout_of(base_name2)
             if lay2.kind == "List" and has_layout_of_ir_type(lay2.elem):
-                iv = self.lower_expr(n.kids[1])
                 alias2 = self.fresh_name("elem")
                 ea = mk_ins("ListElemAlias")
                 ea.name = alias2
@@ -1199,10 +1252,10 @@ class Lower:
             pl.ty = inner
             self.emit(pl)
             return rr(v_temp(ld), inner)
+        iv = self.lower_position(index)
         base_name = self.require_named_base(base)
         lay = self.layout_of(base_name)
         if lay.kind == "List":
-            iv = self.lower_expr(index)
             dest = self.fresh_temp()
             lg = mk_ins("ListIndexGet")
             lg.dest = dest
@@ -1416,6 +1469,22 @@ class Lower:
             self.emit(xi)
             return rr(v_int(0), "void")
         if name == "pop" or name == "clear" or name == "remove" or name == "insert":
+            if name == "insert":
+                iv = self.lower_expr(args[1])
+                vv = self.lower_expr(args[2])
+                list_name = self.require_named_base(args[0])
+                ii = mk_ins("ListInsert")
+                ii.name = list_name
+                ii.v1 = iv.v
+                ii.v2 = vv.v
+                ii.ty = self.list_elem_of(list_name)
+                self.emit(ii)
+                return rr(v_int(0), "void")
+            ri = mk_ins("ListRemove")
+            if name == "remove":
+                idx = self.lower_expr(args[1])
+                ri.flag = true
+                ri.v1 = idx.v
             base_name = self.require_named_base(args[0])
             elem_ty = self.list_elem_of(base_name)
             if name == "clear":
@@ -1424,21 +1493,6 @@ class Lower:
                 ci.ty = elem_ty
                 self.emit(ci)
                 return rr(v_int(0), "void")
-            if name == "insert":
-                iv = self.lower_expr(args[1])
-                vv = self.lower_expr(args[2])
-                ii = mk_ins("ListInsert")
-                ii.name = base_name
-                ii.v1 = iv.v
-                ii.v2 = vv.v
-                ii.ty = elem_ty
-                self.emit(ii)
-                return rr(v_int(0), "void")
-            ri = mk_ins("ListRemove")
-            if name == "remove":
-                idx = self.lower_expr(args[1])
-                ri.flag = true
-                ri.v1 = idx.v
             dest = self.fresh_temp()
             ri.dest = dest
             ri.name = base_name
@@ -1446,9 +1500,9 @@ class Lower:
             self.emit(ri)
             return rr(v_temp(dest), elem_ty)
         if name == "append":
+            av = self.lower_expr(args[1])
             base_name2 = self.require_named_base(args[0])
             elem_ty2 = self.list_elem_of(base_name2)
-            av = self.lower_expr(args[1])
             la = mk_ins("ListAppend")
             la.name = base_name2
             la.v1 = av.v

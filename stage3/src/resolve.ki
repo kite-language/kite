@@ -351,7 +351,14 @@ class Loader:
             if len(resolved) == 0:
                 looked = path_join(cur_root, replace_all(mod_path, ".", "/") + ".ki")
                 looked_for = path_display(looked, self.src_root)
-                self.error("E0071", f"cannot find module `{mod_path}` (looked for `{looked_for}`)", ispan, display, source, help_module_paths())
+                hint = help_module_paths()
+                if starts_with(mod_path, "std."):
+                    // a default piece that moved to the community tier: say how to use it now
+                    pn = substr(mod_path, 4, len(mod_path))
+                    cv = registry_versions_in(self.registry, "community", pn)
+                    if len(cv) > 0:
+                        hint = f"`std.{pn}` is now a community piece: add `{pn} = \"{cv[0]}\"` under [dependencies] in kite.toml and write `use {pn}`"
+                self.error("E0071", f"cannot find module `{mod_path}` (looked for `{looked_for}`)", ispan, display, source, hint)
                 all_ok = false
                 continue
             module_root = self.found_root

@@ -1,0 +1,25 @@
+// Found by scripts/fuzz.py (seed 7, case 466), reduced by hand. A valid program: three levels of inheritance with overridden methods.
+// The Rust seed accepts it ("Checked no errors found"); `kitec check` built by LLVM (compiler/target/kitec) crashed with SIGSEGV (exit 139).
+// Fixed: `kite check` on this file must print "no errors found" and exit 0 (checked by build.sh).
+class Animal:
+    name: string
+    make init(self, name: string):
+        self.name = name
+    make speak(self) -> string:
+        return "..."
+    make intro(self) -> string:
+        return f"{self.name} says {self.speak()}"
+class Dog(Animal):
+    make speak(self) -> string:
+        return "woof"
+class Puppy(Dog):
+    make speak(self) -> string:
+        return "yip"
+class Cat(Animal):
+    make speak(self) -> string:
+        return "meow"
+make show(a: Animal):
+    print(a.intro())
+make main():
+    show(Animal("generic"))
+    show(Dog("Rex"))

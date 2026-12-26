@@ -1071,14 +1071,23 @@ impl FunctionLowerer {
     /// Replays (inlines) every pending `finally` block from `finally_stack`
     /// index `from_depth` onward, innermost first -- run before any early
     /// exit (`return`/`break`/`continue`) that leaves their `try` blocks.
-    fn replay_finally_from(&mut self, from_depth: usize) {
-        if from_depth >= self.finally_stack.len() {
-            return;
-        }
-        let blocks: Vec<ast::Block> = self.finally_stack[from_depth..].to_vec();
-        for block in blocks.into_iter().rev() {
+    /// Lowers the pending `finally` blocks (innermost first) before a jump out. Each
+    /// one only sees the blocks that enclose it, so a `return` inside a `finally` does
+    /// not replay itself. True when one of them left on its own: the caller must then
+    /// not emit its jump.
+    fn replay_finally_from(&mut self, from_depth: usize) -> bool {
+        let mut replayed = Vec::new();
+        let mut left = false;
+        while self.finally_stack.len() > from_depth && !left {
+            let Some(block) = self.finally_stack.pop() else {
+                break;
+            };
             self.lower_block(&block);
+            replayed.push(block);
+            left = self.is_terminated();
         }
+        self.finally_stack.extend(replayed.into_iter().rev());
+        left
     }
 
     fn lower_block(&mut self, block: &ast::Block) {
@@ -1104,8 +1113,9 @@ impl FunctionLowerer {
             ast::Stmt::Return { value: Some(e), .. } if self.sret.is_some() => {
                 let ty = self.sret.clone().unwrap();
                 let name = self.require_named_base(e);
-                self.replay_finally_from(0);
-                self.body.push(IrInstr::RetAgg { name, ty });
+                if !self.replay_finally_from(0) {
+                    self.body.push(IrInstr::RetAgg { name, ty });
+                }
             }
             ast::Stmt::Return { value, .. } => {
                 let cur_ret = self.cur_ret.clone();
@@ -1113,8 +1123,9 @@ impl FunctionLowerer {
                     let (v, ty) = self.lower_expr_expecting(e, Some(&cur_ret));
                     (self.materialize(v, &ty), ty)
                 });
-                self.replay_finally_from(0);
-                self.body.push(IrInstr::Return(val));
+                if !self.replay_finally_from(0) {
+                    self.body.push(IrInstr::Return(val));
+                }
             }
             ast::Stmt::Break(_) => {
                 let top = self
@@ -1122,8 +1133,9 @@ impl FunctionLowerer {
                     .last()
                     .expect("sema guarantees break is inside a loop");
                 let (label, depth) = (top.break_label.clone(), top.finally_depth);
-                self.replay_finally_from(depth);
-                self.body.push(IrInstr::Jump(label));
+                if !self.replay_finally_from(depth) {
+                    self.body.push(IrInstr::Jump(label));
+                }
             }
             ast::Stmt::Continue(_) => {
                 let top = self
@@ -1131,8 +1143,9 @@ impl FunctionLowerer {
                     .last()
                     .expect("sema guarantees continue is inside a loop");
                 let (label, depth) = (top.continue_label.clone(), top.finally_depth);
-                self.replay_finally_from(depth);
-                self.body.push(IrInstr::Jump(label));
+                if !self.replay_finally_from(depth) {
+                    self.body.push(IrInstr::Jump(label));
+                }
             }
             ast::Stmt::If {
                 condition,
@@ -1230,13 +1243,17 @@ impl FunctionLowerer {
                 }
             }
             ast::LValue::Field { base, field, .. } => {
-                let base_name = self.require_named_base(base);
-                let declared_field_ty = if matches!(value, ast::Expr::NullLit(_)) {
-                    Some(self.field_info(&base_name, field).2)
+                // The value is evaluated before the destination alias is taken: it may
+                // grow the list the alias points into. Only `null` needs the field type.
+                let (base_name, (val, field_ty)) = if matches!(value, ast::Expr::NullLit(_)) {
+                    let base_name = self.require_named_base(base);
+                    let declared = self.field_info(&base_name, field).2;
+                    let lowered = self.lower_expr_expecting(value, Some(&declared));
+                    (base_name, lowered)
                 } else {
-                    None
+                    let lowered = self.lower_expr_expecting(value, None);
+                    (self.require_named_base(base), lowered)
                 };
-                let (val, field_ty) = self.lower_expr_expecting(value, declared_field_ty.as_ref());
                 let layout = self.layout_of(&base_name);
                 let (layout_name, position) = self.resolve_field_position(&layout, field);
                 self.body.push(IrInstr::FieldSet {
@@ -1248,13 +1265,14 @@ impl FunctionLowerer {
                 });
             }
             ast::LValue::Index { base, index, .. } => {
-                let base_name = self.require_named_base(base);
+                // value, then index, then alias: see the field case above
                 let (val, elem_ty) = self.lower_expr(value);
+                let idx_val = self.lower_position(index);
+                let base_name = self.require_named_base(base);
                 match self.layout_of(&base_name) {
                     AggLayout::List {
                         elem_ty: list_elem_ty,
                     } => {
-                        let (idx_val, _) = self.lower_expr(index);
                         self.body.push(IrInstr::ListIndexSet {
                             base: base_name,
                             index: idx_val,
@@ -1536,19 +1554,8 @@ impl FunctionLowerer {
                     layout: AggLayout::Struct { name: sname },
                 });
             }
-            ast::Expr::Call { name, .. } if self.structs.contains_key(name) => {
-                let fields = self.structs.get(name).cloned().unwrap_or_default();
-                let zero_values: Vec<IrValue> =
-                    fields.iter().map(|(_, ty)| zero_value(ty)).collect();
-                self.body.push(IrInstr::Alloca {
-                    name: target_name.to_string(),
-                    ty: IrType::StructRef(name.clone()),
-                });
-                self.body.push(IrInstr::InitAggregate {
-                    name: target_name.to_string(),
-                    layout: AggLayout::Struct { name: name.clone() },
-                    values: zero_values,
-                });
+            ast::Expr::Call { name, span, .. } if self.structs.contains_key(name) => {
+                self.lower_struct_zero(name, target_name, *span);
             }
             other => {
                 unreachable!("lower_aggregate_into called on non-aggregate expression {other:?}")
@@ -1558,34 +1565,51 @@ impl FunctionLowerer {
 
     /// Lowers call arguments: aggregates are passed by address, scalars by
     /// value.
+    /// Arguments that are a place inside another value (`t.nodes[0]`) are passed by
+    /// address: their address is taken after every other argument has been evaluated,
+    /// because evaluating one may grow the list they live in.
     fn lower_call_args(&mut self, fname: &str, args: &[ast::Expr]) -> Vec<(IrValue, IrType)> {
-        let mut out = Vec::new();
+        let mut out = vec![(IrValue::ConstInt(0), IrType::Void); args.len()];
+        let mut late = Vec::new();
         for (i, arg) in args.iter().enumerate() {
-            if self.is_aggregate_valued(arg) {
-                let nm = self.require_named_base(arg);
-                let ty = self.infer_local_type(&nm);
-                let dest = self.fresh_temp();
-                self.body.push(IrInstr::AddrOf { dest, name: nm });
-                let expected = self.param_tys.get(fname).and_then(|v| v.get(i)).cloned();
-                match expected {
-                    Some(exp) if exp != ty && is_agg_ty(&exp) => {
-                        let cast = self.fresh_temp();
-                        self.body.push(IrInstr::PtrCast {
-                            dest: cast,
-                            src: IrValue::Temp(dest),
-                            from_ty: ty,
-                            to_ty: exp.clone(),
-                        });
-                        out.push((IrValue::Temp(cast), IrType::Ptr(Box::new(exp))));
-                    }
-                    _ => out.push((IrValue::Temp(dest), IrType::Ptr(Box::new(ty)))),
-                }
+            if matches!(arg, ast::Expr::Field { .. } | ast::Expr::Index { .. })
+                && self.is_aggregate_valued(arg)
+            {
+                late.push(i);
             } else {
-                let expected = self.param_tys.get(fname).and_then(|v| v.get(i)).cloned();
-                out.push(self.lower_expr_expecting(arg, expected.as_ref()));
+                out[i] = self.lower_call_arg(fname, i, arg);
             }
         }
+        for i in late {
+            out[i] = self.lower_call_arg(fname, i, &args[i]);
+        }
         out
+    }
+
+    fn lower_call_arg(&mut self, fname: &str, i: usize, arg: &ast::Expr) -> (IrValue, IrType) {
+        if self.is_aggregate_valued(arg) {
+            let nm = self.require_named_base(arg);
+            let ty = self.infer_local_type(&nm);
+            let dest = self.fresh_temp();
+            self.body.push(IrInstr::AddrOf { dest, name: nm });
+            let expected = self.param_tys.get(fname).and_then(|v| v.get(i)).cloned();
+            match expected {
+                Some(exp) if exp != ty && is_agg_ty(&exp) => {
+                    let cast = self.fresh_temp();
+                    self.body.push(IrInstr::PtrCast {
+                        dest: cast,
+                        src: IrValue::Temp(dest),
+                        from_ty: ty,
+                        to_ty: exp.clone(),
+                    });
+                    (IrValue::Temp(cast), IrType::Ptr(Box::new(exp)))
+                }
+                _ => (IrValue::Temp(dest), IrType::Ptr(Box::new(ty))),
+            }
+        } else {
+            let expected = self.param_tys.get(fname).and_then(|v| v.get(i)).cloned();
+            self.lower_expr_expecting(arg, expected.as_ref())
+        }
     }
 
     /// `target = f(args)` where `f` returns an aggregate (via `sret`).
@@ -1697,6 +1721,48 @@ impl FunctionLowerer {
         name
     }
 
+    /// `target_name = Name()`: every field at its zero value.
+    fn lower_struct_zero(&mut self, name: &str, target_name: &str, span: crate::diagnostics::Span) {
+        let fields = self.structs.get(name).cloned().unwrap_or_default();
+        let zero_values: Vec<IrValue> = fields.iter().map(|(_, ty)| zero_value(ty)).collect();
+        self.body.push(IrInstr::Alloca {
+            name: target_name.to_string(),
+            ty: IrType::StructRef(name.to_string()),
+        });
+        self.body.push(IrInstr::InitAggregate {
+            name: target_name.to_string(),
+            layout: AggLayout::Struct {
+                name: name.to_string(),
+            },
+            values: zero_values,
+        });
+        // A zeroed nested record would hold null strings: build each one with its own zero values.
+        for (position, (_, ty)) in fields.iter().enumerate() {
+            let IrType::StructRef(inner) = ty else {
+                continue;
+            };
+            let part = self.fresh_name("zero");
+            self.lower_struct_zero(inner, &part, span);
+            let (value, field_ty) = self.lower_expr_inner(&ast::Expr::Identifier(part, span));
+            self.body.push(IrInstr::FieldSet {
+                base: target_name.to_string(),
+                layout_name: FieldBaseTy::Struct(name.to_string()),
+                position: position as u32,
+                value,
+                field_ty,
+            });
+        }
+    }
+
+    /// A list position, lowered before the alias of its list is taken (the expression
+    /// may grow that list). A string key (dict) is resolved at compile time.
+    fn lower_position(&mut self, index: &ast::Expr) -> IrValue {
+        if matches!(index, ast::Expr::StringLiteral(..)) {
+            return IrValue::ConstInt(0);
+        }
+        self.lower_expr(index).0
+    }
+
     fn require_named_base(&mut self, expr: &ast::Expr) -> String {
         if let ast::Expr::Identifier(name, _) = expr {
             self.deref_if_struct_ptr(name.clone())
@@ -1752,10 +1818,10 @@ impl FunctionLowerer {
                 name
             }
         } else if let ast::Expr::Index { base, index, .. } = expr {
+            let idx = self.lower_position(index);
             let base_name = self.require_named_base(base);
             if let AggLayout::List { elem_ty } = self.layout_of(&base_name) {
                 if let Some(layout) = Self::layout_of_ir_type(&elem_ty) {
-                    let (idx, _) = self.lower_expr(index);
                     let alias = self.fresh_name("elem");
                     self.body.push(IrInstr::ListElemAlias {
                         name: alias.clone(),
@@ -2305,10 +2371,10 @@ impl FunctionLowerer {
     }
 
     fn lower_index_get(&mut self, base: &ast::Expr, index: &ast::Expr) -> (IrValue, IrType) {
+        let idx_val = self.lower_position(index);
         let base_name = self.require_named_base(base);
         match self.layout_of(&base_name) {
             AggLayout::List { elem_ty } => {
-                let (idx_val, _) = self.lower_expr(index);
                 let dest = self.fresh_temp();
                 self.body.push(IrInstr::ListIndexGet {
                     dest,
@@ -2649,6 +2715,10 @@ impl FunctionLowerer {
         }
 
         if matches!(name, "pop" | "clear" | "remove" | "insert") {
+            // every other argument first, then the alias of the list
+            let insert_args = (name == "insert")
+                .then(|| (self.lower_expr(&args[1]).0, self.lower_expr(&args[2]).0));
+            let remove_index = (name == "remove").then(|| self.lower_expr(&args[1]).0);
             let base_name = self.require_named_base(&args[0]);
             let elem_ty = match self.layout_of(&base_name) {
                 AggLayout::List { elem_ty } => elem_ty,
@@ -2662,28 +2732,21 @@ impl FunctionLowerer {
                     });
                     return (IrValue::ConstInt(0), IrType::Void);
                 }
-                "insert" => {
-                    let (idx, _) = self.lower_expr(&args[1]);
-                    let (val, _) = self.lower_expr(&args[2]);
-                    self.body.push(IrInstr::ListInsert {
-                        base: base_name,
-                        index: idx,
-                        value: val,
-                        elem_ty,
-                    });
-                    return (IrValue::ConstInt(0), IrType::Void);
-                }
                 _ => {
-                    let index = if name == "remove" {
-                        Some(self.lower_expr(&args[1]).0)
-                    } else {
-                        None
-                    };
+                    if let Some((index, value)) = insert_args {
+                        self.body.push(IrInstr::ListInsert {
+                            base: base_name,
+                            index,
+                            value,
+                            elem_ty,
+                        });
+                        return (IrValue::ConstInt(0), IrType::Void);
+                    }
                     let dest = self.fresh_temp();
                     self.body.push(IrInstr::ListRemove {
                         dest,
                         base: base_name,
-                        index,
+                        index: remove_index,
                         elem_ty: elem_ty.clone(),
                     });
                     return (IrValue::Temp(dest), elem_ty);
@@ -2692,12 +2755,12 @@ impl FunctionLowerer {
         }
 
         if name == "append" {
+            let (val, _) = self.lower_expr(&args[1]);
             let base_name = self.require_named_base(&args[0]);
             let elem_ty = match self.layout_of(&base_name) {
                 AggLayout::List { elem_ty } => elem_ty,
                 _ => IrType::I64,
             };
-            let (val, _) = self.lower_expr(&args[1]);
             self.body.push(IrInstr::ListAppend {
                 base: base_name,
                 value: val,

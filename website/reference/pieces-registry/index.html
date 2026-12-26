@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.1.0</span>
+  <span class="ver">v1.2.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/pieces-registry/" hreflang="en" lang="en">EN</a><a href="/fr/reference/pieces-registry/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/pieces-registry/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -78,6 +78,11 @@ the language itself is "made of pieces" -- the default ones (<code>std.*</code>)
 <li><code>pieces/community/&lt;name&gt;/&lt;version&gt;/</code> -- <strong>third-party pieces</strong>, added by pull request. They are declared in
   <code>[dependencies]</code> and imported by name. A community piece cannot take the name of a default piece.</li>
 </ul>
+<p>Only what almost every program needs is a default piece (the compiler and the prelude use them): <code>args</code>, <code>channel</code>, <code>collections</code>,
+  <code>error</code>, <code>fmt</code>, <code>fs</code>, <code>fsx</code>, <code>io</code>, <code>iter</code>, <code>json</code>, <code>math</code>, <code>mem</code>, <code>option</code>, <code>path</code>, <code>process</code>, <code>result</code>, <code>semver</code>, <code>sha256</code>, <code>strings</code>,
+  <code>sys</code>, <code>term</code>, <code>test</code>, <code>threads</code>, <code>time</code>, <code>toml</code>, <code>types</code>. The others (<code>base64</code>, <code>bits</code>, <code>crc32</code>, <code>csv</code>, <code>datetime</code>, <code>git</code>, <code>glob</code>, <code>hex</code>,
+  <code>http</code>, <code>log</code>, <code>random</code>, <code>stats</code>, <code>url</code>, <code>utf8</code>, <code>uuid</code>) moved to the community tier in 1.2.0: declare them in <code>[dependencies]</code>
+  (<code>base64 = "1.0.0"</code>) and write <code>use base64</code> instead of <code>use std.base64</code>. The compiler says so when it meets the old import.</p>
 <p>Published <strong>community</strong> versions are <strong>immutable</strong>. The default pieces are versioned with the language (each release
 replaces the directory of the previous one: <code>pieces/std/&lt;name&gt;/1.0.0/</code>), so they are exempt from the immutability
 check. kite finds it through <code>$KITE_PIECES</code>, a <code>pieces/</code> folder (with a <code>REGISTRY</code>

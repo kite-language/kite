@@ -13,7 +13,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VERSION="$(cat "$HERE/VERSION" 2>/dev/null || echo 1.1.0)"
+VERSION="$(cat "$HERE/VERSION" 2>/dev/null || echo 1.2.1)"
 PREFIX=""; PREFIX_GIVEN=0; COMPONENTS=""; ACCEPT=0; YES=0; DRY=0; UNINSTALL=0; LIST=0; PATHOPT=""
 
 die()  { echo "error: $*" >&2; exit 1; }
@@ -35,15 +35,30 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# id|label|description|default|required|files (relative to the installer)
-COMP_IDS=(compiler std community docs examples)
-comp_label() { case "$1" in
-  compiler)  echo "Compiler           kite, kitec: build, run, test, check (self-contained, no clang needed)" ;;
-  std)       echo "Standard library   the default pieces: fs, json, math, time, threads... (needed by most programs)" ;;
-  community) echo "Community pieces   extra pieces declared in [dependencies] (registry index)" ;;
-  docs)      echo "Documentation      the language book, tour and reference" ;;
-  examples)  echo "Examples           sample programs" ;; esac; }
-comp_default() { case "$1" in compiler|std|community|docs) echo y ;; *) echo n ;; esac; }
+# The components, their labels and their defaults come from konfig.toml (next to this script); without it the built-in list is used.
+KONFIG="$HERE/konfig.toml"
+[ -f "$HERE/konfig.sh" ] && . "$HERE/konfig.sh"
+if [ -f "$KONFIG" ] && declare -F konfig_list >/dev/null; then
+  mapfile -t COMP_IDS < <(konfig_list "$KONFIG" installer components)
+fi
+[ "${#COMP_IDS[@]}" -gt 0 ] 2>/dev/null || COMP_IDS=(compiler std community docs examples)
+comp_label() {
+  if [ -f "$KONFIG" ] && declare -F konfig_get >/dev/null; then
+    local l; l="$(konfig_get "$KONFIG" "installer.component.$1" label "")"; [ -n "$l" ] && { echo "$l"; return; }
+  fi
+  case "$1" in
+    compiler)  echo "Compiler           kite, kitec: build, run, test, check (self-contained, no clang needed)" ;;
+    std)       echo "Standard library   the default pieces (needed by most programs)" ;;
+    community) echo "Community pieces   extra pieces declared in [dependencies]" ;;
+    docs)      echo "Documentation      the language book, tour and reference" ;;
+    examples)  echo "Examples           sample programs" ;; esac
+}
+comp_default() {
+  local d=""
+  if [ -f "$KONFIG" ] && declare -F konfig_get >/dev/null; then d="$(konfig_get "$KONFIG" "installer.component.$1" default "")"; fi
+  case "$d" in true) echo y; return ;; false) echo n; return ;; esac
+  case "$1" in compiler|std|community|docs) echo y ;; *) echo n ;; esac
+}
 comp_present() { case "$1" in
   compiler) [ -x "$HERE/bin/kite" ] ;; std) [ -d "$HERE/pieces/std" ] ;; community) [ -d "$HERE/pieces/community" ] ;;
   docs) [ -d "$HERE/docs" ] ;; examples) [ -d "$HERE/examples" ] ;; esac; }

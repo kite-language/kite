@@ -6,6 +6,7 @@ use std.sha256
 use std.toml
 use std.json
 use std.fs
+use std.konfig
 use std.fsx
 use std.strings
 use std.result
@@ -13,7 +14,7 @@ use std.process
 use std.args
 use std.time
 use std.term
-use std.git
+use git
 use std.types
 use std.error
 use std.mem
@@ -47,6 +48,21 @@ make main():
     test_eq_str(t, "sha abc", sha256_hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     test_eq_str(t, "sha long", sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
     cfg = "name = \"x\"\n[build]\nopt_level = 2\n"
+    kt = konfig_from_text("title = \"demo\"  # a comment\nretries = 1_000\n\n[server]\nport = 8080\nhost = \"localhost\"\ndebug = true\nports = [80, 443, 8080]\nnames = [\"a\", \"b, c\"]\n\n[limits.cpu]\nmax = 7\n")
+    test_eq_str(t, "konfig str", konfig_get_str(kt, "title", ""), "demo")
+    test_eq_int(t, "konfig int with underscores", konfig_get_int(kt, "retries", 0), 1000)
+    test_eq_int(t, "konfig table int", konfig_get_int(kt, "server.port", 0), 8080)
+    test_eq_str(t, "konfig table str", konfig_get_str(kt, "server.host", "?"), "localhost")
+    test_true(t, "konfig bool", konfig_get_bool(kt, "server.debug", false))
+    test_eq_int(t, "konfig ints", konfig_get_ints(kt, "server.ports")[2], 8080)
+    test_eq_str(t, "konfig strs keep commas in quotes", konfig_get_strs(kt, "server.names")[1], "b, c")
+    test_eq_int(t, "konfig nested table", konfig_get_int(kt, "limits.cpu.max", 0), 7)
+    test_eq_int(t, "konfig default", konfig_get_int(kt, "server.missing", 42), 42)
+    test_false(t, "konfig has", konfig_has(kt, "nope"))
+    kover = konfig_merge(kt, konfig_from_text("[server]\nport = 9090\n"))
+    test_eq_int(t, "konfig merge: the last layer wins", konfig_get_int(kover, "server.port", 0), 9090)
+    test_eq_str(t, "konfig merge keeps the rest", konfig_get_str(kover, "server.host", ""), "localhost")
+    test_eq_int(t, "konfig_load of a missing file", konfig_get_int(konfig_load("/definitely/not/here.toml"), "a", 5), 5)
     test_eq_str(t, "toml str", toml_get(cfg, "", "name", ""), "x")
     test_eq_int(t, "toml int", toml_get_int(cfg, "build", "opt_level", 0), 2)
     js = "{\"a\": {\"b\": [1, 2, {\"c\": \"hi\\n\"}]}, \"n\": 42, \"ok\": true}"

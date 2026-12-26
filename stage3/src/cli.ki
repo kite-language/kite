@@ -12,6 +12,7 @@ use pieces
 use targets
 use devtools
 use native
+use konfig
 use std.fs
 use std.path
 use std.process
@@ -23,7 +24,7 @@ use std.fmt
 use std.types
 
 make version_text() -> string:
-    return "1.1.0"
+    return "1.2.1"
 
 make usage() -> string:
     out = "The Kite programming language compiler and project manager\n\n"
@@ -175,7 +176,11 @@ make make_ctx(p: Project, r: Resolved) -> Ctx:
     cx.registry = r.registry
     cx.piece_names = r.names
     cx.piece_roots = r.roots
-    cx.meta_src = pkg_meta_source(p.manifest)
+    bad: [string] = []
+    cx.meta_src = pkg_meta_source(p.manifest) + konfig_project_source(p.root, r.names, r.roots, bad)
+    if len(bad) > 0:
+        die(f"konfig.toml: the value of `{bad[0]}` is not an integer, a float, a boolean, a string or an array of one of these")
+    cx.konfig_files = konfig_files(p.root, r.names, r.roots)
     return cx
 
 make profile_label(release: bool) -> string:
