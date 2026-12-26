@@ -11,6 +11,7 @@ code of the native runtime and of the `extern` functions of the standard library
 
 The numbers of the [native] table are given to the assembler as symbols (ARENA_MIB, TABLE_BYTES, ...): one value, one place.
 """
+import platform
 import os, re, subprocess, sys, tempfile
 try:
     import tomllib
@@ -35,6 +36,11 @@ def split_konfig():
 def symbols(native):
     return {"ARENA_MIB": native["arena_mib"], "TABLE_BYTES": native["table_bytes"],
             "THREAD_CHUNK_MIB": native["thread_chunk_mib"], "THREAD_STACK_MIB": native["thread_stack_mib"]}
+
+def can_assemble():
+    # The bytes are x86-64 code taken from an ELF object. An ARM assembler cannot read these sources, and the Windows
+    # one writes another object format whose bytes differ.
+    return sys.platform.startswith("linux") and platform.machine() == "x86_64"
 
 def assemble(path, syms):
     with tempfile.TemporaryDirectory() as t:
@@ -78,12 +84,17 @@ def generated_block(konfig):
     return "\n".join(out)
 
 def cmd_assemble():
+    if not can_assemble():
+        sys.exit("konfig.toml: --assemble needs Linux x86-64")
     head, _ = split_konfig()
     konfig = load()
     open(KONFIG, "w").write(head + generated_block(konfig))
     print("konfig.toml: machine code regenerated from compiler/runtime/")
 
 def cmd_check():
+    if not can_assemble():
+        print("konfig.toml: machine code check skipped (it needs Linux x86-64)")
+        return
     konfig = load()
     syms = symbols(konfig["native"])
     bad = 0

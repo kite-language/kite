@@ -77,6 +77,8 @@
   their destination before evaluating the value or the index. When that expression grew the list, the address was stale: writes were silently lost, the native
   back end failed with a wrong out-of-range error and <code>kitec check</code> could segfault on valid class hierarchies. Values and indexes are now evaluated first, and
   arguments passed by address (<code>t.nodes[0]</code>) after the other arguments.</li>
+<li><strong>Fixed, release builds:</strong> <code>./build.sh</code> failed on Linux ARM64 and Windows while checking the embedded x86-64 machine code; the check now
+  only runs on Linux x86-64.</li>
 <li><strong>Fixed:</strong> a <code>return</code>, <code>break</code> or <code>continue</code> inside <code>finally</code> recursed forever in the compiler.</li>
 <li><strong>Fixed:</strong> the native back end (the default) segfaulted on any program using a tuple or a dict; it now falls back to LLVM as intended.</li>
 <li><strong>Fixed:</strong> a <code>string</code> in a record held inside another, never assigned, was a null pointer and crashed the compiled program.</li>
@@ -85,7 +87,6 @@
   values or invalid IR. Programs doing this must now use two names.</li>
 <li><strong>Known, not fixed:</strong> an alias held while the list grows (a function that receives <code>t.nodes[0]</code> and appends to <code>t.nodes</code>, or a <code>for</code> loop over a list that
   lives inside another list) still points at the old storage.</li>
-<li><code>HANDOFF.md</code>: the state of the project and the rules for whoever continues the work.</li>
 </ul>
 <h2 id="120-konfigtoml-fewer-default-pieces">1.2.0 -- konfig.toml, fewer default pieces</h2>
 <ul>

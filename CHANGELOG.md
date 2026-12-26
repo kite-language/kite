@@ -9,6 +9,8 @@ Editor repositories have their own changelogs: see docs/versions.md.
   their destination before evaluating the value or the index. When that expression grew the list, the address was stale: writes were silently lost, the native
   back end failed with a wrong out-of-range error and `kitec check` could segfault on valid class hierarchies. Values and indexes are now evaluated first, and
   arguments passed by address (`t.nodes[0]`) after the other arguments.
+- **Fixed, release builds:** `./build.sh` failed on Linux ARM64 and Windows while checking the embedded x86-64 machine code; the check now
+  only runs on Linux x86-64.
 - **Fixed:** a `return`, `break` or `continue` inside `finally` recursed forever in the compiler.
 - **Fixed:** the native back end (the default) segfaulted on any program using a tuple or a dict; it now falls back to LLVM as intended.
 - **Fixed:** a `string` in a record held inside another, never assigned, was a null pointer and crashed the compiled program.
@@ -17,7 +19,6 @@ Editor repositories have their own changelogs: see docs/versions.md.
   values or invalid IR. Programs doing this must now use two names.
 - **Known, not fixed:** an alias held while the list grows (a function that receives `t.nodes[0]` and appends to `t.nodes`, or a `for` loop over a list that
   lives inside another list) still points at the old storage.
-- `HANDOFF.md`: the state of the project and the rules for whoever continues the work.
 
 ## 1.2.0 -- konfig.toml, fewer default pieces
 - **`konfig.toml`**, the official Kite configuration file, next to `kite.toml` (see docs/konfig.md):
