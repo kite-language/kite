@@ -2,6 +2,15 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.3.0 -- Kite libraries
+
+- Inside the compiler, the 25 functions with 3 underscores or more have shorter names.
+
+- **`kite build --lib-kite`** (native back end, Linux x86-64): writes a `.klib`, position-independent machine code with a table of typed exports, an ABI
+  number and a SHA-256.
+- **`extern klib "file.klib":`** declares functions of a library and calls them as `file.function(...)`. The library is mapped when the program starts and
+  every declared signature is checked against it. New diagnostics E0156 (file name) and E0157 (type that cannot cross). See `docs/klib.md`.
+
 ## 1.2.1 -- compiler and memory-safety fixes
 - `scripts/fuzz.py`: a fuzzer for the compiler (valid programs are damaged at random; `kite check` / `kite build` must answer with a diagnostic, never
   crash, hang or show an internal error). First campaign (3000 cases, seed 7, `check`): 4 crashes, all the same bug (see `stdlib/tests/fuzz_regressions/`), fixed below.

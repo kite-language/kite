@@ -1,0 +1,76 @@
+// The `.klib` format: a Kite library to be loaded at run time (see docs/klib.md).
+use std.sys
+
+use irdef
+use native
+
+// Version of the calling convention, the heap layout and the list layout. A loader refuses any other value.
+make klib_abi() -> int:
+    return 1
+
+// The signature `name(int,string)->bool` of a function, or "" when a type cannot cross the library boundary in this version.
+make klib_signature(f: IrFn) -> string:
+    if f.has_sret:
+        return ""
+    params: [string] = []
+    for t in f.ptys:
+        k = klib_type(t)
+        if k == "" or k == "void":
+            return ""
+        append(params, k)
+    r = klib_type(f.ret)
+    if r == "":
+        return ""
+    return f.name + "(" + join(params, ",") + ")->" + r
+
+// Writes `prog` as a library that exports the functions named in `names`. Returns "" or what went wrong.
+make klib_build(prog: IrProg, names: [string], out_path: string, lib_name: string, version: string, compiler: string) -> string:
+    g = Gen()
+    if not native_codegen(prog, true, g):
+        return "the native back end could not resolve every reference"
+    exports: [string] = []
+    for n in names:
+        found = false
+        for f in prog.fns:
+            if f.name == n:
+                sig = klib_signature(f)
+                if sig == "":
+                    return f"`{n}` cannot be exported: only `int`, `float`, `bool` and `string` parameters and results are supported (prefix its name with `_` to keep it private)"
+                i = 0
+                while i < len(g.a.fn_names):
+                    if g.a.fn_names[i] == n:
+                        append(exports, "export " + str(g.a.fn_starts[i]) + " " + sig)
+                        found = true
+                    i += 1
+        if not found:
+            return f"`{n}` cannot be exported (generic functions have no code of their own; prefix it with `_`)"
+    if len(exports) == 0:
+        return "there is nothing to export: a library needs at least one function whose name does not start with `_`"
+    image: [int] = []
+    for c in g.a.code:
+        append(image, c)
+    for d in g.a.data:
+        append(image, d)
+    tmp = out_path + ".image"
+    if not write_bytes(tmp, image, false):
+        return "cannot write " + tmp
+    digest = sys.capture("sha256sum < " + sys.quote(tmp))
+    sys.sh("rm -f " + sys.quote(tmp))
+    if len(digest) < 64:
+        return "`sha256sum` is needed to build a library"
+    lines: [string] = ["KLIB 1", "abi " + str(klib_abi()), "arch x86_64-linux", "name " + lib_name, "version " + version, "compiler " + compiler]
+    append(lines, "sha256 " + substr(digest, 0, 64))
+    append(lines, "image " + str(len(image)))
+    for e in exports:
+        append(lines, e)
+    header = join(lines, "\n") + "\nend\n"
+    out: [int] = []
+    i = 0
+    while i < len(header):
+        append(out, char_at(header, i))
+        i += 1
+    for b in image:
+        append(out, b)
+    if not write_bytes(out_path, out, false):
+        return "cannot write " + out_path
+    return ""

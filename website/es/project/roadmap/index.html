@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.2.1</span>
+  <span class="ver">v1.3.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/project/roadmap/" hreflang="en" lang="en">EN</a><a href="/fr/project/roadmap/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/project/roadmap/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -121,7 +121,7 @@
 </tr>
 <tr>
 <td>1.0.0</td>
-<td>nullable types (<code>int?</code>, <code>null</code>, <code>a ?? b</code>, <code>x == null</code>) on top of <code>Option&lt;T&gt;</code>; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.3.0" and "Later in the 1.x line"</td>
+<td>nullable types (<code>int?</code>, <code>null</code>, <code>a ?? b</code>, <code>x == null</code>) on top of <code>Option&lt;T&gt;</code>; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.4.0" and "Later in the 1.x line"</td>
 </tr>
 <tr>
 <td>1.1.0</td>
@@ -155,18 +155,27 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 - [x] Fewer default pieces: <code>base64</code>, <code>bits</code>, <code>crc32</code>, <code>csv</code>, <code>datetime</code>, <code>git</code>, <code>glob</code>, <code>hex</code>, <code>http</code>, <code>log</code>, <code>random</code>, <code>stats</code>, <code>url</code>, <code>utf8</code>, <code>uuid</code> are community pieces.
 - [ ] Still to do around konfig: the compiler's own options (<code>[build]</code>, <code>[targets]</code>) in <code>konfig.toml</code>, a <code>kite konfig</code> command to print and check the values,
   <code>konfig.toml</code> for the CI.</p>
-<h3 id="130-the-next-version">1.3.0 -- the next version</h3>
+<h3 id="130-released">1.3.0 -- released</h3>
+<ul>
+<li>[x] <code>.klib</code> libraries: <code>kite build --lib-kite</code> (<code>docs/klib.md</code>).</li>
+<li>[x] Loading them, declared in the source: <code>extern klib</code>, signatures checked when the program starts.</li>
+<li>[x] First pass of the name cleanup: the compiler's functions with 3 underscores or more were renamed.</li>
+</ul>
+<h3 id="140-the-next-version">1.4.0 -- the next version</h3>
 <p><strong>Fast and light</strong> (the language values: fast, light, easy)
 - [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
   within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
 - [ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).</p>
-<p><strong>A Kite dynamic library format</strong>
-- [ ] A <code>.klib</code> format that Kite programs load at run time: position-independent native code, an export table with the types of the functions, a version
-  and a hash; <code>kite build --lib-kite</code>, a <code>std.dynlib</code> piece (<code>lib_open</code>, <code>lib_fn</code>), type-checked at load time. Like a static library, but made for Kite.</p>
+<p><strong>Libraries, what is left</strong>
+- [ ] Still to do: check the SHA-256 at start-up, copy libraries next to the built program, <code>extern klib</code> inside a library or in several files, other
+  types than <code>int</code>/<code>float</code>/<code>bool</code>/<code>string</code>, other targets than Linux x86-64.</p>
 <p><strong>Professional piece management</strong> (what a C system gives you by default)
 - [ ] A lock file with checksums, semantic-version resolution, features, offline vendoring, pieces provided by the installation (<code>&lt;prefix&gt;/share/kite/pieces</code>)
   that every project sees by default, per-piece configuration, signed pieces and <code>kite audit</code>.</p>
 <p><strong>Easier syntax</strong>
+- [ ] Names that read simply (left: published pieces, which need new versions, the standard library and names with 1 or 2 underscores): go through the functions of the compiler, the standard library and the pieces; no name with 3 underscores or more, fewer
+  underscores elsewhere, a <code>.</code> (method or module) instead of a prefix wherever possible, long names renamed. Public names that change keep the old form
+  as an alias for one version, or <code>kite migrate</code> rewrites them.
 - [ ] A review of the surface syntax with a migration tool (<code>kite migrate</code>): inline conditions (<code>a if c else b</code>), float literals with an exponent (<code>1e-3</code>),
   shorter function and lambda forms, so that the same program is shorter to write. The old forms stay accepted.</p>
 <p><strong>Robustness and security</strong>
@@ -194,7 +203,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 - [ ] Remote registry mirror, signed pieces, <code>kite audit</code>, reproducible builds
 - [ ] More pieces: <code>regex</code>, <code>json</code> with a value tree, <code>net</code> (sockets), <code>crypto</code> (hashes, HMAC, AES), <code>compress</code>, <code>sqlite</code>, <code>tui</code>
 - [ ] The language book and the migration guide; editions and <code>kite migrate</code>; a conformance test-suite</p>
-<h3 id="small-finishing-touches-moved-to-130-unless-ticked">Small finishing touches (moved to 1.3.0 unless ticked)</h3>
+<h3 id="small-finishing-touches-moved-to-140-unless-ticked">Small finishing touches (moved to 1.4.0 unless ticked)</h3>
 <ul>
 <li>[x] <code>print(float)</code> and <code>str(float)</code> now agree (both <code>%g</code>)</li>
 <li>[x] String <code>+</code> is O(n): <code>std.strings</code> now has a string builder (<code>sb_new</code>, <code>sb_add</code>, <code>sb_str</code>, <code>sb_len</code>)</li>
@@ -230,7 +239,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <footer class="pager"><a class="prev" href="/es/reference/editors/"><small>Anterior</small>← Editores</a><a class="next" href="/es/project/changelog/"><small>Siguiente</small>Registro de cambios →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/ROADMAP.md">Editar esta página en GitHub</a></p>
 </main>
-<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#121-fixes">1.2.1 -- fixes</a></li><li class="l3"><a href="#120-released">1.2.0 -- released</a></li><li class="l3"><a href="#130-the-next-version">1.3.0 -- the next version</a></li><li class="l3"><a href="#later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</a></li><li class="l3"><a href="#small-finishing-touches-moved-to-130-unless-ticked">Small finishing touches (moved to 1.3.0 unless ticked)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
+<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#121-fixes">1.2.1 -- fixes</a></li><li class="l3"><a href="#120-released">1.2.0 -- released</a></li><li class="l3"><a href="#130-released">1.3.0 -- released</a></li><li class="l3"><a href="#140-the-next-version">1.4.0 -- the next version</a></li><li class="l3"><a href="#later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</a></li><li class="l3"><a href="#small-finishing-touches-moved-to-140-unless-ticked">Small finishing touches (moved to 1.4.0 unless ticked)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copiar", copied: "Copiado"};</script>
 <script src="/docs.js"></script>

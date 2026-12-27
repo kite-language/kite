@@ -413,7 +413,7 @@ class Desugarer:
                 return self.env.get(n)
             return ""
         if k == "Field":
-            sname = ty_struct_or_ptr(self.type_of(kids[0]))
+            sname = struct_like(self.type_of(kids[0]))
             if len(sname) == 0:
                 return ""
             return self.field_type(sname, self.ast.nodes[e].text)
@@ -439,7 +439,7 @@ class Desugarer:
 
     make class_of(self, e: int) -> string:
         t = self.type_of(e)
-        c = ty_struct_or_ptr(t)
+        c = struct_like(t)
         if len(c) > 0:
             return c
         return self.class_of_call(e)

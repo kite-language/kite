@@ -1,0 +1,21 @@
+extern klib "mathlib.klib":
+    make add(a: int, b: int) -> int
+    make half(x: float) -> float
+    make greet(name: string) -> string
+    make total(n: int) -> int
+    make is_even(n: int) -> bool
+
+make main():
+    print(mathlib.add(40, 2))
+    print(mathlib.half(5.0))
+    s = mathlib.greet("monde")
+    print(s + "!")
+    xs: [string] = []
+    i = 0
+    while i < 200:
+        if mathlib.total(1000) == 500500:
+            append(xs, mathlib.greet(str(i)))
+        i += 1
+    print(len(xs))
+    print(xs[199])
+    print(mathlib.is_even(7))

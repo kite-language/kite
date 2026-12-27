@@ -41,7 +41,7 @@ make ty_is_named(t: string) -> bool:
     return true
 
 // The struct/class name behind `t` (`Name` or `ptr<Name>`), "" otherwise.
-make ty_struct_or_ptr(t: string) -> string:
+make struct_like(t: string) -> string:
     if ty_is_named(t):
         return t
     inner = ty_ptr_inner(t)
@@ -68,7 +68,7 @@ make ty_is_tuple(t: string) -> bool:
 make ty_is_dict(t: string) -> bool:
     return len(t) >= 2 and char_at(t, 0) == 123
 
-make ty_is_scalar_name(t: string) -> bool:
+make scalar_name(t: string) -> bool:
     return t == "int" or t == "float" or t == "bool" or t == "string"
 
 // Elements of "(a, b, c)" (split at top-level commas).

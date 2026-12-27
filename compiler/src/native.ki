@@ -468,7 +468,7 @@ make float_lit_bits(text: string) -> int:
 make flit_bad(v: V) -> bool:
     return v.k == "F" and float_lit_bits(v.s) < 0
 
-make native_float_lits_ok(i: Ins) -> bool:
+make floats_ok(i: Ins) -> bool:
     op = i.op
     if op == "BinOp" or op == "CharAt" or op == "ListIndexSet" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "ListInsert" or op == "Realloc" or op == "ZeroN":
         return not (flit_bad(i.v1) or flit_bad(i.v2))
@@ -585,11 +585,13 @@ make note_reason(reasons: [string], why: string):
     append(reasons, why)
 
 // "" when the native back end can compile the program, else the reasons it cannot (separated by `; `).
-make native_supported(prog: IrProg) -> string:
+make native_supported(prog: IrProg, library: bool) -> string:
     reasons: [string] = []
-    for xn in prog.ex_names:
-        if len(rt_extern(xn)) == 0:
-            note_reason(reasons, f"the extern function `{xn}`")
+    xk = 0
+    while xk < len(prog.ex_names):
+        if len(prog.ex_libs[xk]) == 0 and len(rt_extern(prog.ex_names[xk])) == 0:
+            note_reason(reasons, f"the extern function `{prog.ex_names[xk]}`")
+        xk += 1
     sts = StrMap_int()
     for sn0 in prog.st_names:
         sts.set(sn0, 1)
@@ -622,7 +624,7 @@ make native_supported(prog: IrProg) -> string:
                 note_reason(reasons, f"function `{f.name}` takes a `{pt}`")
         for i in f.body:
             op = i.op
-            if not native_float_lits_ok(i):
+            if not floats_ok(i):
                 note_reason(reasons, f"a float literal that the native back end cannot convert exactly in `{f.name}`")
             if op == "BinOp":
                 if not native_binop_ok(i.name):
@@ -740,7 +742,7 @@ make native_supported(prog: IrProg) -> string:
                     note_reason(reasons, f"negation of a `{i.ty}`")
             else:
                 note_reason(reasons, f"the `{op}` operation in `{f.name}`")
-    if not has_main:
+    if not has_main and not library:
         note_reason(reasons, "no main function")
     return join(reasons, "; ")
 
@@ -2144,8 +2146,94 @@ make elf_image(a: Asm, meta: string) -> [int]:
     return out
 
 // Compiles `prog` to a static Linux x86-64 executable at `out_path`. `meta`: the signature record.
-make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
-    g = Gen()
+// The `.klib` file the external function `name` comes from, "" for a C function.
+make klib_of(prog: IrProg, name: string) -> string:
+    i = 0
+    while i < len(prog.ex_names):
+        if prog.ex_names[i] == name:
+            return prog.ex_libs[i]
+        i += 1
+    return ""
+
+make klib_type(t: string) -> string:
+    if t == "i64":
+        return "int"
+    if t == "f64":
+        return "float"
+    if t == "str":
+        return "string"
+    if t == "bool" or t == "void":
+        return t
+    return ""
+
+// Adds a zero-terminated text to the data and returns its offset.
+make data_text(a: Asm, text: string) -> int:
+    off = len(a.data)
+    i = 0
+    while i < len(text):
+        append(a.data, char_at(text, i))
+        i += 1
+    append(a.data, 0)
+    return off
+
+// `__klib_load`, run before `main`: maps each library once and fills the slot of every function the program calls,
+// after checking that the library exports it with the declared types.
+make emit_klib_load(g: Gen, prog: IrProg, names: [string], slots: [int]):
+    append(g.a.fn_names, "__klib_open")
+    append(g.a.fn_starts, g.a.here())
+    g.a.bytes(konfig_runtime_klib_open())
+    append(g.a.fn_names, "__klib_bind")
+    append(g.a.fn_starts, g.a.here())
+    g.a.bytes(konfig_runtime_klib_bind())
+    append(g.a.fn_names, "__klib_load")
+    append(g.a.fn_starts, g.a.here())
+    done: [string] = []
+    k = 0
+    while k < len(names):
+        lib = klib_of(prog, names[k])
+        seen_lib = false
+        for d in done:
+            if d == lib:
+                seen_lib = true
+        if not seen_lib:
+            append(done, lib)
+            g.a.lea_data(data_text(g.a, lib))
+            g.a.call("__klib_open")
+            // push rdx (image); push rax (file)
+            g.a.bytes([82, 80])
+            j = k
+            while j < len(names):
+                if klib_of(prog, names[j]) == lib:
+                    x = 0
+                    while x < len(prog.ex_names):
+                        if prog.ex_names[x] == names[j]:
+                            params: [string] = []
+                            for t in prog.ex_ptys[x].items:
+                                append(params, klib_type(t))
+                            short = substr(names[j], find(names[j], ".") + 1, len(names[j]))
+                            needle = " " + short + "(" + join(params, ",") + ")->" + klib_type(prog.ex_rets[x]) + "\n"
+                            off = data_text(g.a, needle)
+                            // mov rax,[rsp]; mov rdx,[rsp+8]
+                            g.a.bytes([72, 139, 4, 36, 72, 139, 84, 36, 8])
+                            g.a.lea_data_rcx(off)
+                            g.a.call("__klib_bind")
+                            // mov [rip + slot], rax
+                            g.a.bytes([72, 137, 5])
+                            append(g.a.data_fix_pos, g.a.here())
+                            append(g.a.data_fix_off, slots[j])
+                            g.a.u32(0)
+                        x += 1
+                j += 1
+            // add rsp, 16
+            g.a.bytes([72, 131, 196, 16])
+        k += 1
+    // ret
+    g.a.bytes([195])
+
+// Generates the machine code and data of `prog` into `g`, every internal reference resolved. All of it is relative to the
+// instruction pointer, so the result runs at any address. `library`: no `_start`, and the whole runtime is included
+// (the heap is the loader's: r15 = next free byte, r14 = end of the arena).
+make native_codegen(prog: IrProg, library: bool, g: Gen) -> bool:
     g.a = Asm()
     g.a.labels = StrMap_int()
     g.strs = StrMap_int()
@@ -2158,6 +2246,13 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
             main_returns = true
     uses_heap = false
     uses_rt = false
+    uses_klib = false
+    for lb in prog.ex_libs:
+        if len(lb) > 0:
+            uses_klib = true
+            uses_heap = true
+    if uses_klib and library:
+        return false
     for hf in prog.fns:
         for hi in hf.body:
             if hi.op == "ListInit" or hi.op == "ListAppend" or hi.op == "ToStr" or hi.op == "Substr" or hi.op == "Alloc" or hi.op == "AllocN" or hi.op == "Realloc" or hi.op == "ListInsert" or hi.op == "FnAddr" or hi.op == "MkClosure" or hi.op == "Spawn":
@@ -2173,16 +2268,21 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
             if hi.op == "ReadFile":
                 uses_heap = true
     uses_rt = uses_rt or uses_heap
-    // entry point: _start. r12 = argc, r13 = &argv[0] (kept for the whole run)
-    g.a.bytes([76, 139, 36, 36, 76, 141, 108, 36, 8])
-    if uses_heap:
-        g.a.bytes(rt_start_heap())
-    g.a.call("main")
-    if main_returns:
-        g.a.bytes([72, 137, 199])
+    if library:
+        uses_rt = true
     else:
-        g.a.bytes([49, 255])
-    g.a.bytes([184, 60, 0, 0, 0, 15, 5])
+        // entry point: _start. r12 = argc, r13 = &argv[0] (kept for the whole run)
+        g.a.bytes([76, 139, 36, 36, 76, 141, 108, 36, 8])
+        if uses_heap:
+            g.a.bytes(rt_start_heap())
+        if uses_klib:
+            g.a.call("__klib_load")
+        g.a.call("main")
+        if main_returns:
+            g.a.bytes([72, 137, 199])
+        else:
+            g.a.bytes([49, 255])
+        g.a.bytes([184, 60, 0, 0, 0, 15, 5])
     append(g.a.fn_names, "__print_int")
     append(g.a.fn_starts, g.a.here())
     g.a.bytes(rt_print_int())
@@ -2224,13 +2324,31 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
     for en in prog.ex_names:
         exs.set(en, 1)
     used_ex = StrMap_int()
+    imp_names: [string] = []
+    imp_slots: [int] = []
     for xf in prog.fns:
         for xi in xf.body:
             if xi.op == "Call" and exs.has(xi.name) and not used_ex.has(xi.name):
                 used_ex.set(xi.name, 1)
                 append(g.a.fn_names, xi.name)
                 append(g.a.fn_starts, g.a.here())
-                g.a.bytes(rt_extern(xi.name))
+                if len(klib_of(prog, xi.name)) == 0:
+                    g.a.bytes(rt_extern(xi.name))
+                else:
+                    // jmp [rip + slot]: the loader writes the address of the export into the slot
+                    slot = len(g.a.data)
+                    z = 0
+                    while z < 8:
+                        append(g.a.data, 0)
+                        z += 1
+                    g.a.bytes([255, 37])
+                    append(g.a.data_fix_pos, g.a.here())
+                    append(g.a.data_fix_off, slot)
+                    g.a.u32(0)
+                    append(imp_names, xi.name)
+                    append(imp_slots, slot)
+    if uses_klib:
+        emit_klib_load(g, prog, imp_names, imp_slots)
     for f2 in prog.fns:
         native_emit_fn(g, f2)
     // resolve jumps, calls and data references
@@ -2257,6 +2375,13 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
     while k < len(g.a.data_fix_pos):
         g.a.patch32(g.a.data_fix_pos[k], len(g.a.code) + g.a.data_fix_off[k] - g.a.data_fix_pos[k] - 4)
         k += 1
+    return true
+
+// Compiles `prog` to a static Linux x86-64 executable at `out_path`. `meta`: the signature record.
+make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
+    g = Gen()
+    if not native_codegen(prog, false, g):
+        return false
     // debugging aid: with KITE_NATIVE_MAP set, a `<output>.map` file lists "function address" for every function
     if len(sys.getenv("KITE_NATIVE_MAP")) > 0:
         ml: [string] = []
@@ -2271,12 +2396,15 @@ make native_build(prog: IrProg, out_path: string, meta: string) -> bool:
             for di in df.body:
                 append(il, "  " + di.op + " name=" + di.name + " n2=" + di.n2 + " ty=" + di.ty + " dest=" + str(di.dest) + " pos=" + str(di.pos))
         write_file(out_path + ".ir", join(il, "\n") + "\n")
-    image = elf_image(g.a, meta)
+    return write_bytes(out_path, elf_image(g.a, meta), true)
+
+// Writes raw bytes (a Kite string cannot hold a zero byte, hence the detour through base64).
+make write_bytes(out_path: string, image: [int], executable: bool) -> bool:
     tmp = out_path + ".b64"
     if not write_file(tmp, b64_of_bytes(image)):
         return false
     ok = sys.sh("base64 -d < " + sys.quote(tmp) + " > " + sys.quote(out_path)) == 0
     sys.sh("rm -f " + sys.quote(tmp))
-    if ok:
+    if ok and executable:
         sys.sh("chmod +x " + sys.quote(out_path))
     return ok

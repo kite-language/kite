@@ -1,0 +1,6 @@
+42
+2.5
+bonjour monde!
+200
+bonjour 199
+false

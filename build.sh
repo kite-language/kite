@@ -162,6 +162,21 @@ if [ "${1:-}" = "test" ]; then
       out=$("$KC" check 2>&1 || true)   # check exits 1 here, which pipefail would report
       if grep -q "error\\[$code\\]" <<<"$out"; then echo "refused $n: ok"; else echo "refused $n: FAILED"; fi
     done
+    # a Kite library: built, then loaded at another address and called (stdlib/tests/klib/check.py)
+    if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
+      kt=$(mktemp -d); cp -r "$ROOT"/stdlib/tests/klib/kite.toml "$ROOT"/stdlib/tests/klib/src "$kt"/
+      if (cd "$kt" && "$KC" build --lib-kite -q) && python3 "$ROOT"/stdlib/tests/klib/check.py "$kt"/target/debug/mathlib.klib; then
+        echo "klib library: ok"; else echo "klib library: FAILED"; fi
+      # the same library loaded by a Kite program (`extern klib`), then refused once its declared type is wrong
+      if (cd "$kt" && "$KC" build --lib-kite -q) && cp -r "$ROOT"/stdlib/tests/klib/app "$kt"/app \
+          && (cd "$kt"/app && "$KC" build -q) && cp "$kt"/target/debug/mathlib.klib "$kt"/app/target/debug/ \
+          && diff <("$kt"/app/target/debug/app) "$ROOT"/stdlib/tests/klib/app/expected.txt; then
+        echo "klib loading: ok"; else echo "klib loading: FAILED"; fi
+      if (cd "$kt"/app && sed -i 's/b: int) -> int/b: int) -> float/' src/main.ki && "$KC" build -q) \
+          && ! "$kt"/app/target/debug/app >/dev/null 2>&1; then
+        echo "klib signature mismatch refused: ok"; else echo "klib signature mismatch refused: FAILED"; fi
+      rm -rf "$kt"
+    fi
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
     printf 'use std.time\nmake main():\n    print(time.now_ms())\n' > src/main.ki

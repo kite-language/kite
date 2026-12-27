@@ -121,7 +121,7 @@ make quick_expr_type(ast: Ast, e: int, t: IrTab) -> string:
         return quick_expr_type(ast, n.kids[0], t)
     return ""
 
-make find_first_return_type(ast: Ast, b: int, t: IrTab) -> string:
+make first_ret(ast: Ast, b: int, t: IrTab) -> string:
     if b < 0:
         return ""
     sl = ast.nodes[b].kids
@@ -136,34 +136,34 @@ make find_first_return_type(ast: Ast, b: int, t: IrTab) -> string:
             else:
                 return "void"
         orif k == "If":
-            r1 = find_first_return_type(ast, kids[1], t)
+            r1 = first_ret(ast, kids[1], t)
             if len(r1) > 0:
                 return r1
             ol = ast.nodes[kids[2]].kids
             for o in ol:
-                r2 = find_first_return_type(ast, ast.nodes[o].kids[1], t)
+                r2 = first_ret(ast, ast.nodes[o].kids[1], t)
                 if len(r2) > 0:
                     return r2
-            r3 = find_first_return_type(ast, kids[3], t)
+            r3 = first_ret(ast, kids[3], t)
             if len(r3) > 0:
                 return r3
         orif k == "Until" or k == "While" or k == "ForEach":
-            r4 = find_first_return_type(ast, kids[1], t)
+            r4 = first_ret(ast, kids[1], t)
             if len(r4) > 0:
                 return r4
         orif k == "Infinit" or k == "Thread":
-            r5 = find_first_return_type(ast, kids[0], t)
+            r5 = first_ret(ast, kids[0], t)
             if len(r5) > 0:
                 return r5
         orif k == "ForRange":
-            r6 = find_first_return_type(ast, kids[2], t)
+            r6 = first_ret(ast, kids[2], t)
             if len(r6) > 0:
                 return r6
         orif k == "Try":
-            r7 = find_first_return_type(ast, kids[0], t)
+            r7 = first_ret(ast, kids[0], t)
             if len(r7) > 0:
                 return r7
-            r8 = find_first_return_type(ast, kids[2], t)
+            r8 = first_ret(ast, kids[2], t)
             if len(r8) > 0:
                 return r8
     return ""
@@ -354,8 +354,8 @@ class Lower:
             si.name = name
             si.v1 = rv.v
             self.emit(si)
-            if has_layout_of_ir_type(rv.ty):
-                self.note_layout(name, layout_of_ir_type(rv.ty))
+            if has_layout(rv.ty):
+                self.note_layout(name, layout_for(rv.ty))
             return
         if tk == "LField":
             field = tn.text
@@ -427,7 +427,7 @@ class Lower:
         pi.ty = pointee
         self.emit(pi)
 
-    make is_ptr_to_struct_local(self, e: int) -> bool:
+    make is_structptr(self, e: int) -> bool:
         if self.ast.nodes[e].kind != "Ident":
             return false
         name = self.ast.nodes[e].text
@@ -445,7 +445,7 @@ class Lower:
             return (len(n.kids) == 0 and self.t.st_idx.has(n.text)) or self.t.rl_idx.has(n.text)
         if k == "Field":
             st = self.static_ir_type(e)
-            return len(st) > 0 and has_layout_of_ir_type(st)
+            return len(st) > 0 and has_layout(st)
         if k == "Index":
             st2 = self.static_ir_type(e)
             return len(st2) > 0 and (irt_is_struct(st2) or irt_is_list(st2))
@@ -455,7 +455,7 @@ class Lower:
             lt = self.infer_local_type(n.text)
             return irt_is_list(lt) or irt_is_tuple(lt) or irt_is_struct(lt)
         if k == "Unary" and n.text == "Deref":
-            return self.is_ptr_to_struct_local(n.kids[0])
+            return self.is_structptr(n.kids[0])
         return false
 
     make note_layout(self, name: string, lay: Layout):
@@ -487,7 +487,7 @@ class Lower:
             if self.t.st_idx.has(fts[i]):
                 part = self.fresh_name("zero")
                 self.lower_struct_zero(fts[i], part)
-                rv = self.lower_expr_inner_ident(part)
+                rv = self.lower_ident(part)
                 fi = mk_ins("FieldSet")
                 fi.name = target_name
                 fi.fb.is_struct = true
@@ -744,7 +744,7 @@ class Lower:
             return ""
         return ""
 
-    make deref_if_struct_ptr(self, name: string) -> string:
+    make autoderef(self, name: string) -> string:
         if not self.local_declared(name):
             return name
         lt = self.infer_local_type(name)
@@ -771,11 +771,11 @@ class Lower:
         n = self.ast.nodes[e]
         k = n.kind
         if k == "Ident":
-            return self.deref_if_struct_ptr(n.text)
+            return self.autoderef(n.text)
         if k == "Unary" and n.text == "Deref":
             inner = n.kids[0]
-            if self.is_ptr_to_struct_local(inner):
-                return self.deref_if_struct_ptr(self.ast.nodes[inner].text)
+            if self.is_structptr(inner):
+                return self.autoderef(self.ast.nodes[inner].text)
             nm = self.fresh_name("agg")
             self.lower_aggregate_into(e, nm)
             return nm
@@ -785,13 +785,13 @@ class Lower:
             fi = mk_ins("FieldAlias")
             self.resolve_field_position(lay, n.text, fi)
             fty = self.field_type_of(fi)
-            if has_layout_of_ir_type(fty):
+            if has_layout(fty):
                 alias = self.fresh_name("fld")
                 fi.name = alias
                 fi.n2 = base_name
                 fi.ty = fty
                 self.emit(fi)
-                self.note_layout(alias, layout_of_ir_type(fty))
+                self.note_layout(alias, layout_for(fty))
                 return alias
             if irt_is_ptr(fty) and irt_is_struct(irt_ptr_inner(fty)):
                 slot = self.fresh_name("fld")
@@ -799,7 +799,7 @@ class Lower:
                 fi.n2 = base_name
                 fi.ty = fty
                 self.emit(fi)
-                return self.deref_if_struct_ptr(slot)
+                return self.autoderef(slot)
             nm2 = self.fresh_name("agg")
             self.lower_aggregate_into(e, nm2)
             return nm2
@@ -807,7 +807,7 @@ class Lower:
             iv = self.lower_position(n.kids[1])
             base_name2 = self.require_named_base(n.kids[0])
             lay2 = self.layout_of(base_name2)
-            if lay2.kind == "List" and has_layout_of_ir_type(lay2.elem):
+            if lay2.kind == "List" and has_layout(lay2.elem):
                 alias2 = self.fresh_name("elem")
                 ea = mk_ins("ListElemAlias")
                 ea.name = alias2
@@ -815,7 +815,7 @@ class Lower:
                 ea.v1 = iv.v
                 ea.ty = lay2.elem
                 self.emit(ea)
-                self.note_layout(alias2, layout_of_ir_type(lay2.elem))
+                self.note_layout(alias2, layout_for(lay2.elem))
                 return alias2
             nm3 = self.fresh_name("agg")
             self.lower_aggregate_into(e, nm3)
@@ -1090,7 +1090,7 @@ class Lower:
         if self.t.pt_idx.has(name):
             ins.n2 = join(self.t.pt_tys[self.t.pt_idx.get(name) - 1].items, ";")
 
-    make lower_expr_inner_ident(self, name: string) -> R:
+    make lower_ident(self, name: string) -> R:
         return rr(v_local(name), self.infer_local_type(name))
 
     make lower_expr_inner(self, e: int) -> R:
@@ -1140,7 +1140,7 @@ class Lower:
             self.emit(mc)
             return rr(v_temp(md), "ptr<i64>")
         if k == "EnvLoad":
-            ev = self.lower_expr_inner_ident("__env")
+            ev = self.lower_ident("__env")
             el = mk_ins("EnvLoad")
             el.v1 = ev.v
             el.pos = to_int(substr(n.text, 0, find(n.text, "|")))
@@ -1843,7 +1843,7 @@ make lower_program(ast: Ast, root: int) -> IrProg:
             continue
         if fk[3] < 0:
             continue
-        r = find_first_return_type(ast, fk[3], t)
+        r = first_ret(ast, fk[3], t)
         if len(r) > 0:
             t.sig_ret[t.sig_idx.get(ast.nodes[f].text) - 1] = r
     for f in fnn:
@@ -1874,6 +1874,11 @@ make lower_program(ast: Ast, root: int) -> IrProg:
         if not is_extern_fn2(ast, f):
             continue
         append(prog.ex_names, ast.nodes[f].text)
+        xflags = ast.nodes[ast.nodes[f].kids[2]].text
+        lib = ""
+        if contains_str(xflags, "klib:"):
+            lib = substr(xflags, find(xflags, "klib:") + 5, len(xflags))
+        append(prog.ex_libs, lib)
         append(prog.ex_ptys, t.pt_tys[t.pt_idx.get(ast.nodes[f].text) - 1])
         append(prog.ex_rets, t.sig_ret[t.sig_idx.get(ast.nodes[f].text) - 1])
     return prog

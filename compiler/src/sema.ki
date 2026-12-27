@@ -59,13 +59,13 @@ make op_symbol(op: string) -> string:
     return ">>"
 
 make is_scalar(t: string) -> bool:
-    return ty_is_scalar_name(t) or ty_is_enum(t) or ty_is_ptr(t)
+    return scalar_name(t) or ty_is_enum(t) or ty_is_ptr(t)
 
-make is_first_class_value(t: string) -> bool:
+make is_value(t: string) -> bool:
     return is_scalar(t) or t == "()"
 
 make is_returnable(t: string) -> bool:
-    return is_first_class_value(t) or ty_is_list(t) or ty_is_tuple(t) or ty_is_dict(t) or ty_is_named(t)
+    return is_value(t) or ty_is_list(t) or ty_is_tuple(t) or ty_is_dict(t) or ty_is_named(t)
 
 make is_struct_ty(t: string) -> bool:
     return ty_is_named(t)
@@ -178,7 +178,7 @@ make ty_fn_ret(t: string) -> string:
     return substr(t, fn_close(t) + 3, len(t))
 
 // Function values pass and return scalars, strings and pointers (aggregates need another calling convention).
-make fn_value_type_ok(t: string) -> bool:
+make fnval_ok(t: string) -> bool:
     return t == "int" or t == "float" or t == "bool" or t == "string" or t == "()" or ty_is_ptr(t) or starts_with(t, "@") or ty_is_fn(t)
 
 // The elements of `xs` from index `from_i` on.
@@ -1286,9 +1286,9 @@ class Sema:
         if not sig.has_ret:
             self.err("E0135", f"give `{name}` an explicit `-> Type` before using it as a value", span)
             return ""
-        ok = fn_value_type_ok(sig.ret)
+        ok = fnval_ok(sig.ret)
         for pt in sig.params:
-            if not fn_value_type_ok(pt):
+            if not fnval_ok(pt):
                 ok = false
         if not ok:
             self.err("E0131", f"`{name}` cannot be used as a value: function values take and return `int`, `float`, `bool`, `string`, pointers and enums only", span)
@@ -1348,7 +1348,7 @@ class Sema:
             if len(ty) == 0 or ty == "?":
                 self.err("E0133", f"cannot infer the type of the lambda parameter `{self.ast.nodes[pl[i]].text}`; write it like `|{self.ast.nodes[pl[i]].text}: int|`", self.ast.nodes[pl[i]].span)
                 ty = "int"
-            if not fn_value_type_ok(ty):
+            if not fnval_ok(ty):
                 self.err("E0131", f"lambda parameters can be `int`, `float`, `bool`, `string`, pointers and enums only, found `{ty_disp(ty)}`", self.ast.nodes[pl[i]].span)
             append(ptys, ty)
             i += 1
@@ -1360,7 +1360,7 @@ class Sema:
         ctypes: [string] = []
         self.collect_captures(body, pnames, cnames, ctypes)
         for ct in ctypes:
-            if not fn_value_type_ok(ct):
+            if not fnval_ok(ct):
                 self.err("E0139", f"a lambda cannot capture a value of type `{ty_disp(ct)}` yet: captured variables are `int`, `float`, `bool`, `string`, pointers, enums or functions", span)
         // check the body in a scope that holds the parameters and the captured variables
         saved_names = self.var_names
@@ -1403,7 +1403,7 @@ class Sema:
         if len(exp_ret) > 0 and exp_ret != "?" and exp_ret != "()" and bt != exp_ret and not self.is_subtype(bt, exp_ret):
             self.err("E0134", f"this lambda returns `{ty_disp(bt)}` but a `{ty_disp(exp_ret)}` is expected", self.ast.nodes[body].span)
             ret = exp_ret
-        if not fn_value_type_ok(ret):
+        if not fnval_ok(ret):
             self.err("E0131", f"a lambda can return `int`, `float`, `bool`, `string`, pointers and enums only, found `{ty_disp(ret)}`", self.ast.nodes[body].span)
         // lift: a new top-level function `lambda__N`
         lname = "lambda__" + str(self.lambda_count)
@@ -1676,7 +1676,7 @@ class Sema:
                 self.err("E0090", "`str` takes exactly 1 argument, found " + str(na), span)
             if na > 0:
                 t3 = self.check_expr(args[0])
-                if not ty_is_scalar_name(t3):
+                if not scalar_name(t3):
                     self.err("E0091", f"`str` expects an `int`, `float`, `bool` or `string`, found `{ty_disp(t3)}`", self.ast.nodes[args[0]].span)
             return "string"
         if name == "char_at":
@@ -2035,7 +2035,7 @@ make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_nam
             append(sig.params, pty)
         if fk[1] >= 0:
             rt = ast.nodes[fk[1]].text
-            if is_ext and not is_first_class_value(rt):
+            if is_ext and not is_value(rt):
                 s.perr("E0039", f"extern function `{fname}` may not return `{ty_disp(rt)}`", ast.nodes[f].span)
             sig.ret = rt
             sig.has_ret = true

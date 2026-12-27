@@ -117,13 +117,13 @@ make manifest_to_string(m: Manifest) -> string:
 
 // ---- text-preserving dependency edits ------------------------------------------------------------
 
-make is_dep_line_of(line: string, name: string) -> bool:
+make is_dep(line: string, name: string) -> bool:
     t = trim(line)
     eq = find(t, "=")
     return eq > 0 and trim(substr(t, 0, eq)) == name
 
 // Sets `name = spec` in [dependencies] (adds the section when missing), keeping everything else.
-make manifest_text_set_dep(text: string, name: string, spec: string) -> string:
+make toml_set(text: string, name: string, spec: string) -> string:
     lines = split(text, "\n")
     out: [string] = []
     in_deps = false
@@ -136,7 +136,7 @@ make manifest_text_set_dep(text: string, name: string, spec: string) -> string:
                 done = true
             in_deps = t == "[dependencies]"
             append(out, line)
-        orif in_deps and is_dep_line_of(line, name):
+        orif in_deps and is_dep(line, name):
             append(out, name + " = " + spec)
             done = true
         else:
@@ -155,7 +155,7 @@ make manifest_text_set_dep(text: string, name: string, spec: string) -> string:
             append(out, "")
     return join(out, "\n")
 
-make manifest_text_remove_dep(text: string, name: string) -> string:
+make toml_drop(text: string, name: string) -> string:
     in_deps = false
     out: [string] = []
     for line in split(text, "\n"):
@@ -163,14 +163,14 @@ make manifest_text_remove_dep(text: string, name: string) -> string:
         if starts_with(t, "["):
             in_deps = t == "[dependencies]"
             append(out, line)
-        orif in_deps and is_dep_line_of(line, name):
+        orif in_deps and is_dep(line, name):
             continue
         else:
             append(out, line)
     return join(out, "\n")
 
 // Dependencies sorted by name (BTreeMap order) -- used for the lock file.
-make manifest_sorted_dep_names(m: Manifest) -> [string]:
+make sorted_deps(m: Manifest) -> [string]:
     names: [string] = []
     for n in m.dep_names:
         append(names, n)

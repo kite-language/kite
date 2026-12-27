@@ -77,6 +77,8 @@ class IrProg:
     st_ftys: [StrL]
     fns: [IrFn]
     ex_names: [string]
+    // the `.klib` file an external function comes from, "" for a C function
+    ex_libs: [string]
     ex_ptys: [StrL]
     ex_rets: [string]
 
@@ -261,11 +263,11 @@ make layout_struct(name: string) -> Layout:
     l.name = name
     return l
 
-// `layout_of_ir_type`: Some(layout) for lists and struct references.
-make has_layout_of_ir_type(t: string) -> bool:
+// `layout_for`: Some(layout) for lists and struct references.
+make has_layout(t: string) -> bool:
     return irt_is_list(t) or irt_is_struct(t)
 
-make layout_of_ir_type(t: string) -> Layout:
+make layout_for(t: string) -> Layout:
     if irt_is_list(t):
         return layout_list(irt_list_elem(t))
     return layout_struct(t)

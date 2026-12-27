@@ -16,7 +16,7 @@
 | 0.7.0 | closures that capture variables (`base = 1000; add = |x: int| x + base`); the `?` operator on `Result` and `Option` (`x = digit(a)?`) with a new guide chapter on errors |
 | 0.8.0 | `spawn` with closures, `std.channel` (generic channels between threads); integer overflow checks in debug builds (`panic: integer overflow`, `wrapping_add/sub/mul`); explicit type arguments on piece calls (`channel.new<int>()`) |
 | 0.9.0 | the whole documentation site in English, French and Spanish (language, built-ins, pieces, targets, C interop, memory, architecture, bootstrap, editors all rewritten and translated); `panic` / `assert` report the source location; condition variables (`cond_*`) and a blocking `channel.recv` |
-| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.3.0" and "Later in the 1.x line" |
+| 1.0.0 | nullable types (`int?`, `null`, `a ?? b`, `x == null`) on top of `Option<T>`; the 0.x line is declared finished at this feature set, the remaining items are listed under "1.4.0" and "Later in the 1.x line" |
 | 1.1.0 | the native back end is the default on Linux x86-64 (no LLVM, no clang, no libc; the compiler builds itself with it), `install.sh` with a license and a component questionnaire, optimisations of the native code, CI and release notes automation |
 | 1.2.0 | `konfig.toml` (the official configuration file: compiler, projects, pieces, scripts; `std.konfig`), 15 pieces moved from the default set to the community tier |
 
@@ -44,21 +44,29 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] Still to do around konfig: the compiler's own options (`[build]`, `[targets]`) in `konfig.toml`, a `kite konfig` command to print and check the values,
   `konfig.toml` for the CI.
 
-### 1.3.0 -- the next version
+### 1.3.0 -- released
+- [x] `.klib` libraries: `kite build --lib-kite` (`docs/klib.md`).
+- [x] Loading them, declared in the source: `extern klib`, signatures checked when the program starts.
+- [x] First pass of the name cleanup: the compiler's functions with 3 underscores or more were renamed.
+
+### 1.4.0 -- the next version
 **Fast and light** (the language values: fast, light, easy)
 - [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
   within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
 - [ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).
 
-**A Kite dynamic library format**
-- [ ] A `.klib` format that Kite programs load at run time: position-independent native code, an export table with the types of the functions, a version
-  and a hash; `kite build --lib-kite`, a `std.dynlib` piece (`lib_open`, `lib_fn`), type-checked at load time. Like a static library, but made for Kite.
+**Libraries, what is left**
+- [ ] Still to do: check the SHA-256 at start-up, copy libraries next to the built program, `extern klib` inside a library or in several files, other
+  types than `int`/`float`/`bool`/`string`, other targets than Linux x86-64.
 
 **Professional piece management** (what a C system gives you by default)
 - [ ] A lock file with checksums, semantic-version resolution, features, offline vendoring, pieces provided by the installation (`<prefix>/share/kite/pieces`)
   that every project sees by default, per-piece configuration, signed pieces and `kite audit`.
 
 **Easier syntax**
+- [ ] Names that read simply (left: published pieces, which need new versions, the standard library and names with 1 or 2 underscores): go through the functions of the compiler, the standard library and the pieces; no name with 3 underscores or more, fewer
+  underscores elsewhere, a `.` (method or module) instead of a prefix wherever possible, long names renamed. Public names that change keep the old form
+  as an alias for one version, or `kite migrate` rewrites them.
 - [ ] A review of the surface syntax with a migration tool (`kite migrate`): inline conditions (`a if c else b`), float literals with an exponent (`1e-3`),
   shorter function and lambda forms, so that the same program is shorter to write. The old forms stay accepted.
 
@@ -92,7 +100,7 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] More pieces: `regex`, `json` with a value tree, `net` (sockets), `crypto` (hashes, HMAC, AES), `compress`, `sqlite`, `tui`
 - [ ] The language book and the migration guide; editions and `kite migrate`; a conformance test-suite
 
-### Small finishing touches (moved to 1.3.0 unless ticked)
+### Small finishing touches (moved to 1.4.0 unless ticked)
 - [x] `print(float)` and `str(float)` now agree (both `%g`)
 - [x] String `+` is O(n): `std.strings` now has a string builder (`sb_new`, `sb_add`, `sb_str`, `sb_len`)
 - [x] `StrMap` has no `remove` (done: `m.remove(key)`)

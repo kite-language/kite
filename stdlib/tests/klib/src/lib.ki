@@ -1,0 +1,25 @@
+make add(a: int, b: int) -> int:
+    return a + b
+
+make half(x: float) -> float:
+    return x / 2.0
+
+make greet(name: string) -> string:
+    return "bonjour " + name
+
+make _sum(xs: [int]) -> int:
+    s = 0
+    for x in xs:
+        s += x
+    return s
+
+make total(n: int) -> int:
+    xs: [int] = []
+    i = 1
+    while i <= n:
+        append(xs, i)
+        i += 1
+    return _sum(xs)
+
+make is_even(n: int) -> bool:
+    return n % 2 == 0
