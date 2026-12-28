@@ -81,6 +81,8 @@ class IrProg:
     ex_libs: [string]
     ex_ptys: [StrL]
     ex_rets: [string]
+    // functions an error can come out of
+    raisers: [string]
 
 make mk_ins(op: string) -> Ins:
     i = Ins()

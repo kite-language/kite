@@ -1,0 +1,72 @@
+class Account:
+    money: int
+
+    make take(self, n: int) -> int:
+        if n > self.money:
+            raise bank.Funds("not enough")
+        return self.money - n
+
+make bad(x: int) -> int:
+    raise math.Bad("v=" + str(x))
+
+make apply(f: fn(int) -> int, v: int) -> int:
+    r = f(v)
+    print("not here")
+    return r
+
+make main():
+    a = Account()
+    a.money = 5
+    try:
+        print(a.take(10))
+    except bank as e:
+        print(e.kind)
+    try:
+        apply(bad, 3)
+    except math as e:
+        print(e.message)
+    for i in [0, 1, 2]:
+        try:
+            try:
+                if i == 1:
+                    break
+                bad(i)
+            finally:
+                print("f1 " + str(i))
+        except math as e:
+            print("loop " + e.message)
+    try:
+        try:
+            bad(1)
+        finally:
+            try:
+                bad(2)
+            except math as e:
+                print("inside finally " + e.message)
+    except math as e:
+        print("outer " + e.message)
+    try:
+        try:
+            bad(1)
+        finally:
+            raise second.One("replaces")
+    except second:
+        print("replaced")
+    // a caught error can be kept and raised again later
+    try:
+        try:
+            bad(7)
+        except math as e:
+            raise e
+    except math as again:
+        print("again " + again.message)
+    // an error raised in `else` is not caught by the `except` blocks next to it
+    try:
+        try:
+            print("fine")
+        except:
+            print("wrong")
+        else:
+            bad(8)
+    except as e:
+        print("outside " + e.message)

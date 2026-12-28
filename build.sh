@@ -177,6 +177,17 @@ if [ "${1:-}" = "test" ]; then
         echo "klib signature mismatch refused: ok"; else echo "klib signature mismatch refused: FAILED"; fi
       rm -rf "$kt"
     fi
+    # exceptions (docs/errors.md): the same output from both back ends, each program in a project of its own
+    for t in "$ROOT"/stdlib/tests/errors/*.ki; do
+      n=$(basename "$t" .ki); et=$(mktemp -d); mkdir "$et"/src; cp "$t" "$et"/src/main.ki
+      printf '[package]\nname = "e"\nversion = "0.1.0"\n' > "$et"/kite.toml
+      for b in llvm native; do
+        [ "$b" = native ] && [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ] && continue
+        out=$(cd "$et" && rm -rf target && "$KC" build --backend "$b" -q >/dev/null 2>&1 && { ./target/debug/e 2>&1 || true; })
+        if [ "$out" = "$(cat "${t%.ki}.out")" ]; then echo "errors $n ($b): ok"; else echo "errors $n ($b): FAILED"; printf '%s\n' "$out" | head -5; fi
+      done
+      rm -rf "$et"
+    done
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
     printf 'use std.time\nmake main():\n    print(time.now_ms())\n' > src/main.ki

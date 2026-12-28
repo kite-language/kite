@@ -2,6 +2,14 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.4.0 -- errors
+
+- **`raise`, `try` / `except` / `else` / `finally`.** Errors have dotted names (`io.NotFound`) and a message; `except io` catches the whole group.
+  New diagnostics E0158 and E0159. See `docs/errors.md`. Programs without `raise` compile as before.
+- `failed`, which was parsed but never ran, now means `except`.
+- **Fixed:** the compiler could crash on a call with defaults or `*args`, found by the fuzzer.
+- **Fixed:** the prelude helpers whose name starts with `__` were matched by any empty string in a program.
+
 ## 1.3.0 -- Kite libraries
 
 - Inside the compiler, the 25 functions with 3 underscores or more have shorter names.

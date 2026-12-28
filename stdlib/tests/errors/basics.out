@@ -1,0 +1,24 @@
+in
+out
+finally deep
+2
+no error
+done
+in
+finally deep
+caught negative input
+done
+in
+out
+finally deep
+2
+words failed
+both failed
+inner finally
+db.Lost gone
+seen negative input
+again num.Negative
+9
+2000
+in
+uncaught num.Negative: negative input

@@ -1,0 +1,62 @@
+// Kite prelude: errors (`raise`, `try`, `except`). Compiled in only for programs that use them.
+
+// ---- errors (`raise`, `try`, `except`) ----
+class Exception:
+    kind: string
+    message: string
+
+// the pending error: a flag, its name and its message
+extern make kite_errflag() -> ptr<int>
+extern make kite_errkind() -> ptr<string>
+extern make kite_errmsg() -> ptr<string>
+
+make __raise(kind: string, message: string):
+    k = kite_errkind()
+    *k = kind
+    m = kite_errmsg()
+    *m = message
+    f = kite_errflag()
+    *f = 1
+
+make __pending() -> bool:
+    f = kite_errflag()
+    return *f != 0
+
+make __clear():
+    f = kite_errflag()
+    *f = 0
+
+make __kind() -> string:
+    k = kite_errkind()
+    return *k
+
+make __message() -> string:
+    m = kite_errmsg()
+    return *m
+
+make __restore(kind: string, message: string):
+    __raise(kind, message)
+
+make __take() -> Exception:
+    e = Exception()
+    e.kind = __kind()
+    e.message = __message()
+    __clear()
+    return e
+
+// `io` matches `io` and every `io.something`; `names` is a comma-separated list
+make __matches(e: Exception, names: string) -> bool:
+    start = 0
+    i = 0
+    while i <= len(names):
+        if i == len(names) or char_at(names, i) == 44:
+            name = substr(names, start, i)
+            if e.kind == name or starts_with(e.kind, name + "."):
+                return true
+            start = i + 1
+        i += 1
+    return false
+
+make __uncaught():
+    print("uncaught " + __kind() + ": " + __message())
+    exit(1)

@@ -33,6 +33,9 @@ make klib_build(prog: IrProg, names: [string], out_path: string, lib_name: strin
         found = false
         for f in prog.fns:
             if f.name == n:
+                for r in prog.raisers:
+                    if r == n:
+                        return f"`{n}` cannot be exported: an error raised in it would not reach the program; catch it inside"
                 sig = klib_signature(f)
                 if sig == "":
                     return f"`{n}` cannot be exported: only `int`, `float`, `bool` and `string` parameters and results are supported (prefix its name with `_` to keep it private)"

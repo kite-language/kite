@@ -49,7 +49,10 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [x] Loading them, declared in the source: `extern klib`, signatures checked when the program starts.
 - [x] First pass of the name cleanup: the compiler's functions with 3 underscores or more were renamed.
 
-### 1.4.0 -- the next version
+### 1.4.0 -- released
+- [x] Errors: `raise`, `try` / `except` / `else` / `finally` (`docs/errors.md`).
+
+### 1.5.0 -- the next version
 **Fast and light** (the language values: fast, light, easy)
 - [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
   within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
@@ -100,12 +103,12 @@ compiler, and the syntax and the default pieces' API are frozen.**
 - [ ] More pieces: `regex`, `json` with a value tree, `net` (sockets), `crypto` (hashes, HMAC, AES), `compress`, `sqlite`, `tui`
 - [ ] The language book and the migration guide; editions and `kite migrate`; a conformance test-suite
 
-### Small finishing touches (moved to 1.4.0 unless ticked)
+### Small finishing touches (moved to 1.5.0 unless ticked)
 - [x] `print(float)` and `str(float)` now agree (both `%g`)
 - [x] String `+` is O(n): `std.strings` now has a string builder (`sb_new`, `sb_add`, `sb_str`, `sb_len`)
 - [x] `StrMap` has no `remove` (done: `m.remove(key)`)
 - [x] `read_file` returns "" on error: new piece `std.fsx` has `fs_read_checked(path) -> Result<string, string>`
-- [ ] `try` / `failed` blocks are parsed but `failed` never runs
+- [x] `try` / `failed` blocks are parsed but `failed` never runs (1.4.0)
 - [ ] Variables are function-scoped and keep one type; empty list literals need a type
 - [ ] Diagnostics are plain text: add colour and underlined spans (colour done: `NO_COLOR`, `KITE_COLOR`; multi-line spans still to do)
 - [ ] `kite fmt` only fixes whitespace; `kite doc` is markdown only; `kite bench` uses integer microseconds

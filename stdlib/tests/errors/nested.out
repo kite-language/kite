@@ -1,0 +1,11 @@
+bank.Funds
+v=3
+f1 0
+loop v=0
+f1 1
+inside finally v=2
+outer v=1
+replaced
+again v=7
+fine
+outside v=8

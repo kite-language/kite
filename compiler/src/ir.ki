@@ -22,6 +22,7 @@ class IrTab:
     rl_lays: [Layout]
     pt_idx: StrMap_int
     pt_tys: [StrL]
+    raisers: StrMap_int
 
 make rr(v: V, ty: string) -> R:
     r = R()
@@ -66,7 +67,7 @@ make stmt_rebinds(ast: Ast, s: int, name: string) -> bool:
     if k == "ForEach":
         return block_rebinds_in(ast, kids[1], name)
     if k == "Try":
-        return block_rebinds_in(ast, kids[0], name) or block_rebinds_in(ast, kids[1], name) or block_rebinds_in(ast, kids[2], name)
+        return block_rebinds_in(ast, kids[0], name) or block_rebinds_in(ast, kids[1], name) or block_rebinds_in(ast, kids[2], name) or block_rebinds_in(ast, kids[3], name)
     return false
 
 // Port of `quick_expr_type`: "" for None.
@@ -206,9 +207,112 @@ class Lower:
     sret: string
     cur_ret: string
     finally_stack: [int]
+    // enclosing `except` blocks: their label and how many `finally` were pending around them
+    catch_labels: [string]
+    catch_depths: [int]
+    fn_name: string
 
+    // Every call that can raise is followed by a test of the pending error.
     make emit(self, i: Ins):
         append(self.body, i)
+        op = i.op
+        if op == "CallInd":
+            if len(self.t.raisers.keys) > 0:
+                self.check_error()
+        orif op == "Call":
+            if self.t.raisers.has(i.name):
+                self.check_error()
+        orif op == "CallAgg":
+            // here `name` is the destination, the function is in `n2`
+            if self.t.raisers.has(i.n2):
+                self.check_error()
+
+    make check_error(self):
+        t = self.fresh_temp()
+        c = mk_ins("Call")
+        c.name = "__" + "pending"
+        c.dest = t
+        c.ty = "bool"
+        append(self.body, c)
+        bad = self.fresh_label("raise")
+        fine = self.fresh_label("noraise")
+        self.branch(v_temp(t), bad, fine)
+        self.label(bad)
+        self.unwind()
+        self.label(fine)
+
+    // Leaves for the nearest `except`, or for the caller; the `finally` blocks on the way run with no error pending.
+    make unwind(self):
+        top = len(self.catch_labels) - 1
+        depth = 0
+        if top >= 0:
+            depth = self.catch_depths[top]
+        if len(self.finally_stack) > depth:
+            kn = self.text_call("__" + "kind")
+            mn = self.text_call("__" + "message")
+            self.void_call("__" + "clear")
+            if self.replay_finally_from(depth):
+                return
+            back = mk_ins("Call")
+            back.name = "__" + "restore"
+            append(back.vals, self.load_str(kn))
+            append(back.vals, self.load_str(mn))
+            back.ty = "void"
+            append(back.argtys, "str")
+            append(back.argtys, "str")
+            back.dest = -1
+            append(self.body, back)
+        if top >= 0:
+            self.jump(self.catch_labels[top])
+            return
+        if self.fn_name == "main":
+            self.void_call("__" + "uncaught")
+            self.emit(mk_ins("Return"))
+            return
+        r = mk_ins("Return")
+        if self.cur_ret != "void" and len(self.sret) == 0:
+            // the caller looks at the error before the result, any value will do
+            zero = self.fresh_name("noresult")
+            self.alloca(zero, self.cur_ret)
+            t = self.fresh_temp()
+            ld = mk_ins("Load")
+            ld.dest = t
+            ld.name = zero
+            ld.ty = self.cur_ret
+            self.emit(ld)
+            r.v1 = v_temp(t)
+            r.ty = self.cur_ret
+            r.flag = true
+        self.emit(r)
+
+    make void_call(self, name: string):
+        c = mk_ins("Call")
+        c.name = name
+        c.ty = "void"
+        c.dest = -1
+        append(self.body, c)
+
+    // Calls a function returning a string and keeps the result in a new local, whose name is returned.
+    make text_call(self, name: string) -> string:
+        t = self.fresh_temp()
+        c = mk_ins("Call")
+        c.name = name
+        c.dest = t
+        c.ty = "str"
+        append(self.body, c)
+        slot = self.fresh_name("err")
+        self.alloca(slot, "str")
+        self.store(slot, v_temp(t))
+        return slot
+
+    make load_str(self, slot: string) -> V:
+        t = self.fresh_temp()
+        ld = mk_ins("Load")
+        ld.dest = t
+        ld.name = slot
+        ld.ty = "str"
+        append(self.body, ld)
+        return v_temp(t)
 
     make fresh_temp(self) -> int:
         t = self.next_temp
@@ -252,7 +356,18 @@ class Lower:
         while len(self.finally_stack) > from_depth and not left:
             blk = pop(self.finally_stack)
             append(replayed, blk)
+            // an error raised by this block goes to an `except` around it, not to one inside it
+            hidden_l: [string] = []
+            hidden_d: [int] = []
+            while len(self.catch_depths) > 0 and self.catch_depths[len(self.catch_depths) - 1] > len(self.finally_stack):
+                append(hidden_l, pop(self.catch_labels))
+                append(hidden_d, pop(self.catch_depths))
             self.lower_block(blk)
+            h = len(hidden_l) - 1
+            while h >= 0:
+                append(self.catch_labels, hidden_l[h])
+                append(self.catch_depths, hidden_d[h])
+                h -= 1
             left = self.is_terminated()
         k = len(replayed) - 1
         while k >= 0:
@@ -321,16 +436,37 @@ class Lower:
         orif k == "ForEach":
             self.lower_for_each(n.text, kids[0], kids[1])
         orif k == "Try":
-            if kids[2] >= 0:
-                append(self.finally_stack, kids[2])
-                self.lower_block(kids[0])
-                pop(self.finally_stack)
-                if not self.is_terminated():
-                    self.lower_block(kids[2])
-            else:
-                self.lower_block(kids[0])
+            self.lower_try(kids[0], kids[1], kids[2], kids[3])
         orif k == "Thread":
             self.lower_block(kids[0])
+
+    make lower_try(self, body: int, handler: int, fin: int, other: int):
+        if fin >= 0:
+            append(self.finally_stack, fin)
+        if handler < 0:
+            self.lower_block(body)
+        else:
+            hl = self.fresh_label("except")
+            done = self.fresh_label("except.end")
+            append(self.catch_labels, hl)
+            append(self.catch_depths, len(self.finally_stack))
+            self.lower_block(body)
+            pop(self.catch_labels)
+            pop(self.catch_depths)
+            if not self.is_terminated():
+                if other >= 0:
+                    self.lower_block(other)
+                if not self.is_terminated():
+                    self.jump(done)
+            self.label(hl)
+            self.lower_block(handler)
+            if not self.is_terminated():
+                self.jump(done)
+            self.label(done)
+        if fin >= 0:
+            pop(self.finally_stack)
+            if not self.is_terminated():
+                self.lower_block(fin)
 
     make lower_assign(self, target: int, ann: string, value: int):
         tn = self.ast.nodes[target]
@@ -1745,6 +1881,7 @@ make lower_function(ast: Ast, f: int, t: IrTab) -> IrFn:
         fn.has_sret = true
         fn.sret = ret_ty
     lw.cur_ret = ret_ty
+    lw.fn_name = fname
     pl = ast.nodes[fk[0]].kids
     for p in pl:
         pname = ast.nodes[p].text
@@ -1791,6 +1928,37 @@ make lower_function(ast: Ast, f: int, t: IrTab) -> IrFn:
         fn.ret = "void"
     fn.body = lw.body
     return fn
+
+// True when the tree at `id` calls a function of `set`, or calls through a value.
+make calls_into(ast: Ast, id: int, set: StrMap_int) -> bool:
+    if id < 0:
+        return false
+    n = ast.nodes[id]
+    if n.kind == "CallFn" or (n.kind == "Call" and set.has(n.text)):
+        return true
+    for k in n.kids:
+        if calls_into(ast, k, set):
+            return true
+    return false
+
+// The functions an error can come out of: `__raise` and, step by step, everything that calls one of them.
+make find_raisers(ast: Ast, fnn: [int]) -> StrMap_int:
+    set = StrMap_int()
+    for f in fnn:
+        if ast.nodes[f].text == "__" + "raise":
+            set.set("__" + "raise", 1)
+    if not set.has("__" + "raise"):
+        return set
+    more = true
+    while more:
+        more = false
+        for f in fnn:
+            name = ast.nodes[f].text
+            if not set.has(name) and name != "__" + "restore" and ast.nodes[f].kids[3] >= 0:
+                if calls_into(ast, ast.nodes[f].kids[3], set):
+                    set.set(name, 1)
+                    more = true
+    return set
 
 make lower_program(ast: Ast, root: int) -> IrProg:
     t = IrTab()
@@ -1866,6 +2034,9 @@ make lower_program(ast: Ast, root: int) -> IrProg:
         else:
             append(t.pt_tys, pts)
             t.pt_idx.set(nm, len(t.pt_tys))
+    t.raisers = find_raisers(ast, fnn)
+    for n in t.raisers.keys:
+        append(prog.raisers, n)
     for f in fnn:
         if is_extern_fn2(ast, f):
             continue

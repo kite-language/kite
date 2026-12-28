@@ -403,7 +403,9 @@ class Sema:
             return true
         if k == "ExprStmt":
             self.check_expr(kids[0])
-            return true
+            // `raise` never comes back
+            called = self.ast.nodes[kids[0]]
+            return not (called.kind == "Call" and called.text == "__" + "raise")
         if k == "Return":
             self.check_return(kids[0], span)
             return false
@@ -476,12 +478,16 @@ class Sema:
             tfalls = self.check_block(kids[0])
             if kids[1] >= 0:
                 self.push_scope()
-                if len(n.text) > 0:
-                    self.declare_local(n.text, "string", n.span)
-                self.check_block(kids[1])
+                hfalls = self.check_block(kids[1])
                 self.pop_scope()
+                if kids[3] >= 0 and tfalls:
+                    tfalls = self.check_block(kids[3])
+                orif kids[3] >= 0:
+                    self.check_block(kids[3])
+                tfalls = tfalls or hfalls
             if kids[2] >= 0:
-                self.check_block(kids[2])
+                ffalls = self.check_block(kids[2])
+                tfalls = tfalls and ffalls
             return tfalls
         // Thread
         self.check_block(kids[0])
@@ -1881,6 +1887,7 @@ make fix_block_types(ast: Ast, b: int, enum_idx: StrMap_int) -> int:
             fix_block_types(ast, kids[0], enum_idx)
             fix_block_types(ast, kids[1], enum_idx)
             fix_block_types(ast, kids[2], enum_idx)
+            fix_block_types(ast, kids[3], enum_idx)
     return 0
 
 // Analyzes the desugared program in place. Diagnostics (analysis first, then the declaration

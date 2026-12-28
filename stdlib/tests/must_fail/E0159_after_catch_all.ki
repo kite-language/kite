@@ -1,0 +1,7 @@
+make main():
+    try:
+        print(1)
+    except:
+        print(2)
+    except io:
+        print(3)

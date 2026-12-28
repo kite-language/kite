@@ -1215,7 +1215,19 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
             for t2 in prog.ex_ptys[k].items:
                 append(ps, llvm_type(t2))
             if not (win and prog.ex_names[k] == "timespec_get"):
-                mod.w("declare " + llvm_type(prog.ex_rets[k]) + " @" + prog.ex_names[k] + "(" + join(ps, ", ") + ")")
+                if starts_with(prog.ex_names[k], "kite_err"):
+                    // the pending error is kept by the program itself, one per thread
+                    held = "i8*"
+                    empty = "null"
+                    if prog.ex_names[k] == "kite_errflag":
+                        held = "i64"
+                        empty = "0"
+                    mod.w("@" + prog.ex_names[k] + ".value = internal thread_local global " + held + " " + empty)
+                    mod.w("define internal " + held + "* @" + prog.ex_names[k] + "() {")
+                    mod.w("  ret " + held + "* @" + prog.ex_names[k] + ".value")
+                    mod.w("}")
+                else:
+                    mod.w("declare " + llvm_type(prog.ex_rets[k]) + " @" + prog.ex_names[k] + "(" + join(ps, ", ") + ")")
             k += 1
         mod.w("")
     mod.w(global_string("@.fmt.int", "%lld\\0A\\00"))

@@ -1,0 +1,91 @@
+make parse(x: int) -> int:
+    if x < 0:
+        raise num.Negative("negative input")
+    if x == 0:
+        raise io.Empty
+    return x * 2
+
+make twice(x: int) -> int:
+    print("in")
+    v = parse(x)
+    print("out")
+    return v
+
+make deep(x: int) -> string:
+    try:
+        return str(twice(x))
+    except io as e:
+        return "io:" + e.kind
+    finally:
+        print("finally deep")
+
+make words(x: int) -> [string]:
+    parse(x)
+    return ["a", "b"]
+
+make both(a: int, b: int) -> bool:
+    return parse(a) > 0 and parse(b) > 0
+
+make nested():
+    try:
+        try:
+            raise db.Lost("gone")
+        except num:
+            print("wrong")
+        finally:
+            print("inner finally")
+    except db, io as e:
+        print(e.kind + " " + e.message)
+
+make again():
+    try:
+        try:
+            parse(-1)
+        except num as e:
+            print("seen " + e.message)
+            raise
+    except as e:
+        print("again " + e.kind)
+
+make swallow() -> int:
+    try:
+        parse(-1)
+    finally:
+        return 9
+
+make main():
+    for x in [1, -1]:
+        try:
+            print(deep(x))
+        except num.Negative as e:
+            print("caught " + e.message)
+        else:
+            print("no error")
+        finally:
+            print("done")
+    print(deep(1))
+    try:
+        ws = words(-2)
+        print("unreachable")
+    except:
+        print("words failed")
+    try:
+        print(both(1, -1))
+    except num:
+        print("both failed")
+    nested()
+    again()
+    print(swallow())
+    i = 0
+    n = 0
+    while i < 1000:
+        i += 1
+        try:
+            n += parse(i % 2)
+        except io:
+            continue
+        finally:
+            n += 1
+    print(n)
+    print(twice(-5))
+    print("never")

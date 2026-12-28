@@ -16,6 +16,9 @@ class Parser:
     klib_file: string
     klib_space: string
     klib_names: [string]
+    // the variable holding the error of the `except` block being parsed (for a bare `raise`), and a counter for its names
+    caught: string
+    catches: int
 
     make init(self, toks: [Token]):
         self.toks = toks
@@ -806,6 +809,10 @@ class Parser:
             return self.parse_for()
         if k == "Try":
             return self.parse_try()
+        if k == "Identifier" and self.ttext(self.cur()) == "raise":
+            nk = self.peek_at(1)
+            if nk == "Newline" or nk == "Identifier":
+                return self.parse_raise()
         if k == "Thread":
             return self.parse_body_stmt("Thread")
         if k == "Identifier" and self.ttext(self.cur()) == "const" and self.peek_at(1) == "Identifier":
@@ -1241,19 +1248,21 @@ class Parser:
         if try_b < 0:
             return -1
         span = span_to(start, self.ast.span_of(try_b))
-        failed_var = ""
-        failed_b = -1
-        if self.at("Failed"):
+        handler = -1
+        if self.at("Failed") or self.word_is("except"):
+            handler = self.parse_handlers(start)
+            if handler < 0:
+                return -1
+            span = span_to(span, self.ast.span_of(handler))
+        else_b = -1
+        if handler >= 0 and self.at("Else"):
             self.advance()
-            if self.at("Identifier"):
-                t = self.expect_identifier()
-                failed_var = self.ttext(t)
             if self.expect("Colon") < 0:
                 return -1
-            failed_b = self.parse_block()
-            if failed_b < 0:
+            else_b = self.parse_block()
+            if else_b < 0:
                 return -1
-            span = span_to(span, self.ast.span_of(failed_b))
+            span = span_to(span, self.ast.span_of(else_b))
         finally_b = -1
         if self.at("Finally"):
             self.advance()
@@ -1263,7 +1272,135 @@ class Parser:
             if finally_b < 0:
                 return -1
             span = span_to(span, self.ast.span_of(finally_b))
-        return self.ast.add3("Try", failed_var, span, try_b, failed_b, finally_b)
+        kids: [int] = [try_b, handler, finally_b, else_b]
+        return self.ast.addl("Try", "", span, kids)
+
+    make word_is(self, word: string) -> bool:
+        return self.at("Identifier") and self.ttext(self.cur()) == word
+
+    make call_node(self, name: string, args: [int], span: Span) -> int:
+        return self.ast.addl("Call", name, span, args)
+
+    make caught_field(self, var: string, field: string, span: Span) -> int:
+        return self.ast.add1("Field", field, span, self.ast.add0("Ident", var, span))
+
+    make raise_stmt(self, kind: int, message: int, span: Span) -> int:
+        args: [int] = [kind, message]
+        e = self.call_node("__" + "raise", args, span)
+        return self.ast.add1("ExprStmt", "", span, e)
+
+    make assign_stmt(self, name: string, value: int, span: Span) -> int:
+        target = self.ast.add0("LIdent", name, span)
+        return self.ast.add3("Assign", "", span, target, -1, value)
+
+    // `raise io.NotFound("message")`, `raise e` (an error already caught) or a bare `raise` inside `except`.
+    make parse_raise(self) -> int:
+        start = self.tspan(self.advance())
+        if self.at("Newline"):
+            self.advance()
+            if self.caught == "":
+                self.diags.add("E0158", "a bare `raise` is only allowed inside an `except` block", start)
+                return -1
+            return self.raise_stmt(self.caught_field(self.caught, "kind", start), self.caught_field(self.caught, "message", start), start)
+        kind = self.ttext(self.advance())
+        dotted = false
+        while self.at("Dot"):
+            self.advance()
+            dotted = true
+            part = self.expect_identifier()
+            if part < 0:
+                return -1
+            kind = kind + "." + self.ttext(part)
+        message = self.ast.add0("Str", "", start)
+        if self.at("Newline") and not dotted:
+            self.advance()
+            return self.raise_stmt(self.caught_field(kind, "kind", start), self.caught_field(kind, "message", start), start)
+        if self.at("LParen"):
+            self.advance()
+            if not self.at("RParen"):
+                message = self.parse_expr()
+                if message < 0:
+                    return -1
+            if self.expect("RParen") < 0:
+                return -1
+        if self.expect("Newline") < 0:
+            return -1
+        return self.raise_stmt(self.ast.add0("Str", kind, start), message, start)
+
+    // The `except` blocks of one `try`, as ordinary statements: take the error, then an if/orif chain on its name; an
+    // error no block names is raised again.
+    make parse_handlers(self, start: Span) -> int:
+        var = "__caught" + str(self.catches)
+        self.catches += 1
+        conds: [int] = []
+        bodies: [int] = []
+        all_body = -1
+        while self.at("Failed") or self.word_is("except"):
+            where = self.tspan(self.advance())
+            if all_body >= 0:
+                self.diags.add("E0159", "an `except` that catches everything must come last", where)
+                return -1
+            names = ""
+            alias = ""
+            legacy = false
+            if self.at("Identifier") and self.ttext(self.cur()) != "as":
+                names = self.ttext(self.advance())
+                while self.at("Dot") or self.at("Comma"):
+                    sep = ","
+                    if self.at("Dot"):
+                        sep = "."
+                    self.advance()
+                    part = self.expect_identifier()
+                    if part < 0:
+                        return -1
+                    names = names + sep + self.ttext(part)
+            if self.word_is("as") or self.at("As"):
+                self.advance()
+                nt = self.expect_identifier()
+                if nt < 0:
+                    return -1
+                alias = self.ttext(nt)
+            if self.expect("Colon") < 0:
+                return -1
+            outer = self.caught
+            self.caught = var
+            body = self.parse_block()
+            self.caught = outer
+            if body < 0:
+                return -1
+            if len(alias) > 0:
+                stmts: [int] = [self.assign_stmt(alias, self.ast.add0("Ident", var, where), where)]
+                for st in self.ast.nodes[body].kids:
+                    append(stmts, st)
+                body = self.ast.addl("Block", "", where, stmts)
+            if len(names) == 0:
+                all_body = body
+            else:
+                args: [int] = [self.ast.add0("Ident", var, where), self.ast.add0("Str", names, where)]
+                append(conds, self.call_node("__" + "matches", args, where))
+                append(bodies, body)
+        if all_body < 0:
+            again = self.raise_stmt(self.caught_field(var, "kind", start), self.caught_field(var, "message", start), start)
+            only: [int] = [again]
+            all_body = self.ast.addl("Block", "", start, only)
+        none: [int] = []
+        take = self.assign_stmt(var, self.call_node("__" + "take", none, start), start)
+        chain = all_body
+        if len(conds) > 0:
+            orifs: [int] = []
+            i = 1
+            while i < len(conds):
+                append(orifs, self.ast.add2("Orif", "", start, conds[i], bodies[i]))
+                i += 1
+            ol = self.ast.addl("List", "", start, orifs)
+            chain = self.ast.add4("If", "", start, conds[0], bodies[0], ol, all_body)
+        parts: [int] = [take]
+        if len(conds) > 0:
+            append(parts, chain)
+        else:
+            for st in self.ast.nodes[chain].kids:
+                append(parts, st)
+        return self.ast.addl("Block", "", start, parts)
 
     // ---- f-strings --------------------------------------------------------------
     // f"a {x} b"  ->  "a " + str(x) + " b"

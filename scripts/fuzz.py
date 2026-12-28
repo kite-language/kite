@@ -20,7 +20,7 @@ TOKENS = ["(", ")", "[", "]", ":", ",", ".", "=", "==", "+", "-", "*", "/", "%",
 
 def corpus():
     out = []
-    for d in ("examples", "stdlib/tests/native", "stdlib/tests/lang_test", "stdlib/tests/konfig_project/src", "stdlib/tests/fuzz_regressions"):
+    for d in ("examples", "stdlib/tests/native", "stdlib/tests/lang_test", "stdlib/tests/konfig_project/src", "stdlib/tests/fuzz_regressions", "stdlib/tests/errors"):
         p = os.path.join(ROOT, d)
         for dp, _, fs in os.walk(p):
             for f in fs:
