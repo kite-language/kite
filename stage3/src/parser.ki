@@ -12,6 +12,13 @@ class Parser:
     diags: Diags
     ast: Ast
     pending_fns: [int]
+    // `extern klib "file":` -- the file and namespace of the block being parsed, and every declared `space.name`
+    klib_file: string
+    klib_space: string
+    klib_names: [string]
+    // the variable holding the error of the `except` block being parsed (for a bare `raise`), and a counter for its names
+    caught: string
+    catches: int
 
     make init(self, toks: [Token]):
         self.toks = toks
@@ -39,6 +46,9 @@ class Parser:
 
     make tspan(self, t: int) -> Span:
         return self.toks[t].span
+
+    make token_text_at(self, off: int) -> string:
+        return self.toks[self.idx(off)].text
 
     make ttext(self, t: int) -> string:
         return self.toks[t].text
@@ -102,11 +112,11 @@ class Parser:
         while self.at("Newline"):
             self.advance()
 
-    make synchronize_to_top_level(self):
+    make skip_item(self):
         while not self.at("Eof") and not self.at("Make") and not self.at("Async") and not self.at("Extern") and not self.at("Type") and not self.at("Enum") and not self.at("Use") and not self.at("From"):
             self.advance()
 
-    make synchronize_to_next_stmt(self):
+    make skip_stmt(self):
         while not self.at("Eof") and not self.at("Newline") and not self.at("Dedent"):
             self.advance()
         if self.at("Newline"):
@@ -167,6 +177,8 @@ class Parser:
                 else:
                     append(functions, r)
                     item = r
+            orif k == "Extern" and self.peek_at(1) == "Identifier" and self.token_text_at(1) == "klib":
+                ok = self.parse_klib_block(functions)
             orif k == "Async" or k == "Make" or k == "Extern":
                 r = self.parse_function()
                 if r < 0:
@@ -180,10 +192,11 @@ class Parser:
             if ok and pubflag and item >= 0:
                 append(self.ast.pubs, self.ast.nodes[item].text)
             if not ok:
-                self.synchronize_to_top_level()
+                self.skip_item()
             self.skip_blank_newlines()
         if self.diags.had_errors():
             return -1
+        self.qualify_klib_calls()
         a = self.ast.addl("List", "", start, imports)
         b = self.ast.addl("List", "", start, structs)
         c = self.ast.addl("List", "", start, enums)
@@ -572,8 +585,59 @@ class Parser:
         pl = self.ast.addl("List", "", start, none)
         return self.ast.add4("Function", name, start, pl, ret, fl, body)
 
+    // `extern klib "libs/mathlib.klib":` followed by signatures: each one is the external function `mathlib.name`.
+    make parse_klib_block(self, functions: [int]) -> bool:
+        self.advance()
+        self.advance()
+        where = self.peek_span()
+        if not self.at("StringLiteral"):
+            self.diags.add("E0010", "expected the path of a `.klib` file after `extern klib`", where)
+            return false
+        file = self.ttext(self.advance())
+        space = klib_space_of(file)
+        if space == "":
+            self.diags.add("E0156", f"`{file}` cannot name a module: the file must be `<name>.klib`, its name made of letters, digits and `_`", where)
+            return false
+        if self.expect("Colon") < 0 or self.expect("Newline") < 0 or self.expect("Indent") < 0:
+            return false
+        self.klib_file = file
+        self.klib_space = space
+        while not self.at("Dedent") and not self.at("Eof"):
+            if self.at("Newline"):
+                self.advance()
+                continue
+            f = self.parse_function()
+            if f < 0:
+                self.klib_file = ""
+                return false
+            append(functions, f)
+        self.klib_file = ""
+        return self.expect("Dedent") >= 0
+
+    // `space.name(args)` calls the function declared as `name` in the klib block of `space`.
+    make qualify_klib_calls(self):
+        if len(self.klib_names) == 0:
+            return
+        i = 0
+        while i < len(self.ast.nodes):
+            if self.ast.nodes[i].kind == "MethodCall":
+                kids = self.ast.nodes[i].kids
+                if len(kids) > 0 and self.ast.nodes[kids[0]].kind == "Ident":
+                    full = self.ast.nodes[kids[0]].text + "." + self.ast.nodes[i].text
+                    for known in self.klib_names:
+                        if known == full:
+                            args: [int] = []
+                            j = 1
+                            while j < len(kids):
+                                append(args, kids[j])
+                                j += 1
+                            self.ast.nodes[i].kind = "Call"
+                            self.ast.nodes[i].text = full
+                            self.ast.nodes[i].kids = args
+            i += 1
+
     make parse_function(self) -> int:
-        is_extern = false
+        is_extern = len(self.klib_file) > 0
         is_async = false
         if self.at("Extern"):
             self.advance()
@@ -668,6 +732,20 @@ class Parser:
             flags = flags + "generic:" + tparams
         fl2 = self.ast.add0("Flags", flags, start)
         pl = self.ast.addl("List", "", start, params)
+        if len(self.klib_file) > 0:
+            // only values that have the same meaning on both sides may cross
+            for p in params:
+                pty = self.ast.nodes[self.ast.nodes[p].kids[0]].text
+                if not klib_scalar(pty):
+                    self.diags.add("E0157", f"a klib function cannot take `{pty}`: only `int`, `float`, `bool` and `string`", self.ast.nodes[p].span)
+                    return -1
+            if ret >= 0 and not klib_scalar(self.ast.nodes[ret].text):
+                self.diags.add("E0157", f"a klib function cannot return `{self.ast.nodes[ret].text}`: only `int`, `float`, `bool` and `string`", start)
+                return -1
+            name = self.klib_space + "." + name
+            append(self.klib_names, name)
+            flags = "extern klib:" + self.klib_file
+            fl2 = self.ast.add0("Flags", flags, start)
         if is_extern:
             et = self.expect("Newline")
             if et < 0:
@@ -694,7 +772,7 @@ class Parser:
                 continue
             s = self.parse_statement()
             if s < 0:
-                self.synchronize_to_next_stmt()
+                self.skip_stmt()
             else:
                 append(stmts, s)
         et = self.expect("Dedent")
@@ -731,6 +809,10 @@ class Parser:
             return self.parse_for()
         if k == "Try":
             return self.parse_try()
+        if k == "Identifier" and self.ttext(self.cur()) == "raise":
+            nk = self.peek_at(1)
+            if nk == "Newline" or nk == "Identifier":
+                return self.parse_raise()
         if k == "Thread":
             return self.parse_body_stmt("Thread")
         if k == "Identifier" and self.ttext(self.cur()) == "const" and self.peek_at(1) == "Identifier":
@@ -740,7 +822,7 @@ class Parser:
         if k == "Identifier" and self.looks_like_assignment():
             return self.parse_assign()
         if k == "Star" or k == "LParen":
-            return self.parse_expr_led_statement()
+            return self.parse_exprstmt()
         e = self.parse_expr()
         if e < 0:
             return -1
@@ -841,7 +923,7 @@ class Parser:
             return self.ast.add2("Index", "", sp, self.ast.kid(lv, 0), self.ast.kid(lv, 1))
         return self.ast.add1("Unary", "Deref", sp, self.ast.kid(lv, 0))
 
-    make parse_expr_led_statement(self) -> int:
+    make parse_exprstmt(self) -> int:
         start_span = self.peek_span()
         target = self.parse_unary()
         if target < 0:
@@ -1166,19 +1248,21 @@ class Parser:
         if try_b < 0:
             return -1
         span = span_to(start, self.ast.span_of(try_b))
-        failed_var = ""
-        failed_b = -1
-        if self.at("Failed"):
+        handler = -1
+        if self.at("Failed") or self.word_is("except"):
+            handler = self.parse_handlers(start)
+            if handler < 0:
+                return -1
+            span = span_to(span, self.ast.span_of(handler))
+        else_b = -1
+        if handler >= 0 and self.at("Else"):
             self.advance()
-            if self.at("Identifier"):
-                t = self.expect_identifier()
-                failed_var = self.ttext(t)
             if self.expect("Colon") < 0:
                 return -1
-            failed_b = self.parse_block()
-            if failed_b < 0:
+            else_b = self.parse_block()
+            if else_b < 0:
                 return -1
-            span = span_to(span, self.ast.span_of(failed_b))
+            span = span_to(span, self.ast.span_of(else_b))
         finally_b = -1
         if self.at("Finally"):
             self.advance()
@@ -1188,7 +1272,135 @@ class Parser:
             if finally_b < 0:
                 return -1
             span = span_to(span, self.ast.span_of(finally_b))
-        return self.ast.add3("Try", failed_var, span, try_b, failed_b, finally_b)
+        kids: [int] = [try_b, handler, finally_b, else_b]
+        return self.ast.addl("Try", "", span, kids)
+
+    make word_is(self, word: string) -> bool:
+        return self.at("Identifier") and self.ttext(self.cur()) == word
+
+    make call_node(self, name: string, args: [int], span: Span) -> int:
+        return self.ast.addl("Call", name, span, args)
+
+    make caught_field(self, var: string, field: string, span: Span) -> int:
+        return self.ast.add1("Field", field, span, self.ast.add0("Ident", var, span))
+
+    make raise_stmt(self, kind: int, message: int, span: Span) -> int:
+        args: [int] = [kind, message]
+        e = self.call_node("__" + "raise", args, span)
+        return self.ast.add1("ExprStmt", "", span, e)
+
+    make assign_stmt(self, name: string, value: int, span: Span) -> int:
+        target = self.ast.add0("LIdent", name, span)
+        return self.ast.add3("Assign", "", span, target, -1, value)
+
+    // `raise io.NotFound("message")`, `raise e` (an error already caught) or a bare `raise` inside `except`.
+    make parse_raise(self) -> int:
+        start = self.tspan(self.advance())
+        if self.at("Newline"):
+            self.advance()
+            if self.caught == "":
+                self.diags.add("E0158", "a bare `raise` is only allowed inside an `except` block", start)
+                return -1
+            return self.raise_stmt(self.caught_field(self.caught, "kind", start), self.caught_field(self.caught, "message", start), start)
+        kind = self.ttext(self.advance())
+        dotted = false
+        while self.at("Dot"):
+            self.advance()
+            dotted = true
+            part = self.expect_identifier()
+            if part < 0:
+                return -1
+            kind = kind + "." + self.ttext(part)
+        message = self.ast.add0("Str", "", start)
+        if self.at("Newline") and not dotted:
+            self.advance()
+            return self.raise_stmt(self.caught_field(kind, "kind", start), self.caught_field(kind, "message", start), start)
+        if self.at("LParen"):
+            self.advance()
+            if not self.at("RParen"):
+                message = self.parse_expr()
+                if message < 0:
+                    return -1
+            if self.expect("RParen") < 0:
+                return -1
+        if self.expect("Newline") < 0:
+            return -1
+        return self.raise_stmt(self.ast.add0("Str", kind, start), message, start)
+
+    // The `except` blocks of one `try`, as ordinary statements: take the error, then an if/orif chain on its name; an
+    // error no block names is raised again.
+    make parse_handlers(self, start: Span) -> int:
+        var = "__caught" + str(self.catches)
+        self.catches += 1
+        conds: [int] = []
+        bodies: [int] = []
+        all_body = -1
+        while self.at("Failed") or self.word_is("except"):
+            where = self.tspan(self.advance())
+            if all_body >= 0:
+                self.diags.add("E0159", "an `except` that catches everything must come last", where)
+                return -1
+            names = ""
+            alias = ""
+            legacy = false
+            if self.at("Identifier") and self.ttext(self.cur()) != "as":
+                names = self.ttext(self.advance())
+                while self.at("Dot") or self.at("Comma"):
+                    sep = ","
+                    if self.at("Dot"):
+                        sep = "."
+                    self.advance()
+                    part = self.expect_identifier()
+                    if part < 0:
+                        return -1
+                    names = names + sep + self.ttext(part)
+            if self.word_is("as") or self.at("As"):
+                self.advance()
+                nt = self.expect_identifier()
+                if nt < 0:
+                    return -1
+                alias = self.ttext(nt)
+            if self.expect("Colon") < 0:
+                return -1
+            outer = self.caught
+            self.caught = var
+            body = self.parse_block()
+            self.caught = outer
+            if body < 0:
+                return -1
+            if len(alias) > 0:
+                stmts: [int] = [self.assign_stmt(alias, self.ast.add0("Ident", var, where), where)]
+                for st in self.ast.nodes[body].kids:
+                    append(stmts, st)
+                body = self.ast.addl("Block", "", where, stmts)
+            if len(names) == 0:
+                all_body = body
+            else:
+                args: [int] = [self.ast.add0("Ident", var, where), self.ast.add0("Str", names, where)]
+                append(conds, self.call_node("__" + "matches", args, where))
+                append(bodies, body)
+        if all_body < 0:
+            again = self.raise_stmt(self.caught_field(var, "kind", start), self.caught_field(var, "message", start), start)
+            only: [int] = [again]
+            all_body = self.ast.addl("Block", "", start, only)
+        none: [int] = []
+        take = self.assign_stmt(var, self.call_node("__" + "take", none, start), start)
+        chain = all_body
+        if len(conds) > 0:
+            orifs: [int] = []
+            i = 1
+            while i < len(conds):
+                append(orifs, self.ast.add2("Orif", "", start, conds[i], bodies[i]))
+                i += 1
+            ol = self.ast.addl("List", "", start, orifs)
+            chain = self.ast.add4("If", "", start, conds[0], bodies[0], ol, all_body)
+        parts: [int] = [take]
+        if len(conds) > 0:
+            append(parts, chain)
+        else:
+            for st in self.ast.nodes[chain].kids:
+                append(parts, st)
+        return self.ast.addl("Block", "", start, parts)
 
     // ---- f-strings --------------------------------------------------------------
     // f"a {x} b"  ->  "a " + str(x) + " b"
@@ -1620,7 +1832,7 @@ class Parser:
         if k == "LBrace":
             return self.parse_dict_literal(span)
         if k == "LParen":
-            return self.parse_paren_or_tuple(span)
+            return self.parse_parens(span)
         self.diags.add("E0012", "expected an expression, found " + self.found(), span, "expected an expression here")
         return -1
 
@@ -1672,7 +1884,7 @@ class Parser:
             return -1
         return self.ast.addl("DictLit", "", span_to(start, self.tspan(et)), entries)
 
-    make parse_paren_or_tuple(self, start: Span) -> int:
+    make parse_parens(self, start: Span) -> int:
         self.advance()
         if self.at("RParen"):
             et = self.advance()
@@ -1821,6 +2033,30 @@ make merge_generic_names(toks: [Token]) -> [Token]:
     return out
 
 // Parse a token stream into an AST rooted at the returned id (-1 on error).
+make klib_scalar(t: string) -> bool:
+    return t == "int" or t == "float" or t == "bool" or t == "string"
+
+// `libs/mathlib.klib` -> `mathlib`, or "" when the file name is not `<identifier>.klib`.
+make klib_space_of(file: string) -> string:
+    start = 0
+    i = 0
+    while i < len(file):
+        if char_at(file, i) == 47:
+            start = i + 1
+        i += 1
+    name = substr(file, start, len(file))
+    if not ends_with(name, ".klib") or len(name) == 5:
+        return ""
+    name = substr(name, 0, len(name) - 5)
+    i = 0
+    while i < len(name):
+        c = char_at(name, i)
+        letter = (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
+        if not letter and (i == 0 or c < 48 or c > 57):
+            return ""
+        i += 1
+    return name
+
 make parse_tokens(toks: [Token], ast: Ast, diags: Diags) -> int:
     soften_keywords(toks)
     toks = merge_generic_names(toks)

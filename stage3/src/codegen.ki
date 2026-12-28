@@ -34,7 +34,7 @@ make llvm_type(t: string) -> string:
         return llvm_type(irt_ptr_inner(t)) + "*"
     return "%" + t
 
-make field_base_llvm_type(fb: FBase) -> string:
+make base_llty(fb: FBase) -> string:
     if fb.is_struct:
         return "%" + fb.name
     parts: [string] = []
@@ -67,7 +67,7 @@ make escape_llvm_string(s: string) -> string:
     append(parts, "\\00")
     return join(parts, "")
 
-make llvm_string_byte_len(s: string) -> int:
+make llvm_bytes(s: string) -> int:
     i = 0
     count = 0
     n = len(s)
@@ -80,7 +80,7 @@ make llvm_string_byte_len(s: string) -> int:
     return count
 
 make global_string(name: string, body: string) -> string:
-    return name + " = private unnamed_addr constant [" + str(llvm_string_byte_len(body)) + " x i8] c\"" + body + "\""
+    return name + " = private unnamed_addr constant [" + str(llvm_bytes(body)) + " x i8] c\"" + body + "\""
 
 // f64 literal -> text as printed by Rust (`{v:.1}` for integral values, `{v}` otherwise)
 make format_llvm_float(text: string) -> string:
@@ -748,7 +748,7 @@ class Cg:
             sv2 = self.value(i.v2, i.ty)
             self.w("  store " + sety + " " + sv2 + ", " + sety + "* " + dp2)
         orif op == "FieldGet":
-            alty2 = field_base_llvm_type(i.fb)
+            alty2 = base_llty(i.fb)
             fp = self.pn()
             self.w("  " + fp + " = getelementptr inbounds " + alty2 + ", " + alty2 + "* %" + i.name + ", i32 0, i32 " + str(i.pos))
             fl = llvm_type(i.ty)
@@ -759,7 +759,7 @@ class Cg:
             self.w("  %" + i.name + " = load " + sty + "*, " + sty + "** %" + i.n2)
         orif op == "FieldAlias":
             self.locals.set(i.name, i.ty)
-            alty3 = field_base_llvm_type(i.fb)
+            alty3 = base_llty(i.fb)
             self.w("  %" + i.name + " = getelementptr inbounds " + alty3 + ", " + alty3 + "* %" + i.n2 + ", i32 0, i32 " + str(i.pos))
         orif op == "ListElemAlias":
             self.locals.set(i.name, i.ty)
@@ -767,7 +767,7 @@ class Cg:
             lety = llvm_type(i.ty)
             self.w("  %" + i.name + " = bitcast " + lety + "* " + lp2 + " to " + lety + "*")
         orif op == "FieldSet":
-            alty4 = field_base_llvm_type(i.fb)
+            alty4 = base_llty(i.fb)
             fv = self.value(i.v1, i.ty)
             fp2 = self.pn()
             self.w("  " + fp2 + " = getelementptr inbounds " + alty4 + ", " + alty4 + "* %" + i.name + ", i32 0, i32 " + str(i.pos))
@@ -1215,7 +1215,19 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
             for t2 in prog.ex_ptys[k].items:
                 append(ps, llvm_type(t2))
             if not (win and prog.ex_names[k] == "timespec_get"):
-                mod.w("declare " + llvm_type(prog.ex_rets[k]) + " @" + prog.ex_names[k] + "(" + join(ps, ", ") + ")")
+                if starts_with(prog.ex_names[k], "kite_err"):
+                    // the pending error is kept by the program itself, one per thread
+                    held = "i8*"
+                    empty = "null"
+                    if prog.ex_names[k] == "kite_errflag":
+                        held = "i64"
+                        empty = "0"
+                    mod.w("@" + prog.ex_names[k] + ".value = internal thread_local global " + held + " " + empty)
+                    mod.w("define internal " + held + "* @" + prog.ex_names[k] + "() {")
+                    mod.w("  ret " + held + "* @" + prog.ex_names[k] + ".value")
+                    mod.w("}")
+                else:
+                    mod.w("declare " + llvm_type(prog.ex_rets[k]) + " @" + prog.ex_names[k] + "(" + join(ps, ", ") + ")")
             k += 1
         mod.w("")
     mod.w(global_string("@.fmt.int", "%lld\\0A\\00"))
@@ -1245,7 +1257,7 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
     emit_fv_globals(cg, mod)
     // Windows: `timespec_get` is an inline function of the UCRT headers, not a library symbol; provide it (through
     // kernel32) for programs that declare it, e.g. through `std.time`. Same text as the Rust backend.
-    if win and index_of_name_ex(prog.ex_names, "timespec_get") >= 0:
+    if win and extern_index(prog.ex_names, "timespec_get") >= 0:
         mod.w("declare void @GetSystemTimePreciseAsFileTime(i64*)")
         mod.w("")
         mod.w("define i64 @timespec_get(i64* %ts, i64 %base) {")
@@ -1287,7 +1299,7 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
         mod.w(ml)
     return join(mod.lines, "\n") + "\n"
 
-make index_of_name_ex(xs: [string], name: string) -> int:
+make extern_index(xs: [string], name: string) -> int:
     i = 0
     while i < len(xs):
         if xs[i] == name:
@@ -1316,7 +1328,7 @@ make meta_lines(meta: string) -> [string]:
     if len(meta) == 0:
         return out
     body = escape_llvm_string(meta)
-    n = llvm_string_byte_len(body)
+    n = llvm_bytes(body)
     append(out, "")
     append(out, "@.kite.meta = private unnamed_addr constant [" + str(n) + " x i8] c\"" + body + "\", align 1")
     append(out, "@llvm.used = appending global [1 x i8*] [i8* getelementptr inbounds ([" + str(n) + " x i8], [" + str(n) + " x i8]* @.kite.meta, i64 0, i64 0)], section \"llvm.metadata\"")

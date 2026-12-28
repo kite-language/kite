@@ -217,6 +217,12 @@ make inject_prelude_extra(ast: Ast, root: int, extra: string):
         load_source(prelude_option(), ast, pool, true)
         for on in ["unwrap", "unwrap_or", "is_some", "is_none"]:
             ss.set.set(on, 1)
+    // errors: the compiler calls these on its own when a program raises or catches
+    if ss.set.has("__" + "raise") or ss.set.has("__" + "take"):
+        load_source(prelude_errors(), ast, pool, true)
+        for nm in ["raise", "pending", "kind", "message", "clear", "restore", "uncaught", "take"]:
+            ss.set.set("__" + nm, 1)
+
     // the `num` type (int or float) and its operations, only for programs that use it
     if mentions_type(ast, "num"):
         load_source(prelude_num(), ast, pool, true)
@@ -246,7 +252,7 @@ make inject_prelude_extra(ast: Ast, root: int, extra: string):
                 continue
             needle = name
             u = find(name, "__")
-            if u >= 0:
+            if u > 0:
                 // class method: pulled in together with its class
                 needle = substr(name, 0, u)
             if ss.set.has(needle):

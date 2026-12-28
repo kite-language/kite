@@ -12,6 +12,10 @@ use pieces
 use targets
 use devtools
 use native
+use klib
+use cfgwhen
+use parser
+use lexer
 use konfig
 use std.fs
 use std.path
@@ -24,7 +28,7 @@ use std.fmt
 use std.types
 
 make version_text() -> string:
-    return "1.2.1"
+    return "1.4.0"
 
 make usage() -> string:
     out = "The Kite programming language compiler and project manager\n\n"
@@ -198,6 +202,19 @@ make native_by_default(mode: string, target: string, links: [string]) -> bool:
         return target == "x86_64-unknown-linux-gnu"
     return trim(sys.capture("uname -s 2>/dev/null")) == "Linux" and trim(sys.capture("uname -m 2>/dev/null")) == "x86_64"
 
+// What a library exports: the functions written in its entry file, except `main` and names starting with `_`.
+make klib_export_names(entry: string, triple: string) -> [string]:
+    d = Diags()
+    a = Ast()
+    toks = strip_when(lex(read_file(entry), d), triple)
+    root = parse_tokens(toks, a, d)
+    names: [string] = []
+    for f in a.nodes[a.nodes[root].kids[3]].kids:
+        n = a.nodes[f].text
+        if n != "main" and not starts_with(n, "_"):
+            append(names, n)
+    return names
+
 make build_run(o: BuildOpts) -> string:
     p = project_discover(fs.cwd())
     r = prepare_deps(p, true)
@@ -235,6 +252,8 @@ make build_run(o: BuildOpts) -> string:
         out_path = path.with_extension(base, "elf")
     orif (mode == "freestanding" or mode == "lib") and not path.has_extension(base):
         out_path = path.with_extension(base, "o")
+    orif mode == "klib" and not path.has_extension(base):
+        out_path = path.with_extension(base, "klib")
     orif mode == "exe":
         out_path = normalized_executable_path(base, triple)
     mode_label = ""
@@ -242,6 +261,10 @@ make build_run(o: BuildOpts) -> string:
         mode_label = " [freestanding]"
     orif mode == "lib":
         mode_label = " [lib]"
+    orif mode == "klib":
+        if not native_by_default("exe", target, o.links) or o.backend == "llvm":
+            die("`--lib-kite` needs the native back end: Linux x86-64, without `--link`")
+        mode_label = " [kite library]"
     orif mode == "bare-link":
         mode_label = f" [{target}]"
     cx.triple = triple
@@ -252,6 +275,8 @@ make build_run(o: BuildOpts) -> string:
         backend = "llvm"
         if native_by_default(mode, target, o.links):
             backend = "native"
+    if mode == "klib":
+        backend = "native"
     cx.checks = not o.release
     cx.nativefmt = backend == "native"
     if mode == "exe":
@@ -273,16 +298,24 @@ make build_run(o: BuildOpts) -> string:
         runtime = "core"
     if runtime == "core":
         heap = heap_size
-    c = check_project_with_ui(p, r, entry, src_root, mode != "exe", cx, o.quiet, mode_label)
+    c = check_ui(p, r, entry, src_root, mode != "exe", cx, o.quiet, mode_label)
     header_path = ""
     if not c.fresh:
         fs.mkdir_all(profile_dir)
         use_native = mode == "exe" and backend == "native"
+        needs_klib = false
+        for lb in c.prog.ex_libs:
+            if len(lb) > 0:
+                needs_klib = true
+        if needs_klib and not use_native:
+            die("`extern klib` needs an executable built by the native back end: Linux x86-64, without `--link` or `--backend llvm`")
         if use_native:
-            why = native_supported(c.prog)
+            why = native_supported(c.prog, false)
             if len(why) > 0:
                 if o.backend == "native":
                     die(f"the native back end cannot compile this program ({why}); build with --backend llvm")
+                if needs_klib:
+                    die(f"`extern klib` needs the native back end, which cannot compile this program ({why})")
                 use_native = false
         if use_native:
             if not native_build(c.prog, out_path, meta):
@@ -293,6 +326,14 @@ make build_run(o: BuildOpts) -> string:
             out_path = build_from_ir(c.prog, out_path, opt, triple, "exe", o.static_link, o.links, meta, 0, shrink)
             fs.mkdir_all(path.parent(cx.fp_file))
             write_file(cx.fp_file, c.fingerprint)
+        orif mode == "klib":
+            why2 = native_supported(c.prog, true)
+            if len(why2) > 0:
+                die(f"the native back end cannot compile this library ({why2})")
+            names = klib_export_names(entry, triple)
+            problem = klib_build(c.prog, names, out_path, p.manifest.name, p.manifest.version, version_text())
+            if len(problem) > 0:
+                die(problem)
         orif mode == "freestanding":
             build_from_ir(c.prog, out_path, opt, triple, "bare", false, o.links, meta, heap, shrink)
         orif mode == "bare-link":
@@ -319,13 +360,15 @@ make build_run(o: BuildOpts) -> string:
             extra = f" -> {out_path} (object file, not linked)"
         orif mode == "lib":
             extra = f" -> {out_path} + {header_path} (object file + C header)"
+        orif mode == "klib":
+            extra = " -> " + out_path
         orif mode == "bare-link":
             extra = " -> " + out_path
         status("Finished", profile_label(o.release) + f" target(s) in {time.fmt_secs(elapsed)}s{extra}")
     return out_path
 
 // The front end with the cargo-like progress lines: one `Compiling` line per piece, then the package.
-make check_project_with_ui(p: Project, r: Resolved, entry: string, src_root: string, no_main: bool, cx: Ctx, quiet: bool, mode_label: string) -> Checked:
+make check_ui(p: Project, r: Resolved, entry: string, src_root: string, no_main: bool, cx: Ctx, quiet: bool, mode_label: string) -> Checked:
     c = check_project(entry, src_root, no_main or project_is_lib(p), cx)
     if not c.ok:
         die("aborting build due to previous error(s)")
@@ -389,6 +432,8 @@ make parse_build_args(a: Args, allow_all: bool) -> BuildOpts:
             o.mode = "freestanding"
         orif f == "--lib" and allow_all:
             o.mode = "lib"
+        orif f == "--lib-kite" and allow_all:
+            o.mode = "klib"
         orif f == "--static" and allow_all:
             o.static_link = true
         orif (f == "--output" or f == "-o") and allow_all:
@@ -459,7 +504,7 @@ make cmd_add(spec: string):
     if req == "*":
         written = best
     existed = manifest_dep_index(p.manifest, name) >= 0
-    project_save_text(p, manifest_text_set_dep(p.text, name, toml.quote(written)))
+    project_save_text(p, toml_set(p.text, name, toml.quote(written)))
     p.manifest = manifest_parse(p.text)
     prepare_deps(p, true)
     verb = "Added"
@@ -471,7 +516,7 @@ make cmd_remove(name: string):
     p = project_discover(fs.cwd())
     if manifest_dep_index(p.manifest, name) < 0:
         die(f"piece `{name}` is not a dependency of `{p.manifest.name}`")
-    project_save_text(p, manifest_text_remove_dep(p.text, name))
+    project_save_text(p, toml_drop(p.text, name))
     p.manifest = manifest_parse(p.text)
     prepare_deps(p, true)
     status("Removed", name)

@@ -320,10 +320,10 @@ make is_alphabetic_cp(c: int) -> bool:
 make is_digit_cp(c: int) -> bool:
     return c >= 48 and c <= 57
 
-make is_ident_start_cp(c: int) -> bool:
+make ident_start(c: int) -> bool:
     return is_alphabetic_cp(c) or c == 95
 
-make is_ident_continue_cp(c: int) -> bool:
+make ident_part(c: int) -> bool:
     return is_alphabetic_cp(c) or is_digit_cp(c) or c == 95
 
 class Lexer:
@@ -460,7 +460,7 @@ class Lexer:
                     got = len(tk.kind) > 0
                     if got:
                         tk.kind = "FStringLiteral"
-                orif is_ident_start_cp(c):
+                orif ident_start(c):
                     tk = self.lex_identifier()
                     got = true
                 else:
@@ -606,7 +606,7 @@ class Lexer:
 
     make lex_identifier(self) -> Token:
         start = self.pos
-        while self.peek() >= 0 and is_ident_continue_cp(self.peek()):
+        while self.peek() >= 0 and ident_part(self.peek()):
             self.advance()
         text = self.slice(start, self.pos)
         kw = lookup_keyword(text)
