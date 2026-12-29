@@ -29,7 +29,7 @@ infinit:                   // bucle infinito, se sale con `break`
 
 `break` sale del bucle más cercano, `continue` salta a su siguiente vuelta. Las variables de bucle pertenecen a la función.
 
-## try / finally
+## try / except / finally
 
 ```kite
 make load(path: string) -> string:
@@ -41,9 +41,8 @@ make load(path: string) -> string:
         print("done reading")        // se ejecuta antes de que el `return` salga del bloque
 ```
 
-`finally` siempre se ejecuta después del bloque, incluso antes de un `return`, `break` o `continue` que lo abandone. Kite todavía no tiene
-excepciones: un bloque `failed:` lo acepta el parser pero nunca se ejecuta (está reservado para el trabajo de propagación de
-errores de la [hoja de ruta](/project/roadmap/)). Comunica los problemas con valores de retorno (`std.error`) o `panic`.
+`finally` siempre se ejecuta, incluso antes de un `return`, `break` o `continue` que abandone el bloque. Un error se lanza con
+`raise io.NotFound("data.txt")` y se captura con `except io as e:`: ver [excepciones](/reference/exceptions/).
 
 ## Detener el programa
 

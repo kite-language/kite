@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/pieces-registry/" hreflang="en" lang="en">EN</a><a href="/fr/reference/pieces-registry/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/pieces-registry/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Reference</summary><ul>
 <li><a href="/reference/language/">Language reference</a></li>
 <li><a href="/reference/builtins/">Built-in functions</a></li>
+<li><a href="/reference/exceptions/">Exceptions: try and except</a></li>
+<li><a href="/reference/libraries/">Kite libraries (.klib)</a></li>
 <li><a href="/reference/std-pieces/">Standard pieces</a></li>
 <li><a href="/reference/cli/">The kite command</a></li>
 <li><a class="cur" aria-current="page" href="/reference/pieces-registry/">Pieces and the registry</a></li>
@@ -205,7 +207,7 @@ Threads: <code>h = spawn(worker, arg)</code> runs <code>make worker(arg: int)</c
 <h2 id="writing-and-publishing-a-piece">Writing and publishing a piece</h2>
 <p>Write the piece's functions as <code>&lt;piece&gt;_&lt;function&gt;</code> (they share one global namespace); generic functions and records work in pieces too (<code>std.option</code>, <code>std.result</code>, <code>std.channel</code>, <code>std.iter</code> are generic code).</p>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite init --lib my-piece   # src/lib.ki, kite.toml with metadata (authors from git config)
-kite verify                # same checks as the registry CI
+kite verify                # same checks <span class="k">as</span> the registry CI
 export KITE_PIECES=~/src/kite/pieces      # your clone of the Kite repository
 kite publish               # validates, compiles, copies into pieces/community/my-piece/&lt;version&gt;/ <span class="k">and</span> prints the commands
 </code></pre></div>

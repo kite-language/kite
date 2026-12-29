@@ -29,7 +29,7 @@ infinit:                   // loop forever, leave with `break`
 
 `break` leaves the nearest loop, `continue` jumps to its next turn. Loop variables belong to the function.
 
-## try / finally
+## try / except / finally
 
 ```
 make load(path: string) -> string:
@@ -41,9 +41,8 @@ make load(path: string) -> string:
         print("done reading")        // runs before the `return` leaves the block
 ```
 
-`finally` always runs after the block, including before a `return`, `break` or `continue` that leaves it. Kite has no
-exceptions yet: a `failed:` block is accepted by the parser but never runs (it is reserved for the error-propagation
-work on the [roadmap](/project/roadmap/)). Report problems with return values (`std.error`) or `panic`.
+`finally` always runs, including before a `return`, `break` or `continue` that leaves the block. Errors are raised with
+`raise io.NotFound("data.txt")` and caught with `except io as e:`: see [exceptions](/reference/exceptions/).
 
 ## Stopping the program
 

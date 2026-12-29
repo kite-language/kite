@@ -36,7 +36,7 @@ UI = {
            "groups": {"start": "Primeros pasos", "guide": "Guía", "reference": "Referencia", "project": "Proyecto"}},
 }
 
-KEYWORDS = set("make class type enum use extern async await return if orif else while until infinit for in to break continue try failed finally match case const and or not true false null thread alloc alloc_n free".split())
+KEYWORDS = set("make class type enum use extern async await return if orif else while until infinit for in to break continue try except raise as failed finally else extern match case const and or not true false null thread alloc alloc_n free".split())
 TYPES = set("int float bool string ptr".split())
 
 def highlight(code, lang):
@@ -132,6 +132,8 @@ PAGES = [
     ("/guide/troubleshooting/", "guide", "trouble", "docs/book/12-troubleshooting.md", True),
     ("/reference/language/", "reference", "language", "docs/language.md", True),
     ("/reference/builtins/", "reference", "builtins", "docs/builtins.md", True),
+    ("/reference/exceptions/", "reference", "exceptions", "docs/errors.md", True),
+    ("/reference/libraries/", "reference", "libraries", "docs/klib.md", True),
     ("/reference/std-pieces/", "reference", "stdpieces", pieces_reference, False),
     ("/reference/cli/", "reference", "cli", "docs/book/10-cli.md", True),
     ("/reference/pieces-registry/", "reference", "registry", "docs/pieces.md", True),
@@ -144,24 +146,37 @@ PAGES = [
     ("/project/architecture/", "project", "architecture", "docs/architecture.md", True),
     ("/project/bootstrap/", "project", "bootstrap", "docs/bootstrap.md", True),
 ]
+# documentation that deliberately has no page of its own: anything else under docs/ must be listed in PAGES
+NOT_ON_SITE = {"README.md", "versions.md", "konfig.md", "style.md", "pointers.md", "packages.md", "language-tour.md"}
+
+def forgotten_docs():
+    listed = {src for _, _, _, src, _ in PAGES if isinstance(src, str)}
+    found = []
+    for folder in ("docs", "docs/book"):
+        for name in sorted(os.listdir(os.path.join(ROOT, folder))):
+            path = folder + "/" + name
+            if name.endswith(".md") and path not in listed and name not in NOT_ON_SITE:
+                found.append(path)
+    return found
+
 TITLES = {
     "en": dict(intro="Introduction", installation="Installation", first="Your first project", variables="Variables and types",
                control="Control flow", functions="Functions and constants", collections="Collections", records="Records, classes and enums", generics="Generics", errors="Errors: Result, Option and ?", threads="Threads and channels", fnvalues="Function values and lambdas", conditional="Conditional compilation",
                pieces="Pieces (packages)", memory="Memory, pointers and threads", style="Writing readable Kite", cheat="Cheat sheet",
                trouble="Troubleshooting", language="Language reference", builtins="Built-in functions", stdpieces="Standard pieces",
-               cli="The kite command", registry="Pieces and the registry", targets="Targets, OS and freestanding", cinterop="Calling C",
+               cli="The kite command", exceptions="Exceptions: try and except", libraries="Kite libraries (.klib)", registry="Pieces and the registry", targets="Targets, OS and freestanding", cinterop="Calling C",
                memmodel="Memory model", editors="Editors", roadmap="Roadmap", changelog="Changelog", architecture="Architecture", bootstrap="Bootstrap"),
     "fr": dict(intro="Introduction", installation="Installation", first="Votre premier projet", variables="Variables et types",
                control="Structures de contrôle", functions="Fonctions et constantes", collections="Collections", records="Records, classes et enums", generics="Génériques", errors="Erreurs : Result, Option et ?", threads="Threads et canaux", fnvalues="Valeurs de fonction et lambdas", conditional="Compilation conditionnelle",
                pieces="Pièces (paquets)", memory="Mémoire, pointeurs et threads", style="Écrire du Kite lisible", cheat="Aide-mémoire",
                trouble="Dépannage", language="Référence du langage", builtins="Fonctions intégrées", stdpieces="Pièces standard",
-               cli="La commande kite", registry="Pièces et registre", targets="Cibles, OS et freestanding", cinterop="Appeler du C",
+               cli="La commande kite", exceptions="Exceptions : try et except", libraries="Bibliothèques Kite (.klib)", registry="Pièces et registre", targets="Cibles, OS et freestanding", cinterop="Appeler du C",
                memmodel="Modèle mémoire", editors="Éditeurs", roadmap="Feuille de route", changelog="Journal des modifications", architecture="Architecture", bootstrap="Bootstrap"),
     "es": dict(intro="Introducción", installation="Instalación", first="Tu primer proyecto", variables="Variables y tipos",
                control="Control de flujo", functions="Funciones y constantes", collections="Colecciones", records="Registros, clases y enums", generics="Genéricos", errors="Errores: Result, Option y ?", threads="Hilos y canales", fnvalues="Valores de función y lambdas", conditional="Compilación condicional",
                pieces="Piezas (paquetes)", memory="Memoria, punteros e hilos", style="Escribir Kite legible", cheat="Hoja de referencia rápida",
                trouble="Solución de problemas", language="Referencia del lenguaje", builtins="Funciones integradas", stdpieces="Piezas estándar",
-               cli="El comando kite", registry="Piezas y registro", targets="Destinos, SO y freestanding", cinterop="Llamar a C",
+               cli="El comando kite", exceptions="Excepciones: try y except", libraries="Bibliotecas de Kite (.klib)", registry="Piezas y registro", targets="Destinos, SO y freestanding", cinterop="Llamar a C",
                memmodel="Modelo de memoria", editors="Editores", roadmap="Hoja de ruta", changelog="Registro de cambios", architecture="Arquitectura", bootstrap="Bootstrap"),
 }
 
@@ -285,6 +300,9 @@ def write_page(lang, idx, body, toc_tokens, translated):
     open(path, "w", encoding="utf-8").write(page)
 
 def main():
+    missing = forgotten_docs()
+    if missing:
+        sys.exit("these documents have no page (add them to PAGES or NOT_ON_SITE): " + ", ".join(missing))
     count = 0
     missing = {l: [] for l in LANGS if l != "en"}
     for lang in LANGS:

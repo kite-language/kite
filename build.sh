@@ -282,6 +282,13 @@ if [ "${1:-}" = "test" ]; then
   )
   bold "==> installer (license, questionnaire, integrity, uninstall; the installed compiler runs without clang)"
   scripts/test-installer.sh || true
+  if python3 -c 'import markdown' 2>/dev/null; then
+    bold "==> website matches the documentation"
+    before=$(cd "$ROOT/website" && find . -type f -exec sha256sum {} + | sort -k2)
+    PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/scripts/build-site.py" >/dev/null
+    if [ "$before" = "$(cd "$ROOT/website" && find . -type f -exec sha256sum {} + | sort -k2)" ]; then echo "website: up to date"
+    else echo "website: FAILED (it was out of date and has just been rebuilt: commit website/)"; exit 1; fi
+  fi
   bold "==> piece registry verification"
   KITE="$(exe "$ROOT/stage2/target/release/kitec")" scripts/verify-pieces.sh
 fi

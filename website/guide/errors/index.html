@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Errors: Result, Option and ? — Kite</title>
-<meta name="description" content="Kite has no exceptions. A function that can fail returns a Result, and a function that may have nothing to return gives an Option. Both are ordinary generic records from the defaul">
+<meta name="description" content="Kite reports failures in two ways. Exceptions (raise, try, except) are for errors that travel up through several calls: see exceptions. Result and Option, below, are for failures t">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/guide/errors/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/guide/errors/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/errors/" hreflang="en" lang="en">EN</a><a href="/fr/guide/errors/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/errors/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Reference</summary><ul>
 <li><a href="/reference/language/">Language reference</a></li>
 <li><a href="/reference/builtins/">Built-in functions</a></li>
+<li><a href="/reference/exceptions/">Exceptions: try and except</a></li>
+<li><a href="/reference/libraries/">Kite libraries (.klib)</a></li>
 <li><a href="/reference/std-pieces/">Standard pieces</a></li>
 <li><a href="/reference/cli/">The kite command</a></li>
 <li><a href="/reference/pieces-registry/">Pieces and the registry</a></li>
@@ -68,8 +70,8 @@
 <div class="crumbs">Guide › Errors: Result, Option and ?</div>
 <article>
 <h1 id="errors-result-option-and">Errors: Result, Option and <code>?</code></h1>
-<p>Kite has no exceptions. A function that can fail returns a <strong><code>Result</code></strong>, and a function that may have nothing to return gives an
-<strong><code>Option</code></strong>. Both are ordinary generic records from the default pieces <code>std.result</code> and <code>std.option</code>.</p>
+<p>Kite reports failures in two ways. <strong>Exceptions</strong> (<code>raise</code>, <code>try</code>, <code>except</code>) are for errors that travel up through several calls: see
+<a href="/reference/exceptions/">exceptions</a>. <strong><code>Result</code></strong> and <strong><code>Option</code></strong>, below, are for failures the caller is expected to handle right away.</p>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">use</span> std.result
 
 <span class="k">make</span> digit(c: <span class="t">string</span>) -&gt; Result&lt;<span class="t">int</span>, <span class="t">string</span>&gt;:

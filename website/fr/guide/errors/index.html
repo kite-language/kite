@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Erreurs : Result, Option et ? — Kite</title>
-<meta name="description" content="Kite n&#x27;a pas d&#x27;exceptions. Une fonction qui peut échouer retourne un Result, et une fonction qui peut n&#x27;avoir rien à retourner donne un Option. Ce sont deux simples records génériq">
+<meta name="description" content="Kite signale les échecs de deux façons. Les exceptions (raise, try, except) servent aux erreurs qui remontent plusieurs appels : voir les exceptions. Result et Option, ci-dessous, ">
 <link rel="icon" href="/kite-32.png">
 <link rel="canonical" href="https://kite-lang.pages.dev/fr/guide/errors/">
 <link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/guide/errors/">
@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/guide/errors/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/guide/errors/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/errors/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Référence</summary><ul>
 <li><a href="/fr/reference/language/">Référence du langage</a></li>
 <li><a href="/fr/reference/builtins/">Fonctions intégrées</a></li>
+<li><a href="/fr/reference/exceptions/">Exceptions : try et except</a></li>
+<li><a href="/fr/reference/libraries/">Bibliothèques Kite (.klib)</a></li>
 <li><a href="/fr/reference/std-pieces/">Pièces standard</a></li>
 <li><a href="/fr/reference/cli/">La commande kite</a></li>
 <li><a href="/fr/reference/pieces-registry/">Pièces et registre</a></li>
@@ -68,8 +70,8 @@
 <div class="crumbs">Guide › Erreurs : Result, Option et ?</div>
 <article>
 <h1 id="erreurs-result-option-et">Erreurs : Result, Option et <code>?</code></h1>
-<p>Kite n'a pas d'exceptions. Une fonction qui peut échouer retourne un <strong><code>Result</code></strong>, et une fonction qui peut n'avoir rien à retourner donne un
-<strong><code>Option</code></strong>. Ce sont deux simples records génériques des pièces par défaut <code>std.result</code> et <code>std.option</code>.</p>
+<p>Kite signale les échecs de deux façons. Les <strong>exceptions</strong> (<code>raise</code>, <code>try</code>, <code>except</code>) servent aux erreurs qui remontent plusieurs appels : voir
+les <a href="/fr/reference/exceptions/">exceptions</a>. <strong><code>Result</code></strong> et <strong><code>Option</code></strong>, ci-dessous, servent aux échecs que l'appelant doit traiter tout de suite.</p>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">use</span> std.result
 
 <span class="k">make</span> digit(c: <span class="t">string</span>) -&gt; Result&lt;<span class="t">int</span>, <span class="t">string</span>&gt;:

@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/control-flow/" hreflang="en" lang="en">EN</a><a href="/fr/guide/control-flow/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/control-flow/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Reference</summary><ul>
 <li><a href="/reference/language/">Language reference</a></li>
 <li><a href="/reference/builtins/">Built-in functions</a></li>
+<li><a href="/reference/exceptions/">Exceptions: try and except</a></li>
+<li><a href="/reference/libraries/">Kite libraries (.klib)</a></li>
 <li><a href="/reference/std-pieces/">Standard pieces</a></li>
 <li><a href="/reference/cli/">The kite command</a></li>
 <li><a href="/reference/pieces-registry/">Pieces and the registry</a></li>
@@ -92,7 +94,7 @@
         <span class="k">break</span>
 </code></pre></div>
 <p><code>break</code> leaves the nearest loop, <code>continue</code> jumps to its next turn. Loop variables belong to the function.</p>
-<h2 id="try-finally">try / finally</h2>
+<h2 id="try-except-finally">try / except / finally</h2>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> load(path: <span class="t">string</span>) -&gt; <span class="t">string</span>:
     text = <span class="s">&quot;&quot;</span>
     <span class="k">try</span>:
@@ -101,9 +103,8 @@
     <span class="k">finally</span>:
         print(<span class="s">&quot;done reading&quot;</span>)        <span class="c">// runs before the `return` leaves the block</span>
 </code></pre></div>
-<p><code>finally</code> always runs after the block, including before a <code>return</code>, <code>break</code> or <code>continue</code> that leaves it. Kite has no
-exceptions yet: a <code>failed:</code> block is accepted by the parser but never runs (it is reserved for the error-propagation
-work on the <a href="/project/roadmap/">roadmap</a>). Report problems with return values (<code>std.error</code>) or <code>panic</code>.</p>
+<p><code>finally</code> always runs, including before a <code>return</code>, <code>break</code> or <code>continue</code> that leaves the block. Errors are raised with
+<code>raise io.NotFound("data.txt")</code> and caught with <code>except io as e:</code>: see <a href="/reference/exceptions/">exceptions</a>.</p>
 <h2 id="stopping-the-program">Stopping the program</h2>
 <p><code>exit(code)</code> ends the process; <code>panic("message")</code> prints <code>panic at main.ki:12: message</code> (the file and line of the call) and exits with code 101;
 <code>assert(condition, "why")</code> panics when the condition is false.</p>
@@ -111,7 +112,7 @@ work on the <a href="/project/roadmap/">roadmap</a>). Report problems with retur
 <footer class="pager"><a class="prev" href="/guide/variables/"><small>Previous</small>← Variables and types</a><a class="next" href="/guide/functions/"><small>Next</small>Functions and constants →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/book/03-control-flow.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#try-finally">try / finally</a></li><li class="l2"><a href="#stopping-the-program">Stopping the program</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#try-except-finally">try / except / finally</a></li><li class="l2"><a href="#stopping-the-program">Stopping the program</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

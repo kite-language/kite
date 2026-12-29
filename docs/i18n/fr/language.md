@@ -9,7 +9,7 @@ pointeurs typés, vérifications de débordement en mode debug). Cette page list
 - Les variables se créent par assignation, gardent un seul type et vivent dans la fonction. `const NOM = expr` crée une constante en lecture seule, au premier niveau ou dans une fonction.
 - Boucles : `while cond:` / `until cond:` (s'arrête quand c'est vrai) / `for x in xs:` / `for i = a to b:` (fin exclue) / `infinit:` ; `break`, `continue`.
 - Conditions : `if` / `orif` / `else`. Opérateurs : `+ - * / %`, comparaisons (aussi sur les chaînes), `and or not`, opérateurs binaires `& | ^ << >> ~` et toutes les formes composées (`+= -= *= /= %= &= |= ^= <<= >>=`) ; `x.incr()` / `x.decr()`.
-- Mots réservés : `to in int float string bool ptr null` (et les noms intégrés). `from use type class match case enum thread try failed finally` ne sont des mots-clés que là où leur sens s'applique et servent de noms ordinaires ailleurs.
+- Mots réservés : `to in int float string bool ptr null` (et les noms intégrés). `from use type class match case enum thread try except failed finally` ne sont des mots-clés que là où leur sens s'applique et servent de noms ordinaires ailleurs.
 
 ## Types
 `int` (64 bits) `float` `bool` `string` `num` (un `int` ou un `float`) `[T]` (liste) `(A, B)` (tuple de scalaires) `ptr<T>` `fn(A, B) -> R` (valeur de fonction), records, classes, enums, et records génériques `Box<int>`.
@@ -53,8 +53,8 @@ pointeurs typés, vérifications de débordement en mode debug). Cette page list
 `x == null` / `x != null` la testent, `a ?? b` vaut `a` sauf s'il est nul, et `x.unwrap_or(d)`, `x.unwrap()`, `x.is_some()`, `x.is_none()` sont disponibles.
 
 ## Erreurs
-Pas d'exceptions : les fonctions retournent `Result<T, E>` ou `Option<T>` ; `x = f()?` retourne l'échec de `f()` depuis la fonction courante (E0141 à E0144 en cas de mauvais usage). `panic("message")` s'arrête avec `panic at main.ki:12: message` (fichier et ligne de l'appel, code de sortie 101) ; `assert(cond, "pourquoi")`.
-`try: ... finally:` exécute le bloc `finally` à chaque sortie ; un bloc `failed:` est lu mais ne s'exécute jamais.
+Échecs : exceptions (`raise`, `try`, `except`), ou valeurs `Result<T, E>` / `Option<T>` avec `x = f()?`; `x = f()?` retourne l'échec de `f()` depuis la fonction courante (E0141 à E0144 en cas de mauvais usage). `panic("message")` s'arrête avec `panic at main.ki:12: message` (fichier et ligne de l'appel, code de sortie 101) ; `assert(cond, "pourquoi")`.
+`try: ... except nom as e: ... else: ... finally: ...` attrape les erreurs levées par `raise nom("message")` (voir les [exceptions](/reference/exceptions/)) ; `finally` s'exécute à chaque sortie.
 
 ## Pointeurs, mémoire, threads
 - `p = alloc(T)`, `alloc_n(T, n)`, `*p = valeur`, `p[i]`, `p.champ` (déréférencement automatique), `&x`, `null` (typé par le contexte), `realloc_n copy_n zero_n ptr_to_int int_to_ptr free`.

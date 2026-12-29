@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/language/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/language/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/language/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Référence</summary><ul>
 <li><a class="cur" aria-current="page" href="/fr/reference/language/">Référence du langage</a></li>
 <li><a href="/fr/reference/builtins/">Fonctions intégrées</a></li>
+<li><a href="/fr/reference/exceptions/">Exceptions : try et except</a></li>
+<li><a href="/fr/reference/libraries/">Bibliothèques Kite (.klib)</a></li>
 <li><a href="/fr/reference/std-pieces/">Pièces standard</a></li>
 <li><a href="/fr/reference/cli/">La commande kite</a></li>
 <li><a href="/fr/reference/pieces-registry/">Pièces et registre</a></li>
@@ -77,7 +79,7 @@ pointeurs typés, vérifications de débordement en mode debug). Cette page list
 <li>Les variables se créent par assignation, gardent un seul type et vivent dans la fonction. <code>const NOM = expr</code> crée une constante en lecture seule, au premier niveau ou dans une fonction.</li>
 <li>Boucles : <code>while cond:</code> / <code>until cond:</code> (s'arrête quand c'est vrai) / <code>for x in xs:</code> / <code>for i = a to b:</code> (fin exclue) / <code>infinit:</code> ; <code>break</code>, <code>continue</code>.</li>
 <li>Conditions : <code>if</code> / <code>orif</code> / <code>else</code>. Opérateurs : <code>+ - * / %</code>, comparaisons (aussi sur les chaînes), <code>and or not</code>, opérateurs binaires <code>&amp; | ^ &lt;&lt; &gt;&gt; ~</code> et toutes les formes composées (<code>+= -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code>) ; <code>x.incr()</code> / <code>x.decr()</code>.</li>
-<li>Mots réservés : <code>to in int float string bool ptr null</code> (et les noms intégrés). <code>from use type class match case enum thread try failed finally</code> ne sont des mots-clés que là où leur sens s'applique et servent de noms ordinaires ailleurs.</li>
+<li>Mots réservés : <code>to in int float string bool ptr null</code> (et les noms intégrés). <code>from use type class match case enum thread try except failed finally</code> ne sont des mots-clés que là où leur sens s'applique et servent de noms ordinaires ailleurs.</li>
 </ul>
 <h2 id="types">Types</h2>
 <p><code>int</code> (64 bits) <code>float</code> <code>bool</code> <code>string</code> <code>num</code> (un <code>int</code> ou un <code>float</code>) <code>[T]</code> (liste) <code>(A, B)</code> (tuple de scalaires) <code>ptr&lt;T&gt;</code> <code>fn(A, B) -&gt; R</code> (valeur de fonction), records, classes, enums, et records génériques <code>Box&lt;int&gt;</code>.</p>
@@ -124,8 +126,8 @@ pointeurs typés, vérifications de débordement en mode debug). Cette page list
 <p><code>T?</code> est une valeur qui peut manquer : <code>age: int? = null</code>, <code>-&gt; string?</code>. C'est le record générique <code>Option&lt;T&gt;</code> (champs <code>has</code>, <code>value</code>), donc tout <code>std.option</code> fonctionne dessus. <code>null</code> est une valeur vide, une valeur simple est enveloppée là où un <code>T?</code> est attendu,
 <code>x == null</code> / <code>x != null</code> la testent, <code>a ?? b</code> vaut <code>a</code> sauf s'il est nul, et <code>x.unwrap_or(d)</code>, <code>x.unwrap()</code>, <code>x.is_some()</code>, <code>x.is_none()</code> sont disponibles.</p>
 <h2 id="erreurs">Erreurs</h2>
-<p>Pas d'exceptions : les fonctions retournent <code>Result&lt;T, E&gt;</code> ou <code>Option&lt;T&gt;</code> ; <code>x = f()?</code> retourne l'échec de <code>f()</code> depuis la fonction courante (E0141 à E0144 en cas de mauvais usage). <code>panic("message")</code> s'arrête avec <code>panic at main.ki:12: message</code> (fichier et ligne de l'appel, code de sortie 101) ; <code>assert(cond, "pourquoi")</code>.
-<code>try: ... finally:</code> exécute le bloc <code>finally</code> à chaque sortie ; un bloc <code>failed:</code> est lu mais ne s'exécute jamais.</p>
+<p>Échecs : exceptions (<code>raise</code>, <code>try</code>, <code>except</code>), ou valeurs <code>Result&lt;T, E&gt;</code> / <code>Option&lt;T&gt;</code> avec <code>x = f()?</code>; <code>x = f()?</code> retourne l'échec de <code>f()</code> depuis la fonction courante (E0141 à E0144 en cas de mauvais usage). <code>panic("message")</code> s'arrête avec <code>panic at main.ki:12: message</code> (fichier et ligne de l'appel, code de sortie 101) ; <code>assert(cond, "pourquoi")</code>.
+<code>try: ... except nom as e: ... else: ... finally: ...</code> attrape les erreurs levées par <code>raise nom("message")</code> (voir les <a href="/fr/reference/exceptions/">exceptions</a>) ; <code>finally</code> s'exécute à chaque sortie.</p>
 <h2 id="pointeurs-memoire-threads">Pointeurs, mémoire, threads</h2>
 <ul>
 <li><code>p = alloc(T)</code>, <code>alloc_n(T, n)</code>, <code>*p = valeur</code>, <code>p[i]</code>, <code>p.champ</code> (déréférencement automatique), <code>&amp;x</code>, <code>null</code> (typé par le contexte), <code>realloc_n copy_n zero_n ptr_to_int int_to_ptr free</code>.</li>

@@ -2,6 +2,12 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.4.1 -- documentation
+
+- The website now has the pages for exceptions and `.klib` libraries, in the three languages; the guide and the language reference no longer say
+  that Kite has no exceptions, and `raise` / `except` are coloured.
+- The build fails when a document has no page or the website is out of date.
+
 ## 1.4.0 -- errors
 
 - **`raise`, `try` / `except` / `else` / `finally`.** Errors have dotted names (`io.NotFound`) and a message; `except io` catches the whole group.

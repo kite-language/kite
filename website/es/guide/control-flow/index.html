@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/guide/control-flow/" hreflang="en" lang="en">EN</a><a href="/fr/guide/control-flow/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/guide/control-flow/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Referencia</summary><ul>
 <li><a href="/es/reference/language/">Referencia del lenguaje</a></li>
 <li><a href="/es/reference/builtins/">Funciones integradas</a></li>
+<li><a href="/es/reference/exceptions/">Excepciones: try y except</a></li>
+<li><a href="/es/reference/libraries/">Bibliotecas de Kite (.klib)</a></li>
 <li><a href="/es/reference/std-pieces/">Piezas estándar</a></li>
 <li><a href="/es/reference/cli/">El comando kite</a></li>
 <li><a href="/es/reference/pieces-registry/">Piezas y registro</a></li>
@@ -92,7 +94,7 @@
         <span class="k">break</span>
 </code></pre></div>
 <p><code>break</code> sale del bucle más cercano, <code>continue</code> salta a su siguiente vuelta. Las variables de bucle pertenecen a la función.</p>
-<h2 id="try-finally">try / finally</h2>
+<h2 id="try-except-finally">try / except / finally</h2>
 <div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> load(path: <span class="t">string</span>) -&gt; <span class="t">string</span>:
     text = <span class="s">&quot;&quot;</span>
     <span class="k">try</span>:
@@ -101,9 +103,8 @@
     <span class="k">finally</span>:
         print(<span class="s">&quot;done reading&quot;</span>)        <span class="c">// se ejecuta antes de que el `return` salga del bloque</span>
 </code></pre></div>
-<p><code>finally</code> siempre se ejecuta después del bloque, incluso antes de un <code>return</code>, <code>break</code> o <code>continue</code> que lo abandone. Kite todavía no tiene
-excepciones: un bloque <code>failed:</code> lo acepta el parser pero nunca se ejecuta (está reservado para el trabajo de propagación de
-errores de la <a href="/es/project/roadmap/">hoja de ruta</a>). Comunica los problemas con valores de retorno (<code>std.error</code>) o <code>panic</code>.</p>
+<p><code>finally</code> siempre se ejecuta, incluso antes de un <code>return</code>, <code>break</code> o <code>continue</code> que abandone el bloque. Un error se lanza con
+<code>raise io.NotFound("data.txt")</code> y se captura con <code>except io as e:</code>: ver <a href="/es/reference/exceptions/">excepciones</a>.</p>
 <h2 id="detener-el-programa">Detener el programa</h2>
 <p><code>exit(code)</code> termina el proceso; <code>panic("mensaje")</code> imprime <code>panic at main.ki:12: mensaje</code> (el archivo y la línea de la llamada) y sale con el código 101;
 <code>assert(condition, "por qué")</code> hace panic cuando la condición es falsa.</p>
@@ -111,7 +112,7 @@ errores de la <a href="/es/project/roadmap/">hoja de ruta</a>). Comunica los pro
 <footer class="pager"><a class="prev" href="/es/guide/variables/"><small>Anterior</small>← Variables y tipos</a><a class="next" href="/es/guide/functions/"><small>Siguiente</small>Funciones y constantes →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/book/03-control-flow.md">Editar esta página en GitHub</a></p>
 </main>
-<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#try-finally">try / finally</a></li><li class="l2"><a href="#detener-el-programa">Detener el programa</a></li></ul></nav>
+<nav class="toc" aria-label="En esta página"><h5>En esta página</h5><ul><li class="l2"><a href="#try-except-finally">try / except / finally</a></li><li class="l2"><a href="#detener-el-programa">Detener el programa</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copiar", copied: "Copiado"};</script>
 <script src="/docs.js"></script>

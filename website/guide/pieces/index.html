@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.0</span>
+  <span class="ver">v1.4.1</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/guide/pieces/" hreflang="en" lang="en">EN</a><a href="/fr/guide/pieces/" hreflang="fr" lang="fr">FR</a><a href="/es/guide/pieces/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -49,6 +49,8 @@
 <details class="grp" open><summary>Reference</summary><ul>
 <li><a href="/reference/language/">Language reference</a></li>
 <li><a href="/reference/builtins/">Built-in functions</a></li>
+<li><a href="/reference/exceptions/">Exceptions: try and except</a></li>
+<li><a href="/reference/libraries/">Kite libraries (.klib)</a></li>
 <li><a href="/reference/std-pieces/">Standard pieces</a></li>
 <li><a href="/reference/cli/">The kite command</a></li>
 <li><a href="/reference/pieces-registry/">Pieces and the registry</a></li>
@@ -102,7 +104,7 @@ kite remove sha256
 </code></pre></div>
 <p><code>kite.lock</code> records exact versions and checksums; if a registry copy changes, the build stops.</p>
 <h2 id="publishing">Publishing</h2>
-<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite verify            # same checks as the registry CI
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code>kite verify            # same checks <span class="k">as</span> the registry CI
 kite publish           # prepares pieces/community/&lt;name&gt;/&lt;version&gt;/ <span class="k">and</span> prints the git commands
 </code></pre></div>
 <p><code>kite publish</code> never runs git: you run the printed commands and open a pull request; CI compiles every changed piece.</p>

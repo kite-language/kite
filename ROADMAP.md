@@ -52,7 +52,13 @@ compiler, and the syntax and the default pieces' API are frozen.**
 ### 1.4.0 -- released
 - [x] Errors: `raise`, `try` / `except` / `else` / `finally` (`docs/errors.md`).
 
-### 1.5.0 -- the next version
+### 1.4.1 -- released
+- [x] Website pages for exceptions and libraries.
+
+### 1.5.0 -- the next version (stability first)
+- [ ] A reference to an element stays valid when its list grows (reference counting).
+- [ ] `check` reports the right line for an error inside an f-string, once.
+- [ ] Native back end: one pending error per thread.
 **Fast and light** (the language values: fast, light, easy)
 - [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
   within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).

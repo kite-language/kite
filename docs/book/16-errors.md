@@ -1,7 +1,7 @@
 # Errors: Result, Option and `?`
 
-Kite has no exceptions. A function that can fail returns a **`Result`**, and a function that may have nothing to return gives an
-**`Option`**. Both are ordinary generic records from the default pieces `std.result` and `std.option`.
+Kite reports failures in two ways. **Exceptions** (`raise`, `try`, `except`) are for errors that travel up through several calls: see
+[exceptions](/reference/exceptions/). **`Result`** and **`Option`**, below, are for failures the caller is expected to handle right away.
 
 ```kite
 use std.result

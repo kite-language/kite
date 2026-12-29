@@ -9,7 +9,7 @@ typed pointers, overflow checks in debug builds). This page lists the whole lang
 - Variables are created by assignment, keep one type and live in the function. `const NAME = expr` makes a read-only constant, at the top level or in a function.
 - Loops: `while cond:` / `until cond:` (stops when true) / `for x in xs:` / `for i = a to b:` (end exclusive) / `infinit:`; `break`, `continue`.
 - Conditions: `if` / `orif` / `else`. Operators: `+ - * / %`, comparisons (also on strings), `and or not`, bit operators `& | ^ << >> ~` and every compound form (`+= -= *= /= %= &= |= ^= <<= >>=`); `x.incr()` / `x.decr()`.
-- Reserved words: `to in int float string bool ptr null` (and the built-in names). `from use type class match case enum thread try failed finally` are keywords only where their meaning applies and work as ordinary names elsewhere.
+- Reserved words: `to in int float string bool ptr null` (and the built-in names). `from use type class match case enum thread try except failed finally` are keywords only where their meaning applies and work as ordinary names elsewhere.
 
 ## Types
 `int` (64 bit) `float` `bool` `string` `num` (an `int` or a `float`) `[T]` (list) `(A, B)` (tuple of scalars) `ptr<T>` `fn(A, B) -> R` (function value), records, classes, enums, and generic records `Box<int>`.
@@ -53,8 +53,8 @@ typed pointers, overflow checks in debug builds). This page lists the whole lang
 `x == null` / `x != null` test it, `a ?? b` is `a` unless it is null, and `x.unwrap_or(d)`, `x.unwrap()`, `x.is_some()`, `x.is_none()` are available.
 
 ## Errors
-No exceptions: functions return `Result<T, E>` or `Option<T>`; `x = f()?` returns the failure of `f()` from the current function (E0141 to E0144 for misuse). `panic("message")` stops with `panic at main.ki:12: message` (file and line of the call, exit code 101); `assert(cond, "why")`.
-`try: ... finally:` runs the `finally` block on every exit; a `failed:` block is parsed but never runs.
+Failures: exceptions (`raise`, `try`, `except`), or `Result<T, E>` / `Option<T>` values with `x = f()?`; `x = f()?` returns the failure of `f()` from the current function (E0141 to E0144 for misuse). `panic("message")` stops with `panic at main.ki:12: message` (file and line of the call, exit code 101); `assert(cond, "why")`.
+`try: ... except name as e: ... else: ... finally: ...` catches errors raised with `raise name("message")` (see [errors](errors.md)); `finally` runs on every exit.
 
 ## Pointers, memory, threads
 - `p = alloc(T)`, `alloc_n(T, n)`, `*p = value`, `p[i]`, `p.field` (auto-deref), `&x`, `null` (typed from context), `realloc_n copy_n zero_n ptr_to_int int_to_ptr free`.

@@ -1,7 +1,7 @@
 # Erreurs : Result, Option et `?`
 
-Kite n'a pas d'exceptions. Une fonction qui peut échouer retourne un **`Result`**, et une fonction qui peut n'avoir rien à retourner donne un
-**`Option`**. Ce sont deux simples records génériques des pièces par défaut `std.result` et `std.option`.
+Kite signale les échecs de deux façons. Les **exceptions** (`raise`, `try`, `except`) servent aux erreurs qui remontent plusieurs appels : voir
+les [exceptions](/reference/exceptions/). **`Result`** et **`Option`**, ci-dessous, servent aux échecs que l'appelant doit traiter tout de suite.
 
 ```kite
 use std.result

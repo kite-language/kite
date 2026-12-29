@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exceptions : try et except — Kite</title>
+<meta name="description" content="Une erreur a un kind (un nom à points) et un message (une chaîne). Il n&#x27;y a rien à déclarer : raise io.NotFound(&quot;data.txt&quot;) suffit, et raise io.NotFound marche sans message. Un nom">
+<link rel="icon" href="/kite-32.png">
+<link rel="canonical" href="https://kite-lang.pages.dev/fr/reference/exceptions/">
+<link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/exceptions/">
+<link rel="alternate" hreflang="fr" href="https://kite-lang.pages.dev/fr/reference/exceptions/">
+<link rel="alternate" hreflang="es" href="https://kite-lang.pages.dev/es/reference/exceptions/">
+<link rel="alternate" hreflang="x-default" href="https://kite-lang.pages.dev/reference/exceptions/">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Aller au contenu</a>
+<header class="top">
+  <button id="menu" aria-label="Menu">☰</button>
+  <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
+  <span class="ver">v1.4.1</span>
+  <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
+  <div class="langs" aria-label="Langue"><a href="/reference/exceptions/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/exceptions/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/exceptions/" hreflang="es" lang="es">ES</a></div>
+</header>
+<div class="layout">
+<aside id="side"><input id="filter" type="search" placeholder="Filtrer les pages…" aria-label="Filtrer les pages…">
+<details class="grp" open><summary>Pour commencer</summary><ul>
+<li><a href="/fr/">Introduction</a></li>
+<li><a href="/fr/installation/">Installation</a></li>
+</ul></details>
+<details class="grp" open><summary>Guide</summary><ul>
+<li><a href="/fr/guide/first-project/">Votre premier projet</a></li>
+<li><a href="/fr/guide/variables/">Variables et types</a></li>
+<li><a href="/fr/guide/control-flow/">Structures de contrôle</a></li>
+<li><a href="/fr/guide/functions/">Fonctions et constantes</a></li>
+<li><a href="/fr/guide/collections/">Collections</a></li>
+<li><a href="/fr/guide/records/">Records, classes et enums</a></li>
+<li><a href="/fr/guide/function-values/">Valeurs de fonction et lambdas</a></li>
+<li><a href="/fr/guide/generics/">Génériques</a></li>
+<li><a href="/fr/guide/errors/">Erreurs : Result, Option et ?</a></li>
+<li><a href="/fr/guide/threads/">Threads et canaux</a></li>
+<li><a href="/fr/guide/pieces/">Pièces (paquets)</a></li>
+<li><a href="/fr/guide/conditional/">Compilation conditionnelle</a></li>
+<li><a href="/fr/guide/memory/">Mémoire, pointeurs et threads</a></li>
+<li><a href="/fr/guide/style/">Écrire du Kite lisible</a></li>
+<li><a href="/fr/guide/cheatsheet/">Aide-mémoire</a></li>
+<li><a href="/fr/guide/troubleshooting/">Dépannage</a></li>
+</ul></details>
+<details class="grp" open><summary>Référence</summary><ul>
+<li><a href="/fr/reference/language/">Référence du langage</a></li>
+<li><a href="/fr/reference/builtins/">Fonctions intégrées</a></li>
+<li><a class="cur" aria-current="page" href="/fr/reference/exceptions/">Exceptions : try et except</a></li>
+<li><a href="/fr/reference/libraries/">Bibliothèques Kite (.klib)</a></li>
+<li><a href="/fr/reference/std-pieces/">Pièces standard</a></li>
+<li><a href="/fr/reference/cli/">La commande kite</a></li>
+<li><a href="/fr/reference/pieces-registry/">Pièces et registre</a></li>
+<li><a href="/fr/reference/targets/">Cibles, OS et freestanding</a></li>
+<li><a href="/fr/reference/c-interop/">Appeler du C</a></li>
+<li><a href="/fr/reference/memory/">Modèle mémoire</a></li>
+<li><a href="/fr/reference/editors/">Éditeurs</a></li>
+</ul></details>
+<details class="grp" open><summary>Projet</summary><ul>
+<li><a href="/fr/project/roadmap/">Feuille de route</a></li>
+<li><a href="/fr/project/changelog/">Journal des modifications</a></li>
+<li><a href="/fr/project/architecture/">Architecture</a></li>
+<li><a href="/fr/project/bootstrap/">Bootstrap</a></li>
+</ul></details>
+</aside>
+<main id="content">
+<div class="crumbs">Référence › Exceptions : try et except</div>
+<article>
+<h1 id="exceptions-raise-try-except-else-finally">Exceptions : <code>raise</code>, <code>try</code>, <code>except</code>, <code>else</code>, <code>finally</code></h1>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">make</span> parse(x: <span class="t">int</span>) -&gt; <span class="t">int</span>:
+    <span class="k">if</span> x &lt; <span class="n">0</span>:
+        <span class="k">raise</span> num.Negative(<span class="s">&quot;negative input&quot;</span>)
+    <span class="k">return</span> x * <span class="n">2</span>
+
+<span class="k">make</span> main():
+    <span class="k">try</span>:
+        print(parse(-<span class="n">1</span>))
+    <span class="k">except</span> num <span class="k">as</span> e:
+        print(e.kind + <span class="s">&quot;: &quot;</span> + e.message)    <span class="c">// num.Negative: negative input</span>
+    <span class="k">else</span>:
+        print(<span class="s">&quot;no error&quot;</span>)
+    <span class="k">finally</span>:
+        print(<span class="s">&quot;done&quot;</span>)
+</code></pre></div>
+<h2 id="les-noms">Les noms</h2>
+<p>Une erreur a un <code>kind</code> (un nom à points) et un <code>message</code> (une chaîne). Il n'y a rien à déclarer : <code>raise io.NotFound("data.txt")</code> suffit, et
+<code>raise io.NotFound</code> marche sans message. <strong>Un nom attrape lui-même et tout ce qui est dessous</strong> : <code>except io</code> attrape <code>io</code>, <code>io.NotFound</code> et
+<code>io.Disk.Full</code>, mais pas <code>iox</code>.</p>
+<table>
+<thead>
+<tr>
+<th>écriture</th>
+<th>attrape</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>except io.NotFound:</code></td>
+<td>ce nom et ceux en dessous</td>
+</tr>
+<tr>
+<td><code>except io, db as e:</code></td>
+<td>l'un des deux groupes, l'erreur est dans <code>e</code></td>
+</tr>
+<tr>
+<td><code>except as e:</code> / <code>except:</code></td>
+<td>tout ; doit venir en dernier (E0159)</td>
+</tr>
+</tbody>
+</table>
+<p>Dans un <code>except</code>, un <code>raise</code> seul relance la même erreur (ailleurs : E0158). <code>raise e</code> relance une erreur attrapée.</p>
+<h2 id="lordre-dexecution">L'ordre d'exécution</h2>
+<ul>
+<li>Les blocs sont essayés du premier au dernier. Une erreur que personne ne nomme remonte à l'appelant.</li>
+<li><code>else</code> s'exécute quand le <code>try</code> s'est terminé sans erreur ; ses propres erreurs ne sont pas attrapées par ces <code>except</code>.</li>
+<li><code>finally</code> s'exécute toujours. Un <code>return</code>, <code>break</code>, <code>continue</code> ou <code>raise</code> dans <code>finally</code> remplace ce qui était en cours.</li>
+<li>Une erreur qui sort de <code>main</code> affiche <code>uncaught &lt;kind&gt;: &lt;message&gt;</code> et le programme finit avec le code 1.</li>
+</ul>
+<h2 id="cout">Coût</h2>
+<p>Un programme sans <code>raise</code> est compilé comme avant. Sinon un test suit chaque appel à une fonction qui peut lever une erreur.</p>
+<h2 id="limites">Limites</h2>
+<ul>
+<li>Les erreurs du langage (index hors limites, mémoire épuisée) arrêtent le programme et ne s'attrapent pas.</li>
+<li>Avec le back end natif, les threads partagent l'erreur en cours : ne levez pas d'erreur dans plusieurs threads à la fois.</li>
+<li>Une erreur ne traverse pas une bibliothèque <code>.klib</code>, ni une fonction exportée vers du C.</li>
+</ul>
+</article>
+<footer class="pager"><a class="prev" href="/fr/reference/builtins/"><small>Précédent</small>← Fonctions intégrées</a><a class="next" href="/fr/reference/libraries/"><small>Suivant</small>Bibliothèques Kite (.klib) →</a></footer>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/errors.md">Modifier cette page sur GitHub</a></p>
+</main>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#les-noms">Les noms</a></li><li class="l2"><a href="#lordre-dexecution">L&#x27;ordre d&#x27;exécution</a></li><li class="l2"><a href="#cout">Coût</a></li><li class="l2"><a href="#limites">Limites</a></li></ul></nav>
+</div>
+<script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
+<script src="/docs.js"></script>
+</body>
+</html>

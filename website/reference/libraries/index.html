@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kite libraries (.klib) — Kite</title>
+<meta name="description" content="A .klib is compiled Kite code that a program loads when it starts. Linux x86-64 only: the file holds the code of Kite&#x27;s native back end.">
+<link rel="icon" href="/kite-32.png">
+<link rel="canonical" href="https://kite-lang.pages.dev/reference/libraries/">
+<link rel="alternate" hreflang="en" href="https://kite-lang.pages.dev/reference/libraries/">
+<link rel="alternate" hreflang="fr" href="https://kite-lang.pages.dev/fr/reference/libraries/">
+<link rel="alternate" hreflang="es" href="https://kite-lang.pages.dev/es/reference/libraries/">
+<link rel="alternate" hreflang="x-default" href="https://kite-lang.pages.dev/reference/libraries/">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top">
+  <button id="menu" aria-label="Menu">☰</button>
+  <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
+  <span class="ver">v1.4.1</span>
+  <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
+  <div class="langs" aria-label="Language"><a class="on" href="/reference/libraries/" hreflang="en" lang="en">EN</a><a href="/fr/reference/libraries/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/libraries/" hreflang="es" lang="es">ES</a></div>
+</header>
+<div class="layout">
+<aside id="side"><input id="filter" type="search" placeholder="Filter pages…" aria-label="Filter pages…">
+<details class="grp" open><summary>Getting started</summary><ul>
+<li><a href="/">Introduction</a></li>
+<li><a href="/installation/">Installation</a></li>
+</ul></details>
+<details class="grp" open><summary>Guide</summary><ul>
+<li><a href="/guide/first-project/">Your first project</a></li>
+<li><a href="/guide/variables/">Variables and types</a></li>
+<li><a href="/guide/control-flow/">Control flow</a></li>
+<li><a href="/guide/functions/">Functions and constants</a></li>
+<li><a href="/guide/collections/">Collections</a></li>
+<li><a href="/guide/records/">Records, classes and enums</a></li>
+<li><a href="/guide/function-values/">Function values and lambdas</a></li>
+<li><a href="/guide/generics/">Generics</a></li>
+<li><a href="/guide/errors/">Errors: Result, Option and ?</a></li>
+<li><a href="/guide/threads/">Threads and channels</a></li>
+<li><a href="/guide/pieces/">Pieces (packages)</a></li>
+<li><a href="/guide/conditional/">Conditional compilation</a></li>
+<li><a href="/guide/memory/">Memory, pointers and threads</a></li>
+<li><a href="/guide/style/">Writing readable Kite</a></li>
+<li><a href="/guide/cheatsheet/">Cheat sheet</a></li>
+<li><a href="/guide/troubleshooting/">Troubleshooting</a></li>
+</ul></details>
+<details class="grp" open><summary>Reference</summary><ul>
+<li><a href="/reference/language/">Language reference</a></li>
+<li><a href="/reference/builtins/">Built-in functions</a></li>
+<li><a href="/reference/exceptions/">Exceptions: try and except</a></li>
+<li><a class="cur" aria-current="page" href="/reference/libraries/">Kite libraries (.klib)</a></li>
+<li><a href="/reference/std-pieces/">Standard pieces</a></li>
+<li><a href="/reference/cli/">The kite command</a></li>
+<li><a href="/reference/pieces-registry/">Pieces and the registry</a></li>
+<li><a href="/reference/targets/">Targets, OS and freestanding</a></li>
+<li><a href="/reference/c-interop/">Calling C</a></li>
+<li><a href="/reference/memory/">Memory model</a></li>
+<li><a href="/reference/editors/">Editors</a></li>
+</ul></details>
+<details class="grp" open><summary>Project</summary><ul>
+<li><a href="/project/roadmap/">Roadmap</a></li>
+<li><a href="/project/changelog/">Changelog</a></li>
+<li><a href="/project/architecture/">Architecture</a></li>
+<li><a href="/project/bootstrap/">Bootstrap</a></li>
+</ul></details>
+</aside>
+<main id="content">
+<div class="crumbs">Reference › Kite libraries (.klib)</div>
+<article>
+<h1 id="kite-libraries-klib">Kite libraries (<code>.klib</code>)</h1>
+<p>A <code>.klib</code> is compiled Kite code that a program loads when it starts. Linux x86-64 only: the file holds the code of Kite's native back end.</p>
+<h2 id="build-a-library">Build a library</h2>
+<div class="codeblock"><span class="lang">bash</span><button class="copy" type="button">copy</button><pre class="code"><code>kite build --lib-kite          # target/debug/&lt;package&gt;.klib (add --release for target/release/)
+</code></pre></div>
+<h2 id="use-it">Use it</h2>
+<p>Declare the functions, then call them through the name of the file:</p>
+<div class="codeblock"><span class="lang">kite</span><button class="copy" type="button">copy</button><pre class="code"><code><span class="k">extern</span> klib <span class="s">&quot;mathlib.klib&quot;</span>:
+    <span class="k">make</span> add(a: <span class="t">int</span>, b: <span class="t">int</span>) -&gt; <span class="t">int</span>
+
+<span class="k">make</span> main():
+    print(mathlib.add(<span class="n">1</span>, <span class="n">2</span>))
+</code></pre></div>
+<ul>
+<li>Types are checked twice: the calls against the declarations when the program is built, the declarations against the library when it starts.</li>
+<li>A relative path is taken from the directory <strong>of the program</strong>, not the current one. The build does not copy the library: put it there yourself.</li>
+<li>The library is mapped before <code>main</code>. A missing or incompatible file, or a missing signature, ends the program with a message.</li>
+<li>A library can be replaced by a newer one without rebuilding, as long as it keeps the declared signatures.</li>
+<li>Only <code>int</code>, <code>float</code>, <code>bool</code> and <code>string</code> cross the boundary. The declaring file is the only one that can use the <code>name.function</code> form.</li>
+<li>The program must be built by the native back end. A library cannot use another library yet.</li>
+</ul>
+<h2 id="what-is-exported">What is exported</h2>
+<p>Every function written in the project's entry file (<code>src/lib.ki</code> or <code>src/main.ki</code>), except <code>main</code> and names starting with <code>_</code>. Parameters and results
+may be <code>int</code>, <code>float</code>, <code>bool</code> or <code>string</code>; a function may also return nothing. Any other exported type stops the build with an error.</p>
+<h2 id="file-layout">File layout</h2>
+<p>A text header, one <code>key value</code> per line, then the line <code>end</code>, then the raw image.</p>
+<div class="codeblock"><span class="lang">text</span><button class="copy" type="button">copy</button><pre class="code"><code>KLIB 1
+abi 1
+arch x86_64-linux
+name mathlib
+version 0.1.0
+compiler 1.3.0
+sha256 &lt;hash of the image, 64 hex digits&gt;
+image &lt;length of the image in bytes&gt;
+export &lt;offset in the image&gt; add(int,int)-&gt;int
+end
+&lt;image&gt;
+</code></pre></div>
+<p>A loader must refuse an unknown format number, <code>abi</code> or <code>arch</code> and a wrong length. <code>abi</code> changes whenever the calling convention or the
+memory layout of values changes; reference counting, when it arrives, will change it.</p>
+<p>The hash lets a tool detect a damaged file; <strong>programs do not check it at start-up yet</strong>. It is not a signature: a library is native code with all the rights of the program that loads it, so only load
+libraries you trust.</p>
+<h2 id="calling-convention-abi-1">Calling convention (ABI 1)</h2>
+<ul>
+<li>The image is position independent: map it readable and executable anywhere, then call <code>image + offset</code>.</li>
+<li>Arguments are on the stack, 8 bytes each, the first one on top; the caller removes them. The result is in <code>rax</code> (a <code>float</code> as its bits, a <code>bool</code>
+  as 0 or 1, a <code>string</code> as the address of zero-terminated bytes).</li>
+<li><code>r15</code> is the next free byte of the heap and <code>r14</code> its end, where the free-list table starts (zeroed, <code>table_bytes</code> in <code>compiler/konfig.toml</code>).
+  Keep <code>r15</code> after a call. A function may change every other register except <code>rsp</code> and <code>rbp</code>.</li>
+<li>A string returned by the library lives in that heap.</li>
+<li>A failure inside the library (index out of range, heap exhausted) ends the process.</li>
+</ul>
+<p><code>stdlib/tests/klib/check.py</code> is a complete loader following these rules.</p>
+</article>
+<footer class="pager"><a class="prev" href="/reference/exceptions/"><small>Previous</small>← Exceptions: try and except</a><a class="next" href="/reference/std-pieces/"><small>Next</small>Standard pieces →</a></footer>
+<p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/klib.md">Edit this page on GitHub</a></p>
+</main>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#build-a-library">Build a library</a></li><li class="l2"><a href="#use-it">Use it</a></li><li class="l2"><a href="#what-is-exported">What is exported</a></li><li class="l2"><a href="#file-layout">File layout</a></li><li class="l2"><a href="#calling-convention-abi-1">Calling convention (ABI 1)</a></li></ul></nav>
+</div>
+<script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
+<script src="/docs.js"></script>
+</body>
+</html>
