@@ -17,3 +17,4 @@ for f in "$@"; do
   if ! cmp -s /tmp/dt_rs.txt /tmp/dt_ki.txt; then fail=$((fail+1)); echo "DIFF $f"; fi
 done
 echo "$mode: $n files, $fail differ"
+[ "$fail" -eq 0 ]

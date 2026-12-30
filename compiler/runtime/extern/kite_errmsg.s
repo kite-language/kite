@@ -1,9 +1,8 @@
 .intel_syntax noprefix
 .text
 .include "bump.inc"
-# the address of one word of the pending error (`raise`); shared by the threads of a native program
+# the address of one word of the pending error (`raise`). Each thread has its own table at r14: the free lists only
+# use its first half, the error words sit at its end.
 kite_errmsg:
-  lea rax,[rip+1f]
+  lea rax,[r14+TABLE_BYTES-8]
   ret
-  .balign 8
-1: .quad 0

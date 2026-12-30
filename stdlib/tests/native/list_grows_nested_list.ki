@@ -1,0 +1,14 @@
+make grow(all: [[int]]):
+    i = 0
+    while i < 1000:
+        append(all, [i])
+        i += 1
+
+make touch(one: [int], all: [[int]]):
+    grow(all)
+    append(one, 9)
+
+make main():
+    all: [[int]] = [[1]]
+    touch(all[0], all)
+    print(len(all[0]))

@@ -252,19 +252,19 @@ bytes = [
 [native.extern.kite_errflag]
 source = "runtime/extern/kite_errflag.s"
 bytes = [
-  72, 141, 5, 1, 0, 0, 0, 195, 0, 0, 0, 0, 0, 0, 0, 0
+  73, 141, 134, 232, 3, 0, 0, 195
 ]
 
 [native.extern.kite_errkind]
 source = "runtime/extern/kite_errkind.s"
 bytes = [
-  72, 141, 5, 1, 0, 0, 0, 195, 0, 0, 0, 0, 0, 0, 0, 0
+  73, 141, 134, 240, 3, 0, 0, 195
 ]
 
 [native.extern.kite_errmsg]
 source = "runtime/extern/kite_errmsg.s"
 bytes = [
-  72, 141, 5, 1, 0, 0, 0, 195, 0, 0, 0, 0, 0, 0, 0, 0
+  73, 141, 134, 248, 3, 0, 0, 195
 ]
 
 [native.extern.log]

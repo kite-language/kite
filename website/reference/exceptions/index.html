@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/exceptions/" hreflang="en" lang="en">EN</a><a href="/fr/reference/exceptions/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/exceptions/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -125,7 +125,7 @@
 <h2 id="limits">Limits</h2>
 <ul>
 <li>Failures of the language itself (index out of range, out of memory) end the program; they cannot be caught.</li>
-<li>With the native back end, threads share the pending error: do not raise in more than one thread at a time.</li>
+<li>Each thread has its own pending error. A function run with <code>spawn</code> must catch its errors (<code>except:</code>), or the build fails (E0160).</li>
 <li>An error cannot cross a <code>.klib</code> boundary (the build refuses to export such a function). Do not let one leave a function exported to C
   either: the C caller does not see it.</li>
 </ul>

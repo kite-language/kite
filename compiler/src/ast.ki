@@ -155,3 +155,41 @@ make dump_node(ast: Ast, id: int, depth: int) -> string:
     for k in n.kids:
         out = out + " " + dump_node(ast, k, depth + 1)
     return out + ")"
+
+// True when the tree at `id` calls a function of `set`, or calls through a value.
+make calls_into(ast: Ast, id: int, set: StrMap_int) -> bool:
+    if id < 0:
+        return false
+    n = ast.nodes[id]
+    if n.kind == "CallFn" or (n.kind == "Call" and set.has(n.text)):
+        return true
+    // what the `try` block raises stays in it when an `except` takes everything
+    first = 0
+    if n.kind == "Try" and n.text == "all":
+        first = 1
+    i = 0
+    for k in n.kids:
+        i += 1
+        if i > first and calls_into(ast, k, set):
+            return true
+    return false
+
+// The functions an error can come out of: `__raise` and, step by step, everything that calls one of them.
+make find_raisers(ast: Ast, fnn: [int]) -> StrMap_int:
+    set = StrMap_int()
+    for f in fnn:
+        if ast.nodes[f].text == "__" + "raise":
+            set.set("__" + "raise", 1)
+    if not set.has("__" + "raise"):
+        return set
+    more = true
+    while more:
+        more = false
+        for f in fnn:
+            name = ast.nodes[f].text
+            if not set.has(name) and name != "__" + "restore" and ast.nodes[f].kids[3] >= 0:
+                if calls_into(ast, ast.nodes[f].kids[3], set):
+                    set.set(name, 1)
+                    more = true
+    return set
+

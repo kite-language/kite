@@ -41,3 +41,8 @@ Memory that you manage yourself (`alloc`, `free`, pointer arithmetic, `ptr_to_in
 - A **function value** points to a block `[code pointer, captured values...]`.
 - Heap allocations use plain `malloc`/`free`, declared at the top of every `.ll` file; `--freestanding` builds keep calling them (you provide them, or use `--runtime core`, a bump allocator that never frees).
 - Indexing is **0-based** everywhere (`substr(s, start, end)` is half-open).
+
+## Records and lists inside a list
+
+Each one lives in a block of its own, and the list keeps its address: growing, inserting into or sorting the list never moves an element, so a
+function that received `a[i]` still works on the right one. These blocks are not freed when the element is removed. A `for` variable is a copy.

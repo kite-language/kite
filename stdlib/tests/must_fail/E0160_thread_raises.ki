@@ -1,0 +1,6 @@
+make job(n: int):
+    raise job.Failed("x")
+
+make main():
+    t = spawn(job, 1)
+    thread_join(t)

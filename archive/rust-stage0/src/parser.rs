@@ -1083,6 +1083,11 @@ impl Parser {
                         ));
                         return Err(());
                     }
+                    // these tokens were numbered inside the braces: report on the f-string itself
+                    let mut toks = toks;
+                    for tok in &mut toks {
+                        tok.span = span;
+                    }
                     let mut sub = Parser::new(toks);
                     let inner = match sub.parse_expr() {
                         Ok(e) => e,

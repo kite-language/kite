@@ -1,11 +1,11 @@
 # Versions
 
 Every repository (and every editor integration) has **its own version**, bumped only when *it* changes.
-The editor integrations all start at **1.0.0**; the compiler is at **1.4.1**.
+The editor integrations all start at **1.0.0**; the compiler is at **1.5.0**.
 
 | repository | version | where the version is set | changelog |
 |---|---|---|---|
-| [kite](https://github.com/kite-language/kite) (compiler, docs, scripts) | **1.4.1** | `archive/rust-stage0/Cargo.toml` (and its `Cargo.lock`), `compiler/kite.toml`, `compiler/src/cli.ki` (`kite --version`), `README.md` | `CHANGELOG.md` |
+| [kite](https://github.com/kite-language/kite) (compiler, docs, scripts) | **1.5.0** | `archive/rust-stage0/Cargo.toml` (and its `Cargo.lock`), `compiler/kite.toml`, `compiler/src/cli.ki` (`kite --version`), `README.md` | `CHANGELOG.md` |
 | [tree-sitter-kite](https://github.com/kite-language/tree-sitter-kite) | **1.0.0** | `package.json`, `tree-sitter.json`, `Cargo.toml` (`scripts/bump-version.sh`) | `CHANGELOG.md` |
 | [vscode-kite](https://github.com/kite-language/vscode-kite) | **1.0.0** | `package.json` | `CHANGELOG.md` |
 | [zed-kite](https://github.com/kite-language/zed-kite) | **1.0.0** | `extension.toml` | `CHANGELOG.md` |

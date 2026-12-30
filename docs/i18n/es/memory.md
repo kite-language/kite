@@ -41,3 +41,8 @@ La memoria que gestionas tú mismo (`alloc`, `free`, aritmética de punteros, `p
 - Un **valor de función** apunta a un bloque `[puntero de código, valores capturados...]`.
 - Las asignaciones del heap usan `malloc`/`free` normales, declarados al principio de cada archivo `.ll`; las compilaciones `--freestanding` siguen llamándolos (tú los aportas, o usas `--runtime core`, un asignador «bump» que nunca libera).
 - La indexación empieza en **0** en todas partes (`substr(s, inicio, fin)` es semiabierto).
+
+## Registros y listas dentro de una lista
+
+Cada uno tiene su propio bloque y la lista guarda su dirección: hacer crecer la lista o insertar en ella nunca mueve un elemento, así que una función
+que recibió `a[i]` sigue trabajando sobre el correcto. Estos bloques no se liberan al quitar el elemento. La variable de un `for` es una copia.

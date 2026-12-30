@@ -30,7 +30,7 @@ make fn_binds(fa: Ast, id: int, name: string) -> bool:
     if id < 0:
         return false
     k = fa.nodes[id].kind
-    if (k == "LIdent" or k == "Param" or k == "ForRange" or k == "ForEach" or k == "Try") and fa.nodes[id].text == name:
+    if (k == "LIdent" or k == "Param" or k == "ForRange" or k == "ForEach") and fa.nodes[id].text == name:
         return true
     kl = fa.nodes[id].kids
     for c in kl:

@@ -1893,6 +1893,17 @@ make fix_block_types(ast: Ast, b: int, enum_idx: StrMap_int) -> int:
 // Analyzes the desugared program in place. Diagnostics (analysis first, then the declaration
 // pre-pass, as in Rust) go to `diags`. `org_*` map item names to their defining file for
 // multi-file projects (may be empty). Returns true when the program is well typed.
+make check_spawns(ast: Ast, id: int, raisers: StrMap_int, diags: Diags):
+    if id < 0:
+        return
+    n = ast.nodes[id]
+    if n.kind == "Call" and n.text == "spawn" and len(n.kids) > 0:
+        target = ast.nodes[n.kids[0]].text
+        if raisers.has(target):
+            diags.add("E0160", f"`{target}` runs as a thread and can raise: catch the error inside it", n.span)
+    for k in n.kids:
+        check_spawns(ast, k, raisers, diags)
+
 make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_names: [string], org_files: [string], org_srcs: [string]) -> bool:
     s = Sema()
     s.ast = ast
@@ -2084,8 +2095,22 @@ make sema_program(ast: Ast, root: int, diags: Diags, require_main: bool, org_nam
 
     if len(s.diags.items) > 0:
         for d in s.diags.items:
-            append(diags.items, d)
+            // one mistake, one message
+            known = false
+            for o in diags.items:
+                if o.code == d.code and o.title == d.title and o.span.line == d.span.line and o.span.col == d.span.col and o.file == d.file:
+                    known = true
+            if not known:
+                append(diags.items, d)
         return false
+
+    // an error that leaves a thread would be lost: nobody is waiting to catch it
+    raisers = find_raisers(ast, fn_nodes)
+    if raisers.has("__" + "raise"):
+        for f in fn_nodes:
+            check_spawns(ast, ast.nodes[f].kids[3], raisers, diags)
+        if diags.had_errors():
+            return false
 
     // the typed program: infer-and-store non-void return types
     for f in fn_nodes:

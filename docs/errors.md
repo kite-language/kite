@@ -46,6 +46,6 @@ A program without `raise` is compiled exactly as before. Otherwise a test follow
 ## Limits
 
 - Failures of the language itself (index out of range, out of memory) end the program; they cannot be caught.
-- With the native back end, threads share the pending error: do not raise in more than one thread at a time.
+- Each thread has its own pending error. A function run with `spawn` must catch its errors (`except:`), or the build fails (E0160).
 - An error cannot cross a `.klib` boundary (the build refuses to export such a function). Do not let one leave a function exported to C
   either: the C caller does not see it.

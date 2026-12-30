@@ -1,0 +1,41 @@
+class P:
+    name: string
+    tags: [int]
+
+make p(n: int) -> P:
+    v = P()
+    v.name = "p" + str(n)
+    v.tags = [n]
+    return v
+
+make show(a: [P]):
+    s = ""
+    for x in a:
+        s = s + x.name + ":" + str(len(x.tags)) + " "
+    print(s)
+
+make main():
+    a: [P] = [p(1), p(2), p(3)]
+    insert(a, 1, p(4))
+    show(a)
+    r = remove(a, 0)
+    print(r.name)
+    l = pop(a)
+    print(l.name)
+    show(a)
+    a[0] = a[1]
+    a[0].name = "changed"
+    append(a[1].tags, 7)
+    show(a)
+    append(a, a[0])
+    insert(a, 0, a[len(a) - 1])
+    show(a)
+    g: [[[int]]] = []
+    for i in [0, 1, 2]:
+        append(g, [[i]])
+    append(g[0][0], 5)
+    g[1] = g[0]
+    print(len(g[1][0]))
+    clear(a)
+    append(a, p(9))
+    show(a)

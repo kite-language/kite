@@ -41,3 +41,8 @@ La mémoire que vous gérez vous-même (`alloc`, `free`, arithmétique de pointe
 - Une **valeur de fonction** pointe vers un bloc `[pointeur de code, valeurs capturées...]`.
 - Les allocations du tas utilisent de simples `malloc`/`free`, déclarés en haut de chaque fichier `.ll` ; les builds `--freestanding` continuent de les appeler (vous les fournissez, ou utilisez `--runtime core`, un allocateur « bump » qui ne libère jamais).
 - L'indexation commence à **0** partout (`substr(s, début, fin)` est semi-ouvert).
+
+## Enregistrements et listes dans une liste
+
+Chacun a son propre bloc, et la liste garde son adresse : faire grandir la liste ou y insérer ne déplace jamais un élément, donc une fonction qui a
+reçu `a[i]` travaille toujours sur le bon. Ces blocs ne sont pas libérés quand l'élément est retiré. La variable d'un `for` est une copie.

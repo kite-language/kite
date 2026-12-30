@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/project/roadmap/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/project/roadmap/" hreflang="fr" lang="fr">FR</a><a href="/es/project/roadmap/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -171,15 +171,17 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <ul>
 <li>[x] Website pages for exceptions and libraries.</li>
 </ul>
-<h3 id="150-the-next-version-stability-first">1.5.0 -- the next version (stability first)</h3>
+<h3 id="142-released">1.4.2 -- released</h3>
 <ul>
-<li>[ ] A reference to an element stays valid when its list grows (reference counting).</li>
-<li>[ ] <code>check</code> reports the right line for an error inside an f-string, once.</li>
-<li>[ ] Native back end: one pending error per thread.
-<strong>Fast and light</strong> (the language values: fast, light, easy)</li>
-<li>[ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
-  within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).</li>
-<li>[ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).</li>
+<li>[x] One pending error per thread; E0160; positions of errors inside f-strings.</li>
+</ul>
+<h3 id="150-released">1.5.0 -- released</h3>
+<ul>
+<li>[x] A reference to an element stays valid when its list grows.</li>
+</ul>
+<h3 id="160-the-next-version">1.6.0 -- the next version</h3>
+<ul>
+<li>[ ] Free the blocks of removed list elements.</li>
 </ul>
 <p><strong>Libraries, what is left</strong>
 - [ ] Still to do: check the SHA-256 at start-up, copy libraries next to the built program, <code>extern klib</code> inside a library or in several files, other
@@ -254,7 +256,7 @@ compiler, and the syntax and the default pieces' API are frozen.</strong></p>
 <footer class="pager"><a class="prev" href="/fr/reference/editors/"><small>Précédent</small>← Éditeurs</a><a class="next" href="/fr/project/changelog/"><small>Suivant</small>Journal des modifications →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/ROADMAP.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#121-fixes">1.2.1 -- fixes</a></li><li class="l3"><a href="#120-released">1.2.0 -- released</a></li><li class="l3"><a href="#130-released">1.3.0 -- released</a></li><li class="l3"><a href="#140-released">1.4.0 -- released</a></li><li class="l3"><a href="#141-released">1.4.1 -- released</a></li><li class="l3"><a href="#150-the-next-version-stability-first">1.5.0 -- the next version (stability first)</a></li><li class="l3"><a href="#later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</a></li><li class="l3"><a href="#small-finishing-touches-moved-to-150-unless-ticked">Small finishing touches (moved to 1.5.0 unless ticked)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#done">Done</a></li><li class="l2"><a href="#road-to-100">Road to 1.0.0</a></li><li class="l3"><a href="#100-released-see-the-table-above">1.0.0 -- released (see the table above)</a></li><li class="l3"><a href="#121-fixes">1.2.1 -- fixes</a></li><li class="l3"><a href="#120-released">1.2.0 -- released</a></li><li class="l3"><a href="#130-released">1.3.0 -- released</a></li><li class="l3"><a href="#140-released">1.4.0 -- released</a></li><li class="l3"><a href="#141-released">1.4.1 -- released</a></li><li class="l3"><a href="#142-released">1.4.2 -- released</a></li><li class="l3"><a href="#150-released">1.5.0 -- released</a></li><li class="l3"><a href="#160-the-next-version">1.6.0 -- the next version</a></li><li class="l3"><a href="#later-in-the-1x-line-decided-not-scheduled-yet">Later in the 1.x line (decided, not scheduled yet)</a></li><li class="l3"><a href="#small-finishing-touches-moved-to-150-unless-ticked">Small finishing touches (moved to 1.5.0 unless ticked)</a></li><li class="l2"><a href="#not-scheduled-no-date-no-stage">Not scheduled (no date, no stage)</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>

@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/memory/" hreflang="en" lang="en">EN</a><a href="/fr/reference/memory/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/memory/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -106,11 +106,14 @@ reclamation strategy, is future work.</p>
 <li>Heap allocations use plain <code>malloc</code>/<code>free</code>, declared at the top of every <code>.ll</code> file; <code>--freestanding</code> builds keep calling them (you provide them, or use <code>--runtime core</code>, a bump allocator that never frees).</li>
 <li>Indexing is <strong>0-based</strong> everywhere (<code>substr(s, start, end)</code> is half-open).</li>
 </ul>
+<h2 id="records-and-lists-inside-a-list">Records and lists inside a list</h2>
+<p>Each one lives in a block of its own, and the list keeps its address: growing, inserting into or sorting the list never moves an element, so a
+function that received <code>a[i]</code> still works on the right one. These blocks are not freed when the element is removed. A <code>for</code> variable is a copy.</p>
 </article>
 <footer class="pager"><a class="prev" href="/reference/c-interop/"><small>Previous</small>← Calling C</a><a class="next" href="/reference/editors/"><small>Next</small>Editors →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/memory.md">Edit this page on GitHub</a></p>
 </main>
-<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#what-you-do-not-manage-it-means-today">What &quot;you do not manage it&quot; means today</a></li><li class="l2"><a href="#values-and-sharing">Values and sharing</a></li><li class="l2"><a href="#pointers">Pointers</a></li><li class="l2"><a href="#the-low-level-view">The low-level view</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><h5>On this page</h5><ul><li class="l2"><a href="#what-you-do-not-manage-it-means-today">What &quot;you do not manage it&quot; means today</a></li><li class="l2"><a href="#values-and-sharing">Values and sharing</a></li><li class="l2"><a href="#pointers">Pointers</a></li><li class="l2"><a href="#the-low-level-view">The low-level view</a></li><li class="l2"><a href="#records-and-lists-inside-a-list">Records and lists inside a list</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copy", copied: "Copied"};</script>
 <script src="/docs.js"></script>

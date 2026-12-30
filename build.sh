@@ -188,6 +188,10 @@ if [ "${1:-}" = "test" ]; then
       done
       rm -rf "$et"
     done
+    # an error inside an f-string is reported on its line, once
+    printf 'make main():\n    x = 1\n    print(f"a {missing}")\n' > src/main.ki
+    out=$("$KC" check 2>&1 || true)
+    if [ "$(grep -c '^error\[' <<<"$out")" = 1 ] && grep -q 'main.ki:3:' <<<"$out"; then echo "f-string position: ok"; else echo "f-string position: FAILED"; fi
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
     printf 'use std.time\nmake main():\n    print(time.now_ms())\n' > src/main.ki

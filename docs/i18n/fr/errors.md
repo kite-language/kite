@@ -45,5 +45,5 @@ Un programme sans `raise` est compilé comme avant. Sinon un test suit chaque ap
 ## Limites
 
 - Les erreurs du langage (index hors limites, mémoire épuisée) arrêtent le programme et ne s'attrapent pas.
-- Avec le back end natif, les threads partagent l'erreur en cours : ne levez pas d'erreur dans plusieurs threads à la fois.
+- Chaque thread a sa propre erreur en cours. Une fonction lancée avec `spawn` doit attraper ses erreurs (`except:`), sinon la construction échoue (E0160).
 - Une erreur ne traverse pas une bibliothèque `.klib`, ni une fonction exportée vers du C.

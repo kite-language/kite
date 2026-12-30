@@ -55,14 +55,14 @@ compiler, and the syntax and the default pieces' API are frozen.**
 ### 1.4.1 -- released
 - [x] Website pages for exceptions and libraries.
 
-### 1.5.0 -- the next version (stability first)
-- [ ] A reference to an element stays valid when its list grows (reference counting).
-- [ ] `check` reports the right line for an error inside an f-string, once.
-- [ ] Native back end: one pending error per thread.
-**Fast and light** (the language values: fast, light, easy)
-- [ ] An optimiser for the native back end: register allocation, inlining, constant and copy propagation, dead-code elimination, smaller binaries; target:
-  within 1.5x of LLVM -O2 on the benchmark programs (today about 3x slower on call-heavy code).
-- [ ] Native code for Windows, macOS, AArch64, RISC-V and WebAssembly, so that LLVM is no longer needed anywhere (Mach-O and PE writers, per-architecture encoders).
+### 1.4.2 -- released
+- [x] One pending error per thread; E0160; positions of errors inside f-strings.
+
+### 1.5.0 -- released
+- [x] A reference to an element stays valid when its list grows.
+
+### 1.6.0 -- the next version
+- [ ] Free the blocks of removed list elements.
 
 **Libraries, what is left**
 - [ ] Still to do: check the SHA-256 at start-up, copy libraries next to the built program, `extern klib` inside a library or in several files, other

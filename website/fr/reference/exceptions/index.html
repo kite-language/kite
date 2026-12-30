@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/exceptions/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/exceptions/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/exceptions/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -124,7 +124,7 @@
 <h2 id="limites">Limites</h2>
 <ul>
 <li>Les erreurs du langage (index hors limites, mémoire épuisée) arrêtent le programme et ne s'attrapent pas.</li>
-<li>Avec le back end natif, les threads partagent l'erreur en cours : ne levez pas d'erreur dans plusieurs threads à la fois.</li>
+<li>Chaque thread a sa propre erreur en cours. Une fonction lancée avec <code>spawn</code> doit attraper ses erreurs (<code>except:</code>), sinon la construction échoue (E0160).</li>
 <li>Une erreur ne traverse pas une bibliothèque <code>.klib</code>, ni une fonction exportée vers du C.</li>
 </ul>
 </article>

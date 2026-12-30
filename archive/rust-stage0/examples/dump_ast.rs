@@ -270,6 +270,8 @@ fn stmt(s: &Stmt) -> String {
                 block(try_block),
                 opt(failed_block.as_ref().map(block)),
                 opt(finally_block.as_ref().map(block)),
+                // the Kite parser also keeps an `else` block; the seed has no such syntax
+                opt(None),
             ],
         ),
     }

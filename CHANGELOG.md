@@ -2,6 +2,18 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.5.0 -- stable addresses
+
+- **Fixed, memory safety:** a list of records or of lists now keeps each element in a block of its own. A function that received `a[i]` and grew `a`
+  used to work on freed or old memory, and its writes were lost. Both compilers, both back ends.
+- Cost: more allocations (checking the compiler itself: about 0.4 s and 174 MB before, 0.5 s and 223 MB now), and removed elements are not freed.
+
+## 1.4.2 -- fixes
+
+- With the native back end, each thread now has its own pending error.
+- **E0160:** a function run with `spawn` can no longer let an error out (it was silently lost).
+- An error inside an f-string is reported on the right line; a diagnostic is no longer printed twice.
+
 ## 1.4.1 -- documentation
 
 - The website now has the pages for exceptions and `.klib` libraries, in the three languages; the guide and the language reference no longer say

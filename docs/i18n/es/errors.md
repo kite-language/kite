@@ -45,5 +45,5 @@ Un programa sin `raise` se compila como antes. Si no, una comprobación sigue a 
 ## Límites
 
 - Los errores del propio lenguaje (índice fuera de rango, memoria agotada) detienen el programa y no se capturan.
-- Con el back end nativo, los hilos comparten el error pendiente: no lances errores en varios hilos a la vez.
+- Cada hilo tiene su propio error pendiente. Una función lanzada con `spawn` debe capturar sus errores (`except:`); si no, la compilación falla (E0160).
 - Un error no cruza una biblioteca `.klib` ni una función exportada a C.

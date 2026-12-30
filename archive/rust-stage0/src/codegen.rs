@@ -510,11 +510,17 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
                     IrValue::Param(last.trim_start_matches('%').to_string())
                 }
             };
-            let ep = emit_list_bounds_checked_ptr(base, &idx_val, elem_ty, fctx, out);
+            let st = slot_type(&ety);
+            let ep = emit_list_slot_ptr(base, &idx_val, elem_ty, fctx, out);
             let (idx_str, _) = emit_value(&idx_val, fctx, &IrType::I64, out);
-            let _ = writeln!(out, "  %.t{dest} = load {ety}, {ety}* {ep}");
+            let mut at_elem = ep.clone();
+            if st != ety {
+                at_elem = fresh_ptr_name();
+                let _ = writeln!(out, "  {at_elem} = load {ety}*, {ety}** {ep}");
+            }
+            let _ = writeln!(out, "  %.t{dest} = load {ety}, {ety}* {at_elem}");
             // memmove the tail down by one element.
-            let one = emit_sizeof(&ety, out);
+            let one = emit_sizeof(&st, out);
             let next = fresh_ptr_name();
             let rest = fresh_reg_name();
             let rest_n = fresh_reg_name();
@@ -523,13 +529,13 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let src8 = fresh_ptr_name();
             let _ = writeln!(
                 out,
-                "  {next} = getelementptr inbounds {ety}, {ety}* {ep}, i64 1"
+                "  {next} = getelementptr inbounds {st}, {st}* {ep}, i64 1"
             );
             let _ = writeln!(out, "  {rest} = sub i64 {len}, {idx_str}");
             let _ = writeln!(out, "  {rest_n} = sub i64 {rest}, 1");
             let _ = writeln!(out, "  {bytes} = mul i64 {rest_n}, {one}");
-            let _ = writeln!(out, "  {dst8} = bitcast {ety}* {ep} to i8*");
-            let _ = writeln!(out, "  {src8} = bitcast {ety}* {next} to i8*");
+            let _ = writeln!(out, "  {dst8} = bitcast {st}* {ep} to i8*");
+            let _ = writeln!(out, "  {src8} = bitcast {st}* {next} to i8*");
             let _ = writeln!(
                 out,
                 "  call i8* @memmove(i8* {dst8}, i8* {src8}, i64 {bytes})"
@@ -563,6 +569,8 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
                 "  {dp} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 2"
             );
             let _ = writeln!(out, "  {data} = load {ety}*, {ety}** {dp}");
+            let st = slot_type(&ety);
+            let data = emit_cells(&ety, &data, out);
             let (idx, _) = emit_value(index, fctx, &IrType::I64, out);
             let last_i = fresh_reg_name();
             let lastp = fresh_ptr_name();
@@ -570,33 +578,33 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let _ = writeln!(out, "  {last_i} = sub i64 {len}, 1");
             let _ = writeln!(
                 out,
-                "  {lastp} = getelementptr inbounds {ety}, {ety}* {data}, i64 {last_i}"
+                "  {lastp} = getelementptr inbounds {st}, {st}* {data}, i64 {last_i}"
             );
-            let _ = writeln!(out, "  {tmp} = load {ety}, {ety}* {lastp}");
+            let _ = writeln!(out, "  {tmp} = load {st}, {st}* {lastp}");
             let at = fresh_ptr_name();
             let at8 = fresh_ptr_name();
             let nx = fresh_ptr_name();
             let nx8 = fresh_ptr_name();
             let n = fresh_reg_name();
-            let one = emit_sizeof(&ety, out);
+            let one = emit_sizeof(&st, out);
             let bytes = fresh_reg_name();
             let _ = writeln!(
                 out,
-                "  {at} = getelementptr inbounds {ety}, {ety}* {data}, i64 {idx}"
+                "  {at} = getelementptr inbounds {st}, {st}* {data}, i64 {idx}"
             );
             let _ = writeln!(
                 out,
-                "  {nx} = getelementptr inbounds {ety}, {ety}* {at}, i64 1"
+                "  {nx} = getelementptr inbounds {st}, {st}* {at}, i64 1"
             );
             let _ = writeln!(out, "  {n} = sub i64 {last_i}, {idx}");
             let _ = writeln!(out, "  {bytes} = mul i64 {n}, {one}");
-            let _ = writeln!(out, "  {at8} = bitcast {ety}* {at} to i8*");
-            let _ = writeln!(out, "  {nx8} = bitcast {ety}* {nx} to i8*");
+            let _ = writeln!(out, "  {at8} = bitcast {st}* {at} to i8*");
+            let _ = writeln!(out, "  {nx8} = bitcast {st}* {nx} to i8*");
             let _ = writeln!(
                 out,
                 "  call i8* @memmove(i8* {nx8}, i8* {at8}, i64 {bytes})"
             );
-            let _ = writeln!(out, "  store {ety} {tmp}, {ety}* {at}");
+            let _ = writeln!(out, "  store {st} {tmp}, {st}* {at}");
         }
         IrInstr::ListLen { dest, base } => {
             let elem_ty = match fctx.locals.get(base) {
@@ -1153,21 +1161,26 @@ fn emit_list_init(
     let header_ty = format!("{{ i64, i64, {ety}* }}");
 
     let raw_ptr = fresh_ptr_name();
-    let one_size = emit_sizeof(&ety, out);
+    let st = slot_type(&ety);
+    let one_size = emit_sizeof(&st, out);
     let total_bytes = fresh_reg_name();
     let _ = writeln!(out, "  {total_bytes} = mul i64 {one_size}, {}", n.max(1));
     let _ = writeln!(out, "  {raw_ptr} = call i8* @malloc(i64 {total_bytes})");
     let data_ptr = fresh_ptr_name();
     let _ = writeln!(out, "  {data_ptr} = bitcast i8* {raw_ptr} to {ety}*");
 
+    let arr = emit_cells(&ety, &data_ptr, out);
     for (i, value) in values.iter().enumerate() {
-        let (val_str, _) = emit_value(value, fctx, elem_ty, out);
+        let (mut val_str, _) = emit_value(value, fctx, elem_ty, out);
+        if st != ety {
+            val_str = emit_box(&ety, &val_str, out);
+        }
         let elem_ptr = fresh_ptr_name();
         let _ = writeln!(
             out,
-            "  {elem_ptr} = getelementptr inbounds {ety}, {ety}* {data_ptr}, i64 {i}"
+            "  {elem_ptr} = getelementptr inbounds {st}, {st}* {arr}, i64 {i}"
         );
-        let _ = writeln!(out, "  store {ety} {val_str}, {ety}* {elem_ptr}");
+        let _ = writeln!(out, "  store {st} {val_str}, {st}* {elem_ptr}");
     }
 
     let len_ptr = fresh_ptr_name();
@@ -1199,7 +1212,8 @@ fn emit_list_append(
 ) {
     let ety = llvm_type(elem_ty);
     let header_ty = format!("{{ i64, i64, {ety}* }}");
-    let elem_size = emit_sizeof(&ety, out);
+    let st = slot_type(&ety);
+    let elem_size = emit_sizeof(&st, out);
 
     let len_ptr = fresh_ptr_name();
     let _ = writeln!(
@@ -1268,22 +1282,75 @@ fn emit_list_append(
     let _ = writeln!(out, "{after_label}:");
     let data_reg = fresh_reg_name();
     let _ = writeln!(out, "  {data_reg} = load {ety}*, {ety}** {data_field_ptr}");
-    let (val_str, _) = emit_value(value, fctx, elem_ty, out);
+    let (mut val_str, _) = emit_value(value, fctx, elem_ty, out);
+    if st != ety {
+        val_str = emit_box(&ety, &val_str, out);
+    }
+    let arr = emit_cells(&ety, &data_reg, out);
     let write_ptr = fresh_ptr_name();
     let _ = writeln!(
         out,
-        "  {write_ptr} = getelementptr inbounds {ety}, {ety}* {data_reg}, i64 {len_reg}"
+        "  {write_ptr} = getelementptr inbounds {st}, {st}* {arr}, i64 {len_reg}"
     );
-    let _ = writeln!(out, "  store {ety} {val_str}, {ety}* {write_ptr}");
+    let _ = writeln!(out, "  store {st} {val_str}, {st}* {write_ptr}");
     let new_len = fresh_reg_name();
     let _ = writeln!(out, "  {new_len} = add i64 {len_reg}, 1");
     let _ = writeln!(out, "  store i64 {new_len}, i64* {len_ptr}");
 }
 
+/// A list of records or of lists keeps a pointer to each element (slot type `T*`), so
+/// that growing the list never moves an element someone is using.
+fn slot_type(ety: &str) -> String {
+    if (ety.starts_with('%') || ety.starts_with('{')) && !ety.ends_with('*') {
+        format!("{ety}*")
+    } else {
+        ety.to_string()
+    }
+}
+
+/// Allocates the element and returns its address.
+fn emit_box(ety: &str, value: &str, out: &mut String) -> String {
+    let size = emit_sizeof(ety, out);
+    let raw = fresh_ptr_name();
+    let _ = writeln!(out, "  {raw} = call i8* @malloc(i64 {size})");
+    let p = fresh_ptr_name();
+    let _ = writeln!(out, "  {p} = bitcast i8* {raw} to {ety}*");
+    let _ = writeln!(out, "  store {ety} {value}, {ety}* {p}");
+    p
+}
+
+/// The array of a list, seen as an array of its slot type.
+fn emit_cells(ety: &str, data: &str, out: &mut String) -> String {
+    let st = slot_type(ety);
+    if st == ety {
+        return data.to_string();
+    }
+    let c = fresh_ptr_name();
+    let _ = writeln!(out, "  {c} = bitcast {ety}* {data} to {st}*");
+    c
+}
+
+fn emit_list_bounds_checked_ptr(
+    base: &str,
+    index: &IrValue,
+    elem_ty: &IrType,
+    fctx: &mut FnCtx,
+    out: &mut String,
+) -> String {
+    let ety = llvm_type(elem_ty);
+    let slot = emit_list_slot_ptr(base, index, elem_ty, fctx, out);
+    if slot_type(&ety) == ety {
+        return slot;
+    }
+    let p = fresh_ptr_name();
+    let _ = writeln!(out, "  {p} = load {ety}*, {ety}** {slot}");
+    p
+}
+
 /// Computes and bounds-checks a 1-based list index at runtime, aborting
 /// via `printf` + `exit(1)` on failure, and returns a pointer to the
 /// element.
-fn emit_list_bounds_checked_ptr(
+fn emit_list_slot_ptr(
     base: &str,
     index: &IrValue,
     elem_ty: &IrType,
@@ -1334,10 +1401,12 @@ fn emit_list_bounds_checked_ptr(
     let data_field_ptr = fresh_ptr_name();
     let _ = writeln!(out, "  {data_field_ptr} = getelementptr inbounds {header_ty}, {header_ty}* %{base}, i32 0, i32 2");
     let _ = writeln!(out, "  {data_ptr} = load {ety}*, {ety}** {data_field_ptr}");
+    let st = slot_type(&ety);
+    let arr = emit_cells(&ety, &data_ptr, out);
     let elem_ptr = fresh_ptr_name();
     let _ = writeln!(
         out,
-        "  {elem_ptr} = getelementptr inbounds {ety}, {ety}* {data_ptr}, i64 {idx_val}"
+        "  {elem_ptr} = getelementptr inbounds {st}, {st}* {arr}, i64 {idx_val}"
     );
     elem_ptr
 }

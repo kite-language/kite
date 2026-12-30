@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/reference/exceptions/" hreflang="en" lang="en">EN</a><a href="/fr/reference/exceptions/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/reference/exceptions/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -124,7 +124,7 @@
 <h2 id="limites">Límites</h2>
 <ul>
 <li>Los errores del propio lenguaje (índice fuera de rango, memoria agotada) detienen el programa y no se capturan.</li>
-<li>Con el back end nativo, los hilos comparten el error pendiente: no lances errores en varios hilos a la vez.</li>
+<li>Cada hilo tiene su propio error pendiente. Una función lanzada con <code>spawn</code> debe capturar sus errores (<code>except:</code>); si no, la compilación falla (E0160).</li>
 <li>Un error no cruza una biblioteca <code>.klib</code> ni una función exportada a C.</li>
 </ul>
 </article>

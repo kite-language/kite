@@ -1,0 +1,21 @@
+// Each thread has its own pending error.
+make work(id: int):
+    i = 0
+    bad = 0
+    while i < 20000:
+        try:
+            if i % 2 == 0:
+                raise t.Even(str(id))
+        except as e:
+            if e.message != str(id):
+                bad += 1
+        i += 1
+    if bad != 0:
+        print("wrong errors in a thread")
+
+make main():
+    a = spawn(work, 1)
+    b = spawn(work, 2)
+    thread_join(a)
+    thread_join(b)
+    print("threads done")

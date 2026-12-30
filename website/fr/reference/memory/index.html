@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/fr/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.4.1</span>
+  <span class="ver">v1.5.0</span>
   <nav><a href="/fr/">Documentation</a><a href="/fr/installation/">Installation</a><a href="/fr/project/roadmap/">Feuille de route</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Langue"><a href="/reference/memory/" hreflang="en" lang="en">EN</a><a class="on" href="/fr/reference/memory/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/memory/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -106,11 +106,14 @@ stratégie de récupération, reste à faire.</p>
 <li>Les allocations du tas utilisent de simples <code>malloc</code>/<code>free</code>, déclarés en haut de chaque fichier <code>.ll</code> ; les builds <code>--freestanding</code> continuent de les appeler (vous les fournissez, ou utilisez <code>--runtime core</code>, un allocateur « bump » qui ne libère jamais).</li>
 <li>L'indexation commence à <strong>0</strong> partout (<code>substr(s, début, fin)</code> est semi-ouvert).</li>
 </ul>
+<h2 id="enregistrements-et-listes-dans-une-liste">Enregistrements et listes dans une liste</h2>
+<p>Chacun a son propre bloc, et la liste garde son adresse : faire grandir la liste ou y insérer ne déplace jamais un élément, donc une fonction qui a
+reçu <code>a[i]</code> travaille toujours sur le bon. Ces blocs ne sont pas libérés quand l'élément est retiré. La variable d'un <code>for</code> est une copie.</p>
 </article>
 <footer class="pager"><a class="prev" href="/fr/reference/c-interop/"><small>Précédent</small>← Appeler du C</a><a class="next" href="/fr/reference/editors/"><small>Suivant</small>Éditeurs →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/fr/memory.md">Modifier cette page sur GitHub</a></p>
 </main>
-<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#ce-que-vous-ne-la-gerez-pas-veut-dire-aujourdhui">Ce que « vous ne la gérez pas » veut dire aujourd&#x27;hui</a></li><li class="l2"><a href="#valeurs-et-partage">Valeurs et partage</a></li><li class="l2"><a href="#pointeurs">Pointeurs</a></li><li class="l2"><a href="#la-vue-de-bas-niveau">La vue de bas niveau</a></li></ul></nav>
+<nav class="toc" aria-label="Sur cette page"><h5>Sur cette page</h5><ul><li class="l2"><a href="#ce-que-vous-ne-la-gerez-pas-veut-dire-aujourdhui">Ce que « vous ne la gérez pas » veut dire aujourd&#x27;hui</a></li><li class="l2"><a href="#valeurs-et-partage">Valeurs et partage</a></li><li class="l2"><a href="#pointeurs">Pointeurs</a></li><li class="l2"><a href="#la-vue-de-bas-niveau">La vue de bas niveau</a></li><li class="l2"><a href="#enregistrements-et-listes-dans-une-liste">Enregistrements et listes dans une liste</a></li></ul></nav>
 </div>
 <script>window.KITE_I18N = {copy: "Copier", copied: "Copié"};</script>
 <script src="/docs.js"></script>
