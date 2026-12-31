@@ -83,6 +83,8 @@ class IrProg:
     ex_rets: [string]
     // functions an error can come out of
     raisers: [string]
+    // element types whose list keeps each element in a block of its own (see `find_boxed`)
+    boxed: [string]
 
 make mk_ins(op: string) -> Ins:
     i = Ins()

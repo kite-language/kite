@@ -189,6 +189,8 @@ class Cg:
     str_idx: StrMap_int
     str_texts: [string]
     st_idx: StrMap_int
+    // LLVM types of the list elements kept in their own blocks
+    boxed: StrMap_int
     st_ftys: [StrL]
     is_main: bool
     spawn_names: [string]
@@ -289,7 +291,7 @@ class Cg:
     // A list of records or of lists keeps a pointer to each element (`slot` type `T*`), so that growing the list never
     // moves an element someone is using. Every other list keeps its values in the array.
     make slot_type(self, ety: string) -> string:
-        if (starts_with(ety, "%") or starts_with(ety, "{")) and not ends_with(ety, "*"):
+        if self.boxed.has(ety):
             return ety + "*"
         return ety
 
@@ -1216,6 +1218,9 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
     cg.alloca_set = StrMap_int()
     cg.locals = StrMap_string()
     cg.spawn_set = StrMap_int()
+    cg.boxed = StrMap_int()
+    for bt in prog.boxed:
+        cg.boxed.set(llvm_type(bt), 1)
     cg.out = Out()
     cg.allocas = Out()
     k = 0
@@ -1413,6 +1418,9 @@ make emit_module_free(prog: IrProg, triple: string, meta: string, heap: int) -> 
     cg.alloca_set = StrMap_int()
     cg.locals = StrMap_string()
     cg.spawn_set = StrMap_int()
+    cg.boxed = StrMap_int()
+    for bt in prog.boxed:
+        cg.boxed.set(llvm_type(bt), 1)
     cg.out = Out()
     cg.allocas = Out()
     k = 0

@@ -2,6 +2,12 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.6.0 -- lighter lists
+
+- Elements get a block of their own only for the types where the program needs a stable address (found at build time). Every other list is stored
+  side by side again, as before 1.5.0: same speed and memory, and the leak of 1.5.0 is gone there (2 000 000 append/pop: 122 MB, now 11 MB).
+- The build fails when that program's memory grows.
+
 ## 1.5.0 -- stable addresses
 
 - **Fixed, memory safety:** a list of records or of lists now keeps each element in a block of its own. A function that received `a[i]` and grew `a`

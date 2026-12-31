@@ -1929,6 +1929,93 @@ make lower_function(ast: Ast, f: int, t: IrTab) -> IrFn:
     fn.body = lw.body
     return fn
 
+// The types a growth can move, seen from each function: what it appends, inserts or removes, itself or through calls.
+make list_moves(prog: IrProg) -> [StrMap_int]:
+    index = StrMap_int()
+    moves: [StrMap_int] = []
+    every = StrMap_int()
+    i = 0
+    while i < len(prog.fns):
+        index.set(prog.fns[i].name, i + 1)
+        own = StrMap_int()
+        for ins in prog.fns[i].body:
+            if ins.op == "ListAppend" or ins.op == "ListInsert" or ins.op == "ListRemove":
+                own.set(ins.ty, 1)
+                every.set(ins.ty, 1)
+        append(moves, own)
+        i += 1
+    more = true
+    while more:
+        more = false
+        i = 0
+        while i < len(prog.fns):
+            for ins in prog.fns[i].body:
+                callee = ""
+                if ins.op == "Call":
+                    callee = ins.name
+                orif ins.op == "CallAgg":
+                    callee = ins.n2
+                if ins.op == "CallInd":
+                    // through a value: it may be any function
+                    for t in every.keys:
+                        if not moves[i].has(t):
+                            moves[i].set(t, 1)
+                            more = true
+                orif len(callee) > 0 and index.has(callee):
+                    for t in moves[index.get(callee) - 1].keys:
+                        if not moves[i].has(t):
+                            moves[i].set(t, 1)
+                            more = true
+            i += 1
+    // the entry after the last function stands for "any function"
+    append(moves, every)
+    return moves
+
+// Element types that need a stable address: somewhere a function is handed a place inside `list[i]` and can move that
+// very kind of list. Every other list stores its elements side by side.
+make find_boxed(prog: IrProg) -> [string]:
+    moves = list_moves(prog)
+    index = StrMap_int()
+    i = 0
+    while i < len(prog.fns):
+        index.set(prog.fns[i].name, i + 1)
+        i += 1
+    found = StrMap_int()
+    for f in prog.fns:
+        // alias or temporary name -> element types it lives in, space separated
+        inside = StrMap_string()
+        for ins in f.body:
+            if ins.op == "ListElemAlias":
+                held = ins.ty
+                if inside.has(ins.n2):
+                    held = held + "\n" + inside.get(ins.n2)
+                inside.set(ins.name, held)
+            orif ins.op == "FieldAlias" and inside.has(ins.n2):
+                inside.set(ins.name, inside.get(ins.n2))
+            orif ins.op == "AddrOf" and inside.has(ins.name):
+                inside.set("%" + str(ins.dest), inside.get(ins.name))
+            orif ins.op == "PtrCast" and ins.v1.k == "T" and inside.has("%" + str(ins.v1.i)):
+                inside.set("%" + str(ins.dest), inside.get("%" + str(ins.v1.i)))
+            orif ins.op == "Call" or ins.op == "CallAgg" or ins.op == "CallInd":
+                callee = ins.name
+                if ins.op == "CallAgg":
+                    callee = ins.n2
+                at = len(prog.fns)
+                if ins.op != "CallInd":
+                    at = -1
+                    if index.has(callee):
+                        at = index.get(callee) - 1
+                if at >= 0:
+                    for v in ins.vals:
+                        if v.k == "T" and inside.has("%" + str(v.i)):
+                            for t in split(inside.get("%" + str(v.i)), "\n"):
+                                if moves[at].has(t):
+                                    found.set(t, 1)
+    out: [string] = []
+    for t in found.keys:
+        append(out, t)
+    return out
+
 make lower_program(ast: Ast, root: int) -> IrProg:
     t = IrTab()
     t.sig_idx = StrMap_int()
@@ -2021,4 +2108,5 @@ make lower_program(ast: Ast, root: int) -> IrProg:
         append(prog.ex_libs, lib)
         append(prog.ex_ptys, t.pt_tys[t.pt_idx.get(ast.nodes[f].text) - 1])
         append(prog.ex_rets, t.sig_ret[t.sig_idx.get(ast.nodes[f].text) - 1])
+    prog.boxed = find_boxed(prog)
     return prog

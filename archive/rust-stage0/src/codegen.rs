@@ -29,6 +29,7 @@ pub struct CodegenOptions {
 
 /// Emits a complete LLVM IR module (as text) for a Kite program.
 pub fn emit_module(program: &IrProgram, options: &CodegenOptions) -> String {
+    BOXED.with(|b| *b.borrow_mut() = program.boxed.iter().map(llvm_type).collect());
     let mut ctx = ModuleCtx::default();
     for s in &program.structs {
         ctx.structs.insert(s.name.clone(), s.fields.clone());
@@ -1301,7 +1302,7 @@ fn emit_list_append(
 /// A list of records or of lists keeps a pointer to each element (slot type `T*`), so
 /// that growing the list never moves an element someone is using.
 fn slot_type(ety: &str) -> String {
-    if (ety.starts_with('%') || ety.starts_with('{')) && !ety.ends_with('*') {
+    if BOXED.with(|b| b.borrow().iter().any(|t| t == ety)) {
         format!("{ety}*")
     } else {
         ety.to_string()
@@ -1644,6 +1645,8 @@ fn sanitize_label(label: &str) -> String {
 
 use std::cell::Cell;
 thread_local! {
+    /// LLVM types of the list elements kept in their own blocks, set for each module.
+    static BOXED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     static REG_COUNTER: Cell<u32> = const { Cell::new(0) };
 }
 

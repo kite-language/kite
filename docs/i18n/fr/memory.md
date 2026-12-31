@@ -44,5 +44,6 @@ La mémoire que vous gérez vous-même (`alloc`, `free`, arithmétique de pointe
 
 ## Enregistrements et listes dans une liste
 
-Chacun a son propre bloc, et la liste garde son adresse : faire grandir la liste ou y insérer ne déplace jamais un élément, donc une fonction qui a
-reçu `a[i]` travaille toujours sur le bon. Ces blocs ne sont pas libérés quand l'élément est retiré. La variable d'un `for` est une copie.
+Une liste range ses éléments côte à côte, sans surcoût. Un seul cas demande plus : une fonction qui reçoit `a[i]` alors qu'elle peut ajouter,
+insérer ou retirer dans une liste du même genre. Le compilateur repère ces cas à la construction, et seulement pour ces types d'éléments chacun
+reçoit son propre bloc, pour ne jamais bouger. Les blocs des éléments retirés ne sont pas libérés. La variable d'un `for` est une copie.

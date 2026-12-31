@@ -1,0 +1,18 @@
+class Job:
+    id: int
+    a: int
+    b: int
+    c: int
+
+make main():
+    q: [Job] = []
+    total = 0
+    i = 0
+    while i < 2000000:
+        j = Job()
+        j.id = i
+        append(q, j)
+        done = pop(q)
+        total += done.id
+        i += 1
+    print(total)

@@ -61,8 +61,12 @@ compiler, and the syntax and the default pieces' API are frozen.**
 ### 1.5.0 -- released
 - [x] A reference to an element stays valid when its list grows.
 
-### 1.6.0 -- the next version
-- [ ] Free the blocks of removed list elements.
+### 1.6.0 -- released
+- [x] A block per element only where the program needs a stable address.
+
+### 1.7.0 -- the next version
+- [ ] Free the blocks of removed elements in the cases that still use them; give back dead lists and strings.
+- [ ] Check the SHA-256 of a `.klib` when it is loaded.
 
 **Libraries, what is left**
 - [ ] Still to do: check the SHA-256 at start-up, copy libraries next to the built program, `extern klib` inside a library or in several files, other

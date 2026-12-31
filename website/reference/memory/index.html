@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.5.0</span>
+  <span class="ver">v1.6.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/memory/" hreflang="en" lang="en">EN</a><a href="/fr/reference/memory/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/memory/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -107,8 +107,9 @@ reclamation strategy, is future work.</p>
 <li>Indexing is <strong>0-based</strong> everywhere (<code>substr(s, start, end)</code> is half-open).</li>
 </ul>
 <h2 id="records-and-lists-inside-a-list">Records and lists inside a list</h2>
-<p>Each one lives in a block of its own, and the list keeps its address: growing, inserting into or sorting the list never moves an element, so a
-function that received <code>a[i]</code> still works on the right one. These blocks are not freed when the element is removed. A <code>for</code> variable is a copy.</p>
+<p>A list stores its elements side by side, which costs nothing extra. One case needs more: a function that receives <code>a[i]</code> while it can append to,
+insert into or remove from a list of the same kind. The compiler finds these cases when it builds the program, and only for those element types
+does each element get a block of its own, so that it never moves. Blocks of removed elements are not freed. A <code>for</code> variable is a copy.</p>
 </article>
 <footer class="pager"><a class="prev" href="/reference/c-interop/"><small>Previous</small>← Calling C</a><a class="next" href="/reference/editors/"><small>Next</small>Editors →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/memory.md">Edit this page on GitHub</a></p>

@@ -44,5 +44,6 @@ La memoria que gestionas tú mismo (`alloc`, `free`, aritmética de punteros, `p
 
 ## Registros y listas dentro de una lista
 
-Cada uno tiene su propio bloque y la lista guarda su dirección: hacer crecer la lista o insertar en ella nunca mueve un elemento, así que una función
-que recibió `a[i]` sigue trabajando sobre el correcto. Estos bloques no se liberan al quitar el elemento. La variable de un `for` es una copia.
+Una lista guarda sus elementos uno al lado del otro, sin coste añadido. Solo un caso necesita más: una función que recibe `a[i]` y puede añadir,
+insertar o quitar en una lista del mismo tipo. El compilador detecta estos casos al compilar y, solo para esos tipos de elementos, cada uno tiene
+su propio bloque, para no moverse nunca. Los bloques de los elementos quitados no se liberan. La variable de un `for` es una copia.

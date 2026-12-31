@@ -44,5 +44,6 @@ Memory that you manage yourself (`alloc`, `free`, pointer arithmetic, `ptr_to_in
 
 ## Records and lists inside a list
 
-Each one lives in a block of its own, and the list keeps its address: growing, inserting into or sorting the list never moves an element, so a
-function that received `a[i]` still works on the right one. These blocks are not freed when the element is removed. A `for` variable is a copy.
+A list stores its elements side by side, which costs nothing extra. One case needs more: a function that receives `a[i]` while it can append to,
+insert into or remove from a list of the same kind. The compiler finds these cases when it builds the program, and only for those element types
+does each element get a block of its own, so that it never moves. Blocks of removed elements are not freed. A `for` variable is a copy.

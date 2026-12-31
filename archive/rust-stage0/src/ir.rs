@@ -557,6 +557,124 @@ pub struct IrProgram {
     pub structs: Vec<IrStruct>,
     pub functions: Vec<IrFunction>,
     pub externs: Vec<IrExternFn>,
+    /// Element types whose list keeps each element in a block of its own.
+    pub boxed: Vec<IrType>,
+}
+
+/// The types a growth can move, seen from each function: what it appends, inserts or
+/// removes, itself or through calls. The extra last entry stands for "any function".
+fn list_moves(functions: &[IrFunction]) -> Vec<Vec<IrType>> {
+    fn add(set: &mut Vec<IrType>, ty: &IrType) -> bool {
+        if set.contains(ty) {
+            return false;
+        }
+        set.push(ty.clone());
+        true
+    }
+    let index: HashMap<&str, usize> = functions
+        .iter()
+        .enumerate()
+        .map(|(i, f)| (f.name.as_str(), i))
+        .collect();
+    let mut every = Vec::new();
+    let mut moves = vec![Vec::new(); functions.len()];
+    for (i, f) in functions.iter().enumerate() {
+        for ins in &f.body {
+            if let IrInstr::ListAppend { elem_ty, .. }
+            | IrInstr::ListInsert { elem_ty, .. }
+            | IrInstr::ListRemove { elem_ty, .. } = ins
+            {
+                add(&mut moves[i], elem_ty);
+                add(&mut every, elem_ty);
+            }
+        }
+    }
+    let mut more = true;
+    while more {
+        more = false;
+        for (i, f) in functions.iter().enumerate() {
+            for ins in &f.body {
+                let from = match ins {
+                    IrInstr::Call { name, .. } | IrInstr::CallAgg { name, .. } => {
+                        index.get(name.as_str()).map(|&j| moves[j].clone())
+                    }
+                    _ => None,
+                };
+                for ty in from.unwrap_or_default() {
+                    more |= add(&mut moves[i], &ty);
+                }
+            }
+        }
+    }
+    moves.push(every);
+    moves
+}
+
+/// Element types that need a stable address: somewhere a function is handed a place
+/// inside `list[i]` and can move that very kind of list.
+fn find_boxed(functions: &[IrFunction]) -> Vec<IrType> {
+    let moves = list_moves(functions);
+    let index: HashMap<&str, usize> = functions
+        .iter()
+        .enumerate()
+        .map(|(i, f)| (f.name.as_str(), i))
+        .collect();
+    let mut found = Vec::new();
+    for f in functions {
+        // alias or temporary -> element types it lives in
+        let mut inside: HashMap<String, Vec<IrType>> = HashMap::new();
+        for ins in &f.body {
+            let (callee, args) = match ins {
+                IrInstr::ListElemAlias {
+                    name,
+                    base,
+                    elem_ty,
+                    ..
+                } => {
+                    let mut held = vec![elem_ty.clone()];
+                    held.extend(inside.get(base).cloned().unwrap_or_default());
+                    inside.insert(name.clone(), held);
+                    continue;
+                }
+                IrInstr::FieldAlias { name, base, .. } => {
+                    if let Some(held) = inside.get(base).cloned() {
+                        inside.insert(name.clone(), held);
+                    }
+                    continue;
+                }
+                IrInstr::AddrOf { dest, name } => {
+                    if let Some(held) = inside.get(name).cloned() {
+                        inside.insert(format!("%{dest}"), held);
+                    }
+                    continue;
+                }
+                IrInstr::PtrCast {
+                    dest,
+                    src: IrValue::Temp(src),
+                    ..
+                } => {
+                    if let Some(held) = inside.get(&format!("%{src}")).cloned() {
+                        inside.insert(format!("%{dest}"), held);
+                    }
+                    continue;
+                }
+                IrInstr::Call { name, args, .. } | IrInstr::CallAgg { name, args, .. } => {
+                    (index.get(name.as_str()).copied(), args)
+                }
+                _ => continue,
+            };
+            let Some(at) = callee else { continue };
+            for (value, _) in args {
+                let IrValue::Temp(t) = value else { continue };
+                for ty in inside.get(&format!("%{t}")).into_iter().flatten() {
+                    if moves[at].contains(ty) && !found.contains(ty) {
+                        found.push(ty.clone());
+                    }
+                }
+            }
+        }
+    }
+    found
 }
 
 /// Lowers a whole typed program into IR.
@@ -634,7 +752,7 @@ pub fn lower_program(program: &ast::Program) -> IrProgram {
         })
         .collect();
 
-    let functions = program
+    let functions: Vec<IrFunction> = program
         .functions
         .iter()
         .filter(|f| !f.is_extern)
@@ -665,10 +783,12 @@ pub fn lower_program(program: &ast::Program) -> IrProgram {
         })
         .collect();
 
+    let boxed = find_boxed(&functions);
     IrProgram {
         structs,
         functions,
         externs,
+        boxed,
     }
 }
 

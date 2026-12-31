@@ -192,6 +192,14 @@ if [ "${1:-}" = "test" ]; then
     printf 'make main():\n    x = 1\n    print(f"a {missing}")\n' > src/main.ki
     out=$("$KC" check 2>&1 || true)
     if [ "$(grep -c '^error\[' <<<"$out")" = 1 ] && grep -q 'main.ki:3:' <<<"$out"; then echo "f-string position: ok"; else echo "f-string position: FAILED"; fi
+    # 2 000 000 append/pop of a record: memory must not grow (no element gets a block of its own here)
+    if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
+      mt=$(mktemp -d); mkdir "$mt"/src; cp "$ROOT"/stdlib/tests/memory/churn.ki "$mt"/src/main.ki
+      printf '[package]\nname = "m"\nversion = "0.1.0"\n' > "$mt"/kite.toml
+      if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 40; then
+        echo "list memory: ok"; else echo "list memory: FAILED"; fi
+      rm -rf "$mt"
+    fi
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
     cd .. && "$KC" init win >/dev/null && cd win
     printf 'use std.time\nmake main():\n    print(time.now_ms())\n' > src/main.ki
