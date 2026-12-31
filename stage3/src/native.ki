@@ -873,6 +873,8 @@ make fold_ok(op: string, b: V) -> bool:
 // ---- code generation --------------------------------------------------------------------------
 
 class Gen:
+    // element types kept in their own blocks
+    boxed: StrMap_int
     a: Asm
     slots: StrMap_int
     nslots: int
@@ -1251,6 +1253,71 @@ class Gen:
             self.a.bytes([72, 57, 200, 15, cc, 192, 72, 15, 182, 192])
 
     // append the value v (or the address of an aggregate) to the list `name` of elements of type `ty`
+    // A record or a list held in a list lives in a block of its own, allocated once, so that growing the list never
+    // moves it. Copies `v` into a new block and leaves its address in rax. `v` is read before anything else runs.
+    make box_value(self, v: V, ty: string):
+        ew = self.words(ty)
+        empty = self.is_zero(v)
+        src = self.slot_off("box.src")
+        dst = self.slot_off("box.dst")
+        if not empty:
+            self.load(v, 0)
+            self.a.store_rax(src)
+        self.a.mov_rax_imm(8 * ew)
+        self.a.call("__alloc")
+        self.a.store_rax(dst)
+        if not empty:
+            // mov rdx, [rbp + dst]; mov rax, [rbp + src]
+            self.a.bytes([72, 139, 149])
+            self.a.u32(dst)
+            self.a.bytes([72, 139, 133])
+            self.a.u32(src)
+            self.copy_agg(ew)
+        self.a.bytes([72, 139, 133])
+        self.a.u32(dst)
+
+    // rax = address of an element's block -> rax = address of a copy of it in the frame
+    make unbox_copy(self, ty: string):
+        ew = self.words(ty)
+        tmp = self.agg_tmp(ew)
+        self.a.bytes([72, 141, 149])
+        self.a.u32(tmp)
+        self.copy_agg(ew)
+        self.a.bytes([72, 141, 133])
+        self.a.u32(tmp)
+
+    make append_boxed(self, name: string, v: V, ty: string):
+        held = self.slot_off("box.dst")
+        self.box_value(v, ty)
+        self.uniq += 1
+        la = self.key("ap.a." + str(self.uniq))
+        ld = self.key("ap.d." + str(self.uniq))
+        lh = self.key("ap.h." + str(self.uniq))
+        self.hdr(name)
+        // grow when len >= cap: new capacity = 1 or 2 * cap, copy the elements, keep the new block
+        self.a.bytes([72, 139, 3, 72, 139, 75, 8, 72, 57, 200])
+        self.a.jb(la)
+        self.a.bytes([72, 139, 67, 8, 72, 133, 192])
+        self.a.jnz(ld)
+        self.a.mov_rax_imm(1)
+        self.a.jmp(lh)
+        self.a.label(ld)
+        self.a.bytes([72, 1, 192])
+        self.a.label(lh)
+        self.a.bytes([72, 137, 67, 8])
+        self.a.bytes([72, 193, 224, 3])
+        self.a.call("__alloc")
+        self.a.bytes([72, 137, 194, 72, 137, 199, 72, 139, 115, 16, 72, 139, 11])
+        self.a.bytes([72, 193, 225, 3])
+        self.a.bytes([243, 164, 72, 139, 67, 16, 73, 137, 208])
+        self.a.call("__free")
+        self.a.bytes([76, 137, 67, 16])
+        self.a.label(la)
+        self.a.bytes([72, 139, 133])
+        self.a.u32(held)
+        self.a.bytes([72, 139, 75, 16, 72, 139, 19, 72, 137, 4, 209, 72, 131, 3, 1])
+
+
     make emit_append(self, name: string, v: V, ty: string):
         ew = self.words(ty)
         self.uniq += 1
@@ -1527,6 +1594,27 @@ class Gen:
                 self.a.lea_data(self.str_off("true"))
                 self.a.label(le)
                 self.a.call("__print_str")
+        orif op == "ListInit" and self.boxed.has(i.ty):
+            n = len(i.vals)
+            cnt = n
+            if cnt < 1:
+                cnt = 1
+            self.a.mov_rax_imm(8 * cnt)
+            self.a.call("__alloc")
+            self.hdr(i.name)
+            self.a.bytes([72, 137, 67, 16])
+            k = 0
+            while k < n:
+                if native_scalar(i.ty):
+                    self.load(i.vals[k], 0)
+                else:
+                    self.box_value(i.vals[k], i.ty)
+                    self.hdr(i.name)
+                self.a.bytes([72, 139, 75, 16, 72, 137, 129])
+                self.a.u32(8 * k)
+                k += 1
+            self.a.mov_rax_imm(n)
+            self.a.bytes([72, 137, 3, 72, 137, 67, 8])
         orif op == "ListInit":
             ew = self.words(i.ty)
             n = len(i.vals)
@@ -1665,8 +1753,18 @@ class Gen:
             self.hdr(i.name)
             self.a.bytes([72, 139, 3])
             self.put_temp(i.dest)
+        orif op == "ListAppend" and self.boxed.has(i.ty):
+            self.append_boxed(i.name, i.v1, i.ty)
         orif op == "ListAppend":
             self.emit_append(i.name, i.v1, i.ty)
+        orif op == "ListInsert" and self.boxed.has(i.ty):
+            self.append_boxed(i.name, i.v2, i.ty)
+            // move the new last element to the index, shifting the others up by one (a backward move)
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 255, 201, 72, 139, 83, 16, 76, 139, 4, 202, 72, 141, 60, 194, 72, 41, 193, 72, 193, 225, 3])
+            self.a.bytes([72, 141, 116, 15, 255, 72, 141, 126, 8, 253, 243, 164, 252])
+            self.a.bytes([72, 141, 60, 194, 76, 137, 7])
         orif op == "ListInsert" and not native_scalar(i.ty):
             ew = self.words(i.ty)
             tmp = self.agg_tmp(ew)
@@ -1688,6 +1786,21 @@ class Gen:
             self.a.bytes([253, 243, 164, 252, 72, 137, 194, 72, 141, 133])
             self.a.u32(tmp)
             self.copy_agg(ew)
+        orif op == "ListRemove" and self.boxed.has(i.ty):
+            self.uniq += 1
+            lr = self.key("rm.ok." + str(self.uniq))
+            self.hdr(i.name)
+            if i.flag:
+                self.load(i.v1, 0)
+            else:
+                self.a.bytes([72, 139, 3, 72, 255, 200])
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lr)
+            self.a.call("__bounds_fail")
+            self.a.label(lr)
+            self.a.bytes([72, 139, 83, 16, 72, 141, 60, 194, 76, 139, 7, 72, 141, 119, 8, 72, 139, 11, 72, 41, 193, 72, 255, 201, 72, 193, 225, 3, 243, 164, 72, 255, 11, 76, 137, 192])
+            self.unbox_copy(i.ty)
+            self.put_temp(i.dest)
         orif op == "ListRemove" and not native_scalar(i.ty):
             ew = self.words(i.ty)
             tmp = self.agg_tmp(ew)
@@ -1714,6 +1827,20 @@ class Gen:
             self.a.u32(8 * ew)
             self.a.bytes([243, 164, 72, 255, 11, 72, 141, 133])
             self.a.u32(tmp)
+            self.put_temp(i.dest)
+        orif op == "ListIndexGet" and self.boxed.has(i.ty):
+            self.uniq += 1
+            lo = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo)
+            self.a.call("__bounds_fail")
+            self.a.label(lo)
+            self.a.bytes([72, 139, 75, 16, 72, 139, 4, 193])
+            if not native_scalar(i.ty):
+                // an aggregate element is read as a copy in the frame (its address is the value)
+                self.unbox_copy(i.ty)
             self.put_temp(i.dest)
         orif op == "ListIndexGet" and not native_scalar(i.ty):
             // an aggregate element is read as a copy in the frame (its address is the value)
@@ -1904,6 +2031,28 @@ class Gen:
             self.a.label(lo)
             self.a.bytes([72, 139, 75, 16, 72, 139, 4, 193])
             self.put_temp(i.dest)
+        orif op == "ListIndexSet" and self.boxed.has(i.ty):
+            ew = self.words(i.ty)
+            self.uniq += 1
+            lo2 = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.name)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo2)
+            self.a.call("__bounds_fail")
+            self.a.label(lo2)
+            if native_scalar(i.ty):
+                self.a.bytes([72, 137, 194])
+                self.load(i.v2, 0)
+                self.a.bytes([72, 139, 75, 16, 72, 137, 4, 209])
+            else:
+                // rdx = the element's block, then copy (or zero) into it
+                self.a.bytes([72, 139, 75, 16, 72, 139, 20, 193])
+                if self.is_zero(i.v2):
+                    self.zero_agg(ew)
+                else:
+                    self.load(i.v2, 0)
+                    self.copy_agg(ew)
         orif op == "ListIndexSet":
             ew = self.words(i.ty)
             self.uniq += 1
@@ -1928,6 +2077,23 @@ class Gen:
                 else:
                     self.load(i.v2, 0)
                     self.copy_agg(ew)
+        orif op == "ListElemAlias" and self.boxed.has(i.ty):
+            self.uniq += 1
+            lo3 = self.key("ix.ok." + str(self.uniq))
+            self.hdr(i.n2)
+            self.load(i.v1, 0)
+            self.a.bytes([72, 139, 11, 72, 57, 200])
+            self.a.jb(lo3)
+            self.a.call("__bounds_fail")
+            self.a.label(lo3)
+            if native_scalar(i.ty):
+                self.a.bytes([72, 139, 75, 16, 72, 141, 4, 193])
+            else:
+                self.a.bytes([72, 139, 75, 16, 72, 139, 4, 193])
+            self.a.store_rax(self.slot_off("a:" + i.name))
+            self.alias.set(i.name, 1)
+            if not native_scalar(i.ty):
+                self.agg_n.set(i.name, self.words(i.ty))
         orif op == "ListElemAlias":
             ew = self.words(i.ty)
             self.uniq += 1
@@ -2234,6 +2400,9 @@ make emit_klib_load(g: Gen, prog: IrProg, names: [string], slots: [int]):
 // instruction pointer, so the result runs at any address. `library`: no `_start`, and the whole runtime is included
 // (the heap is the loader's: r15 = next free byte, r14 = end of the arena).
 make native_codegen(prog: IrProg, library: bool, g: Gen) -> bool:
+    g.boxed = StrMap_int()
+    for bt in prog.boxed:
+        g.boxed.set(bt, 1)
     g.a = Asm()
     g.a.labels = StrMap_int()
     g.strs = StrMap_int()
@@ -2263,7 +2432,7 @@ make native_codegen(prog: IrProg, library: bool, g: Gen) -> bool:
                 uses_rt = true
             if hi.op == "Arg" or hi.op == "WriteFile":
                 uses_rt = true
-            if hi.op == "Call" and (hi.name == "calloc" or hi.name == "strdup"):
+            if hi.op == "Call" and (hi.name == "calloc" or hi.name == "strdup" or starts_with(hi.name, "kite_err")):
                 uses_heap = true
             if hi.op == "ReadFile":
                 uses_heap = true

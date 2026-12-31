@@ -189,6 +189,8 @@ class Cg:
     str_idx: StrMap_int
     str_texts: [string]
     st_idx: StrMap_int
+    // LLVM types of the list elements kept in their own blocks
+    boxed: StrMap_int
     st_ftys: [StrL]
     is_main: bool
     spawn_names: [string]
@@ -286,7 +288,42 @@ class Cg:
     make header(self, ety: string) -> string:
         return "{ i64, i64, " + ety + "* }"
 
+    // A list of records or of lists keeps a pointer to each element (`slot` type `T*`), so that growing the list never
+    // moves an element someone is using. Every other list keeps its values in the array.
+    make slot_type(self, ety: string) -> string:
+        if self.boxed.has(ety):
+            return ety + "*"
+        return ety
+
+    // Allocates the element and returns its address.
+    make box_value(self, ety: string, vs: string) -> string:
+        size = self.sizeof(ety)
+        raw = self.pn()
+        self.w("  " + raw + " = call i8* @malloc(i64 " + size + ")")
+        p = self.pn()
+        self.w("  " + p + " = bitcast i8* " + raw + " to " + ety + "*")
+        self.w("  store " + ety + " " + vs + ", " + ety + "* " + p)
+        return p
+
+    // The array of a list, seen as an array of its slot type.
+    make cells(self, ety: string, data: string) -> string:
+        st = self.slot_type(ety)
+        if st == ety:
+            return data
+        c = self.pn()
+        self.w("  " + c + " = bitcast " + ety + "* " + data + " to " + st + "*")
+        return c
+
     make bounds_ptr(self, base: string, index: V, elem_ty: string) -> string:
+        ety = llvm_type(elem_ty)
+        slot = self.slot_ptr(base, index, elem_ty)
+        if self.slot_type(ety) == ety:
+            return slot
+        p = self.pn()
+        self.w("  " + p + " = load " + ety + "*, " + ety + "** " + slot)
+        return p
+
+    make slot_ptr(self, base: string, index: V, elem_ty: string) -> string:
         ety = llvm_type(elem_ty)
         ht = self.header(ety)
         idx = self.value(index, "i64")
@@ -315,8 +352,10 @@ class Cg:
         dfp = self.pn()
         self.w("  " + dfp + " = getelementptr inbounds " + ht + ", " + ht + "* %" + base + ", i32 0, i32 2")
         self.w("  " + data_ptr + " = load " + ety + "*, " + ety + "** " + dfp)
+        st = self.slot_type(ety)
+        arr = self.cells(ety, data_ptr)
         elem_ptr = self.pn()
-        self.w("  " + elem_ptr + " = getelementptr inbounds " + ety + ", " + ety + "* " + data_ptr + ", i64 " + idx)
+        self.w("  " + elem_ptr + " = getelementptr inbounds " + st + ", " + st + "* " + arr + ", i64 " + idx)
         return elem_ptr
 
     make list_init(self, name: string, elem_ty: string, vals: [V]):
@@ -324,7 +363,8 @@ class Cg:
         n = len(vals)
         ht = self.header(ety)
         raw = self.pn()
-        one = self.sizeof(ety)
+        st = self.slot_type(ety)
+        one = self.sizeof(st)
         total = self.reg()
         cnt = n
         if cnt < 1:
@@ -333,12 +373,15 @@ class Cg:
         self.w("  " + raw + " = call i8* @malloc(i64 " + total + ")")
         data = self.pn()
         self.w("  " + data + " = bitcast i8* " + raw + " to " + ety + "*")
+        arr = self.cells(ety, data)
         i = 0
         while i < n:
             vs = self.value(vals[i], elem_ty)
+            if st != ety:
+                vs = self.box_value(ety, vs)
             ep = self.pn()
-            self.w("  " + ep + " = getelementptr inbounds " + ety + ", " + ety + "* " + data + ", i64 " + str(i))
-            self.w("  store " + ety + " " + vs + ", " + ety + "* " + ep)
+            self.w("  " + ep + " = getelementptr inbounds " + st + ", " + st + "* " + arr + ", i64 " + str(i))
+            self.w("  store " + st + " " + vs + ", " + st + "* " + ep)
             i += 1
         lp = self.pn()
         self.w("  " + lp + " = getelementptr inbounds " + ht + ", " + ht + "* %" + name + ", i32 0, i32 0")
@@ -353,7 +396,8 @@ class Cg:
     make list_append(self, base: string, value: V, elem_ty: string):
         ety = llvm_type(elem_ty)
         ht = self.header(ety)
-        esz = self.sizeof(ety)
+        st = self.slot_type(ety)
+        esz = self.sizeof(st)
         lp = self.pn()
         self.w("  " + lp + " = getelementptr inbounds " + ht + ", " + ht + "* %" + base + ", i32 0, i32 0")
         cp = self.pn()
@@ -397,9 +441,12 @@ class Cg:
         data_reg = self.reg()
         self.w("  " + data_reg + " = load " + ety + "*, " + ety + "** " + dfp)
         vs = self.value(value, elem_ty)
+        if st != ety:
+            vs = self.box_value(ety, vs)
+        arr = self.cells(ety, data_reg)
         wp = self.pn()
-        self.w("  " + wp + " = getelementptr inbounds " + ety + ", " + ety + "* " + data_reg + ", i64 " + len_reg)
-        self.w("  store " + ety + " " + vs + ", " + ety + "* " + wp)
+        self.w("  " + wp + " = getelementptr inbounds " + st + ", " + st + "* " + arr + ", i64 " + len_reg)
+        self.w("  store " + st + " " + vs + ", " + st + "* " + wp)
         new_len = self.reg()
         self.w("  " + new_len + " = add i64 " + len_reg + ", 1")
         self.w("  store i64 " + new_len + ", i64* " + lp)
@@ -876,22 +923,27 @@ class Cg:
             last = self.reg()
             self.w("  " + last + " = sub i64 " + len_reg + ", 1")
             idx_val = v_param(substr(last, 1, len(last)))
-        ep = self.bounds_ptr(i.name, idx_val, i.ty)
+        st = self.slot_type(ety)
+        ep = self.slot_ptr(i.name, idx_val, i.ty)
         idx_str = self.value(idx_val, "i64")
-        self.w("  " + d + " = load " + ety + ", " + ety + "* " + ep)
-        one = self.sizeof(ety)
+        at_elem = ep
+        if st != ety:
+            at_elem = self.pn()
+            self.w("  " + at_elem + " = load " + ety + "*, " + ety + "** " + ep)
+        self.w("  " + d + " = load " + ety + ", " + ety + "* " + at_elem)
+        one = self.sizeof(st)
         nxt = self.pn()
         rest = self.reg()
         rest_n = self.reg()
         bytes = self.reg()
         dst8 = self.pn()
         src8 = self.pn()
-        self.w("  " + nxt + " = getelementptr inbounds " + ety + ", " + ety + "* " + ep + ", i64 1")
+        self.w("  " + nxt + " = getelementptr inbounds " + st + ", " + st + "* " + ep + ", i64 1")
         self.w("  " + rest + " = sub i64 " + len_reg + ", " + idx_str)
         self.w("  " + rest_n + " = sub i64 " + rest + ", 1")
         self.w("  " + bytes + " = mul i64 " + rest_n + ", " + one)
-        self.w("  " + dst8 + " = bitcast " + ety + "* " + ep + " to i8*")
-        self.w("  " + src8 + " = bitcast " + ety + "* " + nxt + " to i8*")
+        self.w("  " + dst8 + " = bitcast " + st + "* " + ep + " to i8*")
+        self.w("  " + src8 + " = bitcast " + st + "* " + nxt + " to i8*")
         self.w("  call i8* @memmove(i8* " + dst8 + ", i8* " + src8 + ", i64 " + bytes + ")")
         nl = self.reg()
         self.w("  " + nl + " = sub i64 " + len_reg + ", 1")
@@ -909,28 +961,31 @@ class Cg:
         data = self.reg()
         self.w("  " + dp + " = getelementptr inbounds " + ht + ", " + ht + "* %" + i.name + ", i32 0, i32 2")
         self.w("  " + data + " = load " + ety + "*, " + ety + "** " + dp)
+        st = self.slot_type(ety)
+        arr = self.cells(ety, data)
+        data = arr
         idx = self.value(i.v1, "i64")
         last_i = self.reg()
         lastp = self.pn()
         tmp = self.reg()
         self.w("  " + last_i + " = sub i64 " + len_reg + ", 1")
-        self.w("  " + lastp + " = getelementptr inbounds " + ety + ", " + ety + "* " + data + ", i64 " + last_i)
-        self.w("  " + tmp + " = load " + ety + ", " + ety + "* " + lastp)
+        self.w("  " + lastp + " = getelementptr inbounds " + st + ", " + st + "* " + data + ", i64 " + last_i)
+        self.w("  " + tmp + " = load " + st + ", " + st + "* " + lastp)
         at = self.pn()
         at8 = self.pn()
         nx = self.pn()
         nx8 = self.pn()
         n = self.reg()
-        one = self.sizeof(ety)
+        one = self.sizeof(st)
         bytes = self.reg()
-        self.w("  " + at + " = getelementptr inbounds " + ety + ", " + ety + "* " + data + ", i64 " + idx)
-        self.w("  " + nx + " = getelementptr inbounds " + ety + ", " + ety + "* " + at + ", i64 1")
+        self.w("  " + at + " = getelementptr inbounds " + st + ", " + st + "* " + data + ", i64 " + idx)
+        self.w("  " + nx + " = getelementptr inbounds " + st + ", " + st + "* " + at + ", i64 1")
         self.w("  " + n + " = sub i64 " + last_i + ", " + idx)
         self.w("  " + bytes + " = mul i64 " + n + ", " + one)
-        self.w("  " + at8 + " = bitcast " + ety + "* " + at + " to i8*")
-        self.w("  " + nx8 + " = bitcast " + ety + "* " + nx + " to i8*")
+        self.w("  " + at8 + " = bitcast " + st + "* " + at + " to i8*")
+        self.w("  " + nx8 + " = bitcast " + st + "* " + nx + " to i8*")
         self.w("  call i8* @memmove(i8* " + nx8 + ", i8* " + at8 + ", i64 " + bytes + ")")
-        self.w("  store " + ety + " " + tmp + ", " + ety + "* " + at)
+        self.w("  store " + st + " " + tmp + ", " + st + "* " + at)
 
     make emit_tostr(self, i: Ins):
         d = "%.t" + str(i.dest)
@@ -1163,6 +1218,9 @@ make emit_module_hosted(prog: IrProg, triple: string, meta: string) -> string:
     cg.alloca_set = StrMap_int()
     cg.locals = StrMap_string()
     cg.spawn_set = StrMap_int()
+    cg.boxed = StrMap_int()
+    for bt in prog.boxed:
+        cg.boxed.set(llvm_type(bt), 1)
     cg.out = Out()
     cg.allocas = Out()
     k = 0
@@ -1360,6 +1418,9 @@ make emit_module_free(prog: IrProg, triple: string, meta: string, heap: int) -> 
     cg.alloca_set = StrMap_int()
     cg.locals = StrMap_string()
     cg.spawn_set = StrMap_int()
+    cg.boxed = StrMap_int()
+    for bt in prog.boxed:
+        cg.boxed.set(llvm_type(bt), 1)
     cg.out = Out()
     cg.allocas = Out()
     k = 0

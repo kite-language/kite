@@ -1273,7 +1273,10 @@ class Parser:
                 return -1
             span = span_to(span, self.ast.span_of(finally_b))
         kids: [int] = [try_b, handler, finally_b, else_b]
-        return self.ast.addl("Try", "", span, kids)
+        guard = ""
+        if handler >= 0:
+            guard = self.ast.nodes[handler].text
+        return self.ast.addl("Try", guard, span, kids)
 
     make word_is(self, word: string) -> bool:
         return self.at("Identifier") and self.ttext(self.cur()) == word
@@ -1379,7 +1382,8 @@ class Parser:
                 args: [int] = [self.ast.add0("Ident", var, where), self.ast.add0("Str", names, where)]
                 append(conds, self.call_node("__" + "matches", args, where))
                 append(bodies, body)
-        if all_body < 0:
+        rethrows = all_body < 0
+        if rethrows:
             again = self.raise_stmt(self.caught_field(var, "kind", start), self.caught_field(var, "message", start), start)
             only: [int] = [again]
             all_body = self.ast.addl("Block", "", start, only)
@@ -1394,13 +1398,17 @@ class Parser:
                 i += 1
             ol = self.ast.addl("List", "", start, orifs)
             chain = self.ast.add4("If", "", start, conds[0], bodies[0], ol, all_body)
+        // "all": nothing gets past these blocks, unless one of them raises again
+        catches_all = ""
+        if not rethrows:
+            catches_all = "all"
         parts: [int] = [take]
         if len(conds) > 0:
             append(parts, chain)
         else:
             for st in self.ast.nodes[chain].kids:
                 append(parts, st)
-        return self.ast.addl("Block", "", start, parts)
+        return self.ast.addl("Block", catches_all, start, parts)
 
     // ---- f-strings --------------------------------------------------------------
     // f"a {x} b"  ->  "a " + str(x) + " b"
@@ -1446,6 +1454,11 @@ class Parser:
                 saved_pos = self.pos
                 before = len(self.diags.items)
                 soften_expr_keywords(sub_toks)
+                // these tokens were numbered inside the braces: report on the f-string itself
+                t = 0
+                while t < len(sub_toks):
+                    sub_toks[t].span = span
+                    t += 1
                 self.toks = sub_toks
                 self.pos = 0
                 inner = self.parse_expr()
