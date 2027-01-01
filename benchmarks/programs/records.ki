@@ -1,0 +1,22 @@
+class P:
+    x: int
+    y: int
+
+make main():
+    total = 0
+    round = 0
+    while round < 100:
+        ps: [P] = []
+        i = 0
+        while i < 100000:
+            p = P()
+            p.x = i
+            p.y = round
+            append(ps, p)
+            i += 1
+        i = 0
+        while i < len(ps):
+            total += ps[i].x + ps[i].y
+            i += 1
+        round += 1
+    print(total)

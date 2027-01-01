@@ -198,6 +198,10 @@ if [ "${1:-}" = "test" ]; then
       printf '[package]\nname = "m"\nversion = "0.1.0"\n' > "$mt"/kite.toml
       if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 40; then
         echo "list memory: ok"; else echo "list memory: FAILED"; fi
+      # a list of 20 000 000 numbers fits in the native heap
+      cp "$ROOT"/benchmarks/programs/sieve.ki "$mt"/src/main.ki
+      if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 450; then
+        echo "large list: ok"; else echo "large list: FAILED"; fi
       rm -rf "$mt"
     fi
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object

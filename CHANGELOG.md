@@ -2,6 +2,12 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.6.1 -- native heap
+
+- **Fixed:** with the native back end a large list took almost twice its size, and a program could stop without any message when the heap was full
+  (a list of 20 000 000 numbers). The heap now says `kite: out of memory`.
+- `benchmarks/`: the same programs in Kite, C, Rust, Go and Zig.
+
 ## 1.6.0 -- lighter lists
 
 - Elements get a block of their own only for the types where the program needs a stable address (found at build time). Every other list is stored
