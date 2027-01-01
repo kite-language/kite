@@ -6,10 +6,10 @@ free:
   test rax,rax
   jz 1f
   mov rcx,[rax-16]
-  lea rdx,[rcx+16]
-  cmp rdx,32
+  mov rdx,rcx
+  cmp rdx,16
   jae 2f
-  mov edx,32
+  mov edx,16
 2:
   dec rdx
   bsr rdx,rdx
