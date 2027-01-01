@@ -2,6 +2,11 @@
 
 Editor repositories have their own changelogs: see docs/versions.md.
 
+## 1.7.0 -- freed lists
+
+- A list that never leaves its function is freed when it is built again and when the function returns (100 lists of 100 000 records: 155 MB before,
+  4 MB now with the native back end). Lists that are passed, returned, stored or copied are kept, as before.
+
 ## 1.6.1 -- native heap
 
 - **Fixed:** with the native back end a large list took almost twice its size, and a program could stop without any message when the heap was full

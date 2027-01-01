@@ -474,6 +474,24 @@ fn emit_instr(instr: &IrInstr, fctx: &mut FnCtx, is_main: bool, out: &mut String
             let _ = writeln!(out, "  {c32} = trunc i64 {v} to i32");
             let _ = writeln!(out, "  call void @exit(i32 {c32})");
         }
+        IrInstr::ListZero { name, elem_ty } => {
+            let header = format!("{{ i64, i64, {}* }}", llvm_type(elem_ty));
+            let _ = writeln!(out, "  store {header} zeroinitializer, {header}* %{name}");
+        }
+        IrInstr::ListFree { name, elem_ty } => {
+            let ety = llvm_type(elem_ty);
+            let header = format!("{{ i64, i64, {ety}* }}");
+            let at = fresh_ptr_name();
+            let _ = writeln!(
+                out,
+                "  {at} = getelementptr inbounds {header}, {header}* %{name}, i32 0, i32 2"
+            );
+            let held = fresh_ptr_name();
+            let _ = writeln!(out, "  {held} = load {ety}*, {ety}** {at}");
+            let raw = fresh_ptr_name();
+            let _ = writeln!(out, "  {raw} = bitcast {ety}* {held} to i8*");
+            let _ = writeln!(out, "  call void @free(i8* {raw})");
+        }
         IrInstr::ListClear { base, elem_ty } => {
             let ety = llvm_type(elem_ty);
             let header_ty = format!("{{ i64, i64, {ety}* }}");

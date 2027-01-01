@@ -453,6 +453,16 @@ pub enum IrInstr {
         base: String,
         elem_ty: IrType,
     },
+    /// Empties a list header before its first use (no buffer).
+    ListZero {
+        name: String,
+        elem_ty: IrType,
+    },
+    /// Gives back the buffer of a list nobody else holds.
+    ListFree {
+        name: String,
+        elem_ty: IrType,
+    },
     /// Defines local `name` as the struct pointed to by pointer local
     /// `ptr_local` (auto-deref for `p.field` on a `ptr<Struct>`).
     PtrAlias {
@@ -677,6 +687,107 @@ fn find_boxed(functions: &[IrFunction]) -> Vec<IrType> {
     found
 }
 
+/// True when nothing but the function itself ever holds the elements of its local
+/// list `name`: its name only appears in operations that look inside the list.
+fn list_is_private(body: &[IrInstr], name: &str) -> bool {
+    let named = format!("\"{name}\"");
+    let read = format!("Local(\"{name}\")");
+    // names that point into the list
+    let mut inside: Vec<String> = Vec::new();
+    for ins in body {
+        let text = format!("{ins:?}");
+        let in_place = matches!(
+            ins,
+            IrInstr::Alloca { .. }
+                | IrInstr::ListInit { .. }
+                | IrInstr::ListAppend { .. }
+                | IrInstr::ListIndexGet { .. }
+                | IrInstr::ListIndexSet { .. }
+                | IrInstr::ListLen { .. }
+                | IrInstr::ListInsert { .. }
+                | IrInstr::ListRemove { .. }
+                | IrInstr::ListClear { .. }
+                | IrInstr::ListElemAlias { .. }
+        );
+        if (!in_place && text.contains(&named)) || text.contains(&read) {
+            return false;
+        }
+        match ins {
+            IrInstr::ListElemAlias {
+                name: alias, base, ..
+            } if base == name => inside.push(alias.clone()),
+            IrInstr::FieldAlias {
+                name: alias, base, ..
+            } if inside.contains(base) => inside.push(alias.clone()),
+            IrInstr::RetAgg { name: out, .. } if inside.contains(out) => return false,
+            IrInstr::ListInit { name: target, .. }
+                if target == name
+                    && inside
+                        .iter()
+                        .any(|a| text.contains(&format!("Local(\"{a}\")"))) =>
+            {
+                return false
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+/// A list nobody else can hold is freed when it is built again and when its function
+/// returns.
+fn free_private_lists(body: Vec<IrInstr>) -> Vec<IrInstr> {
+    let mut seen = std::collections::HashSet::new();
+    let mut mine: Vec<(String, IrType)> = Vec::new();
+    for ins in &body {
+        if let IrInstr::Alloca {
+            name,
+            ty: IrType::List(elem),
+        } = ins
+        {
+            if seen.insert(name.clone()) && list_is_private(&body, name) {
+                mine.push((name.clone(), (**elem).clone()));
+            }
+        }
+    }
+    if mine.is_empty() {
+        return body;
+    }
+    let free_of = |name: &String, elem: &IrType| IrInstr::ListFree {
+        name: name.clone(),
+        elem_ty: elem.clone(),
+    };
+    let mut out = Vec::new();
+    for (name, elem) in &mine {
+        out.push(IrInstr::Alloca {
+            name: name.clone(),
+            ty: IrType::List(Box::new(elem.clone())),
+        });
+        out.push(IrInstr::ListZero {
+            name: name.clone(),
+            elem_ty: elem.clone(),
+        });
+    }
+    for ins in body {
+        match &ins {
+            IrInstr::Alloca { name, .. } if mine.iter().any(|(n, _)| n == name) => continue,
+            IrInstr::ListInit { name, .. } => {
+                if let Some((n, elem)) = mine.iter().find(|(n, _)| n == name) {
+                    out.push(free_of(n, elem));
+                }
+            }
+            IrInstr::Return(_) | IrInstr::RetAgg { .. } => {
+                for (name, elem) in &mine {
+                    out.push(free_of(name, elem));
+                }
+            }
+            _ => {}
+        }
+        out.push(ins);
+    }
+    out
+}
+
 /// Lowers a whole typed program into IR.
 pub fn lower_program(program: &ast::Program) -> IrProgram {
     let struct_table: HashMap<String, Vec<(String, IrType)>> = program
@@ -783,6 +894,13 @@ pub fn lower_program(program: &ast::Program) -> IrProgram {
         })
         .collect();
 
+    let functions: Vec<IrFunction> = functions
+        .into_iter()
+        .map(|mut f| {
+            f.body = free_private_lists(f.body);
+            f
+        })
+        .collect();
     let boxed = find_boxed(&functions);
     IrProgram {
         structs,

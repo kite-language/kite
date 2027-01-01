@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menú">☰</button>
   <a class="brand" href="/es/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.6.1</span>
+  <span class="ver">v1.7.0</span>
   <nav><a href="/es/">Documentación</a><a href="/es/installation/">Instalación</a><a href="/es/project/roadmap/">Hoja de ruta</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Idioma"><a href="/reference/memory/" hreflang="en" lang="en">EN</a><a href="/fr/reference/memory/" hreflang="fr" lang="fr">FR</a><a class="on" href="/es/reference/memory/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -110,6 +110,8 @@ estrategia de recuperación, es trabajo futuro.</p>
 <p>Una lista guarda sus elementos uno al lado del otro, sin coste añadido. Solo un caso necesita más: una función que recibe <code>a[i]</code> y puede añadir,
 insertar o quitar en una lista del mismo tipo. El compilador detecta estos casos al compilar y, solo para esos tipos de elementos, cada uno tiene
 su propio bloque, para no moverse nunca. Los bloques de los elementos quitados no se liberan. La variable de un <code>for</code> es una copia.</p>
+<p>Una lista que nunca sale de su función (nunca pasada, devuelta, guardada ni copiada) se libera al reconstruirla y al volver de la función. Las demás
+listas todavía no se liberan.</p>
 </article>
 <footer class="pager"><a class="prev" href="/es/reference/c-interop/"><small>Anterior</small>← Llamar a C</a><a class="next" href="/es/reference/editors/"><small>Siguiente</small>Editores →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/i18n/es/memory.md">Editar esta página en GitHub</a></p>

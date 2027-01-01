@@ -26,6 +26,9 @@ KITEC="$ROOT/compiler/target/kitec"
 exe() { if [ -f "$1.exe" ]; then echo "$1.exe"; else echo "$1"; fi; }
 
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
+# A failed check is printed where it happens and fails `./build.sh test` at the end (Linux x86-64; elsewhere it is only shown).
+FAILS="$(mktemp)"
+fail() { echo "$1"; echo "$1" >> "$FAILS"; }
 
 FRESH=0
 if [ "${1:-}" = "--fresh" ]; then FRESH=1; shift; fi
@@ -147,34 +150,34 @@ if [ "${1:-}" = "test" ]; then
     # native back end: lists, bounds errors, constants folded into list operations (same output as the LLVM back end)
     for t in "$ROOT"/stdlib/tests/native/*.ki; do
       n=$(basename "$t" .ki); rm -rf target; cp "$t" src/main.ki
-      "$KC" build --release --backend native -q >/dev/null 2>&1 || { echo "native $n: FAILED to build"; continue; }
+      "$KC" build --release --backend native -q >/dev/null 2>&1 || { fail "native $n: FAILED to build"; continue; }
       code=0; ./target/release/sig > out.txt 2>&1 || code=$?
-      if cmp -s out.txt "${t%.ki}.out" && [ "$code" = "$(cat "${t%.ki}.exit")" ] && [ "$(wc -c < target/release/sig)" -lt "$MAXNATIVE" ]; then echo "native $n: ok"; else echo "native $n: MISMATCH"; fi
+      if cmp -s out.txt "${t%.ki}.out" && [ "$code" = "$(cat "${t%.ki}.exit")" ] && [ "$(wc -c < target/release/sig)" -lt "$MAXNATIVE" ]; then echo "native $n: ok"; else fail "native $n: MISMATCH"; fi
     done
     # programs that once crashed the compiler (all of them are valid)
     for t in "$ROOT"/stdlib/tests/fuzz_regressions/*.ki; do
       n=$(basename "$t" .ki); cp "$t" src/main.ki
-      if "$KC" check >/dev/null 2>&1; then echo "regression $n: ok"; else echo "regression $n: FAILED"; fi
+      if "$KC" check >/dev/null 2>&1; then echo "regression $n: ok"; else fail "regression $n: FAILED"; fi
     done
     # programs that must be refused, with the expected code
     for t in "$ROOT"/stdlib/tests/must_fail/*.ki; do
       n=$(basename "$t" .ki); cp "$t" src/main.ki; code=${n%%_*}
       out=$("$KC" check 2>&1 || true)   # check exits 1 here, which pipefail would report
-      if grep -q "error\\[$code\\]" <<<"$out"; then echo "refused $n: ok"; else echo "refused $n: FAILED"; fi
+      if grep -q "error\\[$code\\]" <<<"$out"; then echo "refused $n: ok"; else fail "refused $n: FAILED"; fi
     done
     # a Kite library: built, then loaded at another address and called (stdlib/tests/klib/check.py)
     if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
       kt=$(mktemp -d); cp -r "$ROOT"/stdlib/tests/klib/kite.toml "$ROOT"/stdlib/tests/klib/src "$kt"/
       if (cd "$kt" && "$KC" build --lib-kite -q) && python3 "$ROOT"/stdlib/tests/klib/check.py "$kt"/target/debug/mathlib.klib; then
-        echo "klib library: ok"; else echo "klib library: FAILED"; fi
+        echo "klib library: ok"; else fail "klib library: FAILED"; fi
       # the same library loaded by a Kite program (`extern klib`), then refused once its declared type is wrong
       if (cd "$kt" && "$KC" build --lib-kite -q) && cp -r "$ROOT"/stdlib/tests/klib/app "$kt"/app \
           && (cd "$kt"/app && "$KC" build -q) && cp "$kt"/target/debug/mathlib.klib "$kt"/app/target/debug/ \
           && diff <("$kt"/app/target/debug/app) "$ROOT"/stdlib/tests/klib/app/expected.txt; then
-        echo "klib loading: ok"; else echo "klib loading: FAILED"; fi
+        echo "klib loading: ok"; else fail "klib loading: FAILED"; fi
       if (cd "$kt"/app && sed -i 's/b: int) -> int/b: int) -> float/' src/main.ki && "$KC" build -q) \
           && ! "$kt"/app/target/debug/app >/dev/null 2>&1; then
-        echo "klib signature mismatch refused: ok"; else echo "klib signature mismatch refused: FAILED"; fi
+        echo "klib signature mismatch refused: ok"; else fail "klib signature mismatch refused: FAILED"; fi
       rm -rf "$kt"
     fi
     # exceptions (docs/errors.md): the same output from both back ends, each program in a project of its own
@@ -184,24 +187,28 @@ if [ "${1:-}" = "test" ]; then
       for b in llvm native; do
         [ "$b" = native ] && [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ] && continue
         out=$(cd "$et" && rm -rf target && "$KC" build --backend "$b" -q >/dev/null 2>&1 && { ./target/debug/e 2>&1 || true; })
-        if [ "$out" = "$(cat "${t%.ki}.out")" ]; then echo "errors $n ($b): ok"; else echo "errors $n ($b): FAILED"; printf '%s\n' "$out" | head -5; fi
+        if [ "$out" = "$(cat "${t%.ki}.out")" ]; then echo "errors $n ($b): ok"; else fail "errors $n ($b): FAILED"; printf '%s\n' "$out" | head -5; fi
       done
       rm -rf "$et"
     done
     # an error inside an f-string is reported on its line, once
     printf 'make main():\n    x = 1\n    print(f"a {missing}")\n' > src/main.ki
     out=$("$KC" check 2>&1 || true)
-    if [ "$(grep -c '^error\[' <<<"$out")" = 1 ] && grep -q 'main.ki:3:' <<<"$out"; then echo "f-string position: ok"; else echo "f-string position: FAILED"; fi
+    if [ "$(grep -c '^error\[' <<<"$out")" = 1 ] && grep -q 'main.ki:3:' <<<"$out"; then echo "f-string position: ok"; else fail "f-string position: FAILED"; fi
     # 2 000 000 append/pop of a record: memory must not grow (no element gets a block of its own here)
     if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
       mt=$(mktemp -d); mkdir "$mt"/src; cp "$ROOT"/stdlib/tests/memory/churn.ki "$mt"/src/main.ki
       printf '[package]\nname = "m"\nversion = "0.1.0"\n' > "$mt"/kite.toml
       if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 40; then
-        echo "list memory: ok"; else echo "list memory: FAILED"; fi
+        echo "list memory: ok"; else fail "list memory: FAILED"; fi
+      # lists that stay inside their function are freed (155 MB before 1.7.0)
+      cp "$ROOT"/benchmarks/programs/records.ki "$mt"/src/main.ki
+      if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 30; then
+        echo "freed lists: ok"; else fail "freed lists: FAILED"; fi
       # a list of 20 000 000 numbers fits in the native heap
       cp "$ROOT"/benchmarks/programs/sieve.ki "$mt"/src/main.ki
       if (cd "$mt" && "$KC" build --release -q) && python3 "$ROOT"/stdlib/tests/memory/check.py "$mt"/target/release/m 450; then
-        echo "large list: ok"; else echo "large list: FAILED"; fi
+        echo "large list: ok"; else fail "large list: FAILED"; fi
       rm -rf "$mt"
     fi
     # Windows IR regression (timespec_get declared and defined twice): the IR must at least compile to an object
@@ -276,11 +283,11 @@ if [ "${1:-}" = "test" ]; then
     W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; cp -r "$ROOT/stdlib/tests/konfig_project" "$W/p"; cd "$W/p"
     for be in native llvm; do
       rm -rf target; "$KC" build --release --backend $be -q >/dev/null 2>&1 && ./target/release/konfig_project > out.txt 2>&1
-      cmp -s out.txt expected.txt && echo "konfig project ($be): ok" || echo "konfig project ($be): MISMATCH"
+      cmp -s out.txt expected.txt && echo "konfig project ($be): ok" || fail "konfig project ($be): MISMATCH"
     done
     # a change of konfig.toml rebuilds the program
     sed -i 's/port = 8080/port = 9090/' konfig.toml; "$KC" build --release -q >/dev/null 2>&1
-    [ "$(./target/release/konfig_project | sed -n 3p)" = "9090" ] && echo "konfig project: a change rebuilds: ok" || echo "konfig project: a change rebuilds: MISMATCH"
+    [ "$(./target/release/konfig_project | sed -n 3p)" = "9090" ] && echo "konfig project: a change rebuilds: ok" || fail "konfig project: a change rebuilds: MISMATCH"
   )
   bold "==> native self-hosting (the compiler built without LLVM recompiles itself)"
   (
@@ -293,18 +300,21 @@ if [ "${1:-}" = "test" ]; then
     if cmp -s "$W/n1/target/release/kitec" "$W/n2/target/release/kitec"; then
       echo "native self-hosting: ok ($(wc -c < "$W/n1/target/release/kitec") bytes, identical)"
     else
-      echo "native self-hosting: MISMATCH"
+      fail "native self-hosting: MISMATCH"
     fi
   )
   bold "==> installer (license, questionnaire, integrity, uninstall; the installed compiler runs without clang)"
-  scripts/test-installer.sh || true
+  scripts/test-installer.sh || fail "installer: FAILED"
   if python3 -c 'import markdown' 2>/dev/null; then
     bold "==> website matches the documentation"
     before=$(cd "$ROOT/website" && find . -type f -exec sha256sum {} + | sort -k2)
     PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/scripts/build-site.py" >/dev/null
     if [ "$before" = "$(cd "$ROOT/website" && find . -type f -exec sha256sum {} + | sort -k2)" ]; then echo "website: up to date"
-    else echo "website: FAILED (it was out of date and has just been rebuilt: commit website/)"; exit 1; fi
+    else fail "website: FAILED (it was out of date and has just been rebuilt: commit website/)"; exit 1; fi
   fi
   bold "==> piece registry verification"
   KITE="$(exe "$ROOT/stage2/target/release/kitec")" scripts/verify-pieces.sh
+  if [ -s "$FAILS" ] && [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
+    bold "==> failed checks"; cat "$FAILS"; exit 1
+  fi
 fi

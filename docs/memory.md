@@ -47,3 +47,6 @@ Memory that you manage yourself (`alloc`, `free`, pointer arithmetic, `ptr_to_in
 A list stores its elements side by side, which costs nothing extra. One case needs more: a function that receives `a[i]` while it can append to,
 insert into or remove from a list of the same kind. The compiler finds these cases when it builds the program, and only for those element types
 does each element get a block of its own, so that it never moves. Blocks of removed elements are not freed. A `for` variable is a copy.
+
+A list that never leaves its function (never passed, returned, stored or copied) is freed when it is built again and when the function returns.
+Other lists are not freed yet.

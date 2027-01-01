@@ -18,7 +18,7 @@
 <header class="top">
   <button id="menu" aria-label="Menu">☰</button>
   <a class="brand" href="/"><img src="/kite-64.png" alt="" width="28" height="28"> Kite</a>
-  <span class="ver">v1.6.1</span>
+  <span class="ver">v1.7.0</span>
   <nav><a href="/">Docs</a><a href="/installation/">Install</a><a href="/project/roadmap/">Roadmap</a><a href="https://github.com/kite-language/kite">GitHub</a></nav>
   <div class="langs" aria-label="Language"><a class="on" href="/reference/memory/" hreflang="en" lang="en">EN</a><a href="/fr/reference/memory/" hreflang="fr" lang="fr">FR</a><a href="/es/reference/memory/" hreflang="es" lang="es">ES</a></div>
 </header>
@@ -110,6 +110,8 @@ reclamation strategy, is future work.</p>
 <p>A list stores its elements side by side, which costs nothing extra. One case needs more: a function that receives <code>a[i]</code> while it can append to,
 insert into or remove from a list of the same kind. The compiler finds these cases when it builds the program, and only for those element types
 does each element get a block of its own, so that it never moves. Blocks of removed elements are not freed. A <code>for</code> variable is a copy.</p>
+<p>A list that never leaves its function (never passed, returned, stored or copied) is freed when it is built again and when the function returns.
+Other lists are not freed yet.</p>
 </article>
 <footer class="pager"><a class="prev" href="/reference/c-interop/"><small>Previous</small>← Calling C</a><a class="next" href="/reference/editors/"><small>Next</small>Editors →</a></footer>
 <p class="edit"><a href="https://github.com/kite-language/kite/blob/main/docs/memory.md">Edit this page on GitHub</a></p>

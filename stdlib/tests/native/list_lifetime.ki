@@ -1,0 +1,75 @@
+// Lists that outlive their function, or their turn of a loop, must not be freed; the others may.
+class Box:
+    items: [int]
+
+class Item:
+    name: string
+    tags: [int]
+
+make build(n: int) -> [int]:
+    xs: [int] = []
+    i = 0
+    while i < n:
+        append(xs, i)
+        i += 1
+    return xs
+
+make boxed(n: int) -> Box:
+    xs: [int] = [n, n + 1]
+    b = Box()
+    b.items = xs
+    return b
+
+make first_item() -> Item:
+    t = Item()
+    t.name = "first"
+    t.tags = [4, 5]
+    items: [Item] = [t]
+    return items[0]
+
+make grid() -> [[int]]:
+    rows: [[int]] = []
+    i = 0
+    while i < 3:
+        row: [int] = [i, i * i]
+        append(rows, row)
+        i += 1
+    return rows
+
+make churn() -> int:
+    total = 0
+    i = 0
+    while i < 1000:
+        tmp: [int] = [i]
+        append(tmp, tmp[0] + 1)
+        tmp = [tmp[1], tmp[0]]
+        for v in tmp:
+            total += v
+        i += 1
+    return total
+
+make kept_in_loop() -> int:
+    keep: [[int]] = []
+    i = 0
+    while i < 50:
+        one: [int] = [i]
+        append(keep, one)
+        i += 1
+    s = 0
+    for k in keep:
+        s += k[0]
+    return s
+
+make main():
+    a = build(1000)
+    b = boxed(7)
+    c = first_item()
+    d = grid()
+    noise = build(5000)
+    print(a[999] + len(noise))
+    print(b.items[0] + b.items[1])
+    print(c.name + " " + str(c.tags[1]))
+    print(d[2][1] + d[1][1])
+    print(churn())
+    print(kept_in_loop())
+    print(len(a))

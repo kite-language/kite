@@ -67,8 +67,11 @@ compiler, and the syntax and the default pieces' API are frozen.**
 ### 1.6.1 -- released
 - [x] Native heap: no more doubled blocks, a message when it is full; benchmarks.
 
-### 1.7.0 -- the next version
-- [ ] Free a list when it goes out of scope and nothing else holds it (155 MB against 3 MB in C, `benchmarks/`).
+### 1.7.0 -- released
+- [x] Free the lists that never leave their function.
+
+### 1.8.0 -- the next version
+- [ ] Free lists that are passed to functions which only read them, then returned lists, strings and removed boxed elements.
 - [ ] Native back end: better code (2 to 4 times slower than C today).
 - [ ] Free the blocks of removed elements in the cases that still use them; give back dead lists and strings.
 - [ ] Check the SHA-256 of a `.klib` when it is loaded.
