@@ -2016,6 +2016,85 @@ make find_boxed(prog: IrProg) -> [string]:
         append(out, t)
     return out
 
+// The operations that only look inside a list, or change it in place. Any other use of its name may keep a second handle
+// on its elements.
+make keeps_private(op: string) -> bool:
+    return op == "Alloca" or op == "ListInit" or op == "ListAppend" or op == "ListIndexGet" or op == "ListIndexSet" or op == "ListLen" or op == "ListInsert" or op == "ListRemove" or op == "ListClear" or op == "ListElemAlias"
+
+make reads_local(ins: Ins, name: string) -> bool:
+    if (ins.v1.k == "L" and ins.v1.s == name) or (ins.v2.k == "L" and ins.v2.s == name) or (ins.v3.k == "L" and ins.v3.s == name):
+        return true
+    for v in ins.vals:
+        if v.k == "L" and v.s == name:
+            return true
+    return false
+
+// True when nothing but the function itself ever holds the elements of its local list `name`.
+make list_is_private(body: [Ins], name: string) -> bool:
+    // names that point into the list
+    inside = StrMap_int()
+    for ins in body:
+        if not keeps_private(ins.op):
+            if ins.name == name or ins.n2 == name:
+                return false
+        if reads_local(ins, name):
+            return false
+        if (ins.op == "ListElemAlias" and ins.n2 == name) or (ins.op == "FieldAlias" and inside.has(ins.n2)):
+            inside.set(ins.name, 1)
+        orif ins.op == "RetAgg" and inside.has(ins.name):
+            return false
+        orif ins.op == "ListInit" and ins.name == name:
+            for a in inside.keys:
+                if reads_local(ins, a):
+                    return false
+    return true
+
+// A list nobody else can hold is freed when it is built again and when its function returns.
+make free_private_lists(f: IrFn):
+    mine: [string] = []
+    seen = StrMap_int()
+    types: [string] = []
+    decls: [Ins] = []
+    for ins in f.body:
+        if ins.op == "Alloca" and starts_with(ins.ty, "[") and not seen.has(ins.name):
+            seen.set(ins.name, 1)
+            if list_is_private(f.body, ins.name):
+                append(mine, ins.name)
+                append(types, ins.ty)
+                append(decls, ins)
+    if len(mine) == 0:
+        return
+    slot = StrMap_int()
+    out: [Ins] = []
+    i = 0
+    while i < len(mine):
+        slot.set(mine[i], i + 1)
+        append(out, decls[i])
+        z = mk_ins("ListZero")
+        z.name = mine[i]
+        z.ty = types[i]
+        append(out, z)
+        i += 1
+    for ins in f.body:
+        if ins.op == "Alloca" and slot.has(ins.name):
+            continue
+        if ins.op == "ListInit" and slot.has(ins.name):
+            k = slot.get(ins.name) - 1
+            append(out, free_of(mine[k], types[k]))
+        orif ins.op == "Return" or ins.op == "RetAgg":
+            k2 = 0
+            while k2 < len(mine):
+                append(out, free_of(mine[k2], types[k2]))
+                k2 += 1
+        append(out, ins)
+    f.body = out
+
+make free_of(name: string, ty: string) -> Ins:
+    d = mk_ins("ListFree")
+    d.name = name
+    d.ty = ty
+    return d
+
 make lower_program(ast: Ast, root: int) -> IrProg:
     t = IrTab()
     t.sig_idx = StrMap_int()
@@ -2108,5 +2187,9 @@ make lower_program(ast: Ast, root: int) -> IrProg:
         append(prog.ex_libs, lib)
         append(prog.ex_ptys, t.pt_tys[t.pt_idx.get(ast.nodes[f].text) - 1])
         append(prog.ex_rets, t.sig_ret[t.sig_idx.get(ast.nodes[f].text) - 1])
+    i9 = 0
+    while i9 < len(prog.fns):
+        free_private_lists(prog.fns[i9])
+        i9 += 1
     prog.boxed = find_boxed(prog)
     return prog

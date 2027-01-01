@@ -666,7 +666,7 @@ make native_supported(prog: IrProg, library: bool) -> string:
                 for cat in i.argtys:
                     if not native_value_ty(cat, sts):
                         note_reason(reasons, f"a call taking a `{cat}` in `{f.name}`")
-            orif op == "Alloc" or op == "AllocN" or op == "Free" or op == "Realloc" or op == "CopyN" or op == "ZeroN" or op == "PtrLoad" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "PtrToInt" or op == "ListClear":
+            orif op == "Alloc" or op == "AllocN" or op == "Free" or op == "Realloc" or op == "CopyN" or op == "ZeroN" or op == "PtrLoad" or op == "PtrStore" or op == "PtrOffset" or op == "PtrEq" or op == "PtrToInt" or op == "ListClear" or op == "ListZero" or op == "ListFree":
                 if not native_ty_ok(i.ty, sts):
                     note_reason(reasons, f"a `{i.ty}` pointer operation in `{f.name}`")
             orif op == "IntToPtr":
@@ -1906,6 +1906,15 @@ class Gen:
             self.a.label(la2)
             self.a.bytes([73, 139, 68, 197, 8])
             self.put_temp(i.dest)
+        orif op == "ListZero":
+            self.hdr(i.name)
+            // mov qword [rbx], 0; [rbx + 8]; [rbx + 16]
+            self.a.bytes([72, 199, 3, 0, 0, 0, 0, 72, 199, 67, 8, 0, 0, 0, 0, 72, 199, 67, 16, 0, 0, 0, 0])
+        orif op == "ListFree":
+            self.hdr(i.name)
+            // mov rax, [rbx + 16]
+            self.a.bytes([72, 139, 67, 16])
+            self.a.call("__free")
         orif op == "ListClear":
             self.hdr(i.name)
             self.a.bytes([72, 199, 3, 0, 0, 0, 0])

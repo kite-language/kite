@@ -587,6 +587,19 @@ class Cg:
             c32 = self.reg()
             self.w("  " + c32 + " = trunc i64 " + ev + " to i32")
             self.w("  call void @exit(i32 " + c32 + ")")
+        orif op == "ListZero":
+            zh = self.header(llvm_type(irt_list_elem(i.ty)))
+            self.w("  store " + zh + " zeroinitializer, " + zh + "* %" + i.name)
+        orif op == "ListFree":
+            fety = llvm_type(irt_list_elem(i.ty))
+            fh = self.header(fety)
+            at = self.pn()
+            self.w("  " + at + " = getelementptr inbounds " + fh + ", " + fh + "* %" + i.name + ", i32 0, i32 2")
+            held = self.pn()
+            self.w("  " + held + " = load " + fety + "*, " + fety + "** " + at)
+            raw = self.pn()
+            self.w("  " + raw + " = bitcast " + fety + "* " + held + " to i8*")
+            self.w("  call void @free(i8* " + raw + ")")
         orif op == "ListClear":
             ety = llvm_type(i.ty)
             ht = self.header(ety)
